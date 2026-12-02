@@ -7,6 +7,9 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+      },
       colors: {
         brand: {
           50: "#eefbf0",
@@ -22,9 +25,10 @@ export default {
           950: "#072909",
         },
         forest: {
-          800: "#103b13",
-          900: "#0b290d",
-          950: "#051a06",
+          700: "#1b301d",
+          800: "#122114",
+          900: "#0b140c",
+          950: "#060c07",
         },
         gold: {
           300: "#fcd34d",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SearchIcon } from "@/components/ui/Icons";
 
 export function HomeSearchForm() {
   const [query, setQuery] = useState("");
@@ -14,21 +15,27 @@ export function HomeSearchForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-2 sm:flex-row">
+    <form
+      onSubmit={handleSubmit}
+      className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center"
+    >
       <label htmlFor="home-search-input" className="sr-only">
         Search MOUAU Connect
       </label>
-      <input
-        id="home-search-input"
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search laptops, jobs, events, lodges, scholarships, food…"
-        className="flex-1 rounded-xl border border-brand-700/80 bg-forest-950/90 px-4 py-3 text-sm text-white placeholder-brand-200/60 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
-      />
+      <div className="relative flex-1">
+        <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          id="home-search-input"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search laptops, jobs, events, lodges, scholarships…"
+          className="w-full rounded-lg border border-white/[0.12] bg-forest-950/90 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400/80 transition focus:border-brand-500/80 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+        />
+      </div>
       <button
         type="submit"
-        className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+        className="btn-primary px-5 py-2.5 text-sm"
       >
         Search
       </button>

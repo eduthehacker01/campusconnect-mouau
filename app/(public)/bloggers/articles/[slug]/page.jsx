@@ -38,11 +38,11 @@ export default async function BlogArticleDetailPage({ params }) {
         ]}
       />
 
-      <article className="mx-auto max-w-3xl space-y-6 rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-10 shadow-xl">
+      <article className="mx-auto max-w-3xl space-y-6 rounded-3xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-10 shadow-xl">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="gold">{article.category}</Badge>
           <Badge variant="verified">✔ {article.author_badge}</Badge>
-          <span className="text-xs text-brand-200/80">
+          <span className="text-xs text-slate-400">
             {article.read_time_mins} min read •{" "}
             {Number(article.read_count).toLocaleString()} reads
           </span>
@@ -52,13 +52,13 @@ export default async function BlogArticleDetailPage({ params }) {
           {article.title}
         </h1>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-brand-800/60 py-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-4 text-xs">
           <div>
-            <p className="text-brand-200">
+            <p className="text-slate-300">
               Written by{" "}
               <Link
                 href={`/bloggers/${article.author_username}`}
-                className="font-extrabold text-gold-300 hover:underline"
+                className="font-extrabold text-brand-400 hover:text-brand-300 hover:underline"
               >
                 {article.author_name}
               </Link>
@@ -70,26 +70,26 @@ export default async function BlogArticleDetailPage({ params }) {
           <ProtectedActionButton
             promptTitle={`Follow ${article.author_name}`}
             promptMessage="Join MOUAU Connect to follow campus bloggers and never miss an article."
-            className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-brand-500"
+            className="btn-primary py-2"
           >
             + Follow Author
           </ProtectedActionButton>
         </div>
 
-        <div className="space-y-4 text-sm sm:text-base leading-relaxed text-brand-100/90">
+        <div className="space-y-4 text-sm sm:text-base leading-relaxed text-slate-300">
           {paragraphs.map((para, idx) => (
             <p key={idx}>{para}</p>
           ))}
         </div>
 
-        <div className="border-t border-brand-800/60 pt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-brand-200/80">
+        <div className="border-t border-white/[0.08] pt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-400">
             Have thoughts on this article?
           </p>
           <ProtectedActionButton
             promptTitle="Comment on This Article"
             promptMessage="Create a free MOUAU Connect account to write comments and join the conversation."
-            className="rounded-xl border border-brand-700/80 bg-forest-950/80 px-4 py-2 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+            className="rounded-xl border border-white/[0.12] bg-forest-950/80 px-4 py-2 text-xs font-bold text-brand-100 transition hover:border-white/25 hover:text-white"
           >
             💬 Write a Comment
           </ProtectedActionButton>
@@ -98,7 +98,7 @@ export default async function BlogArticleDetailPage({ params }) {
 
       {moreArticles.length > 0 && (
         <section className="mx-auto max-w-3xl">
-          <h2 className="mb-4 text-xl font-extrabold text-white">
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
             More Public Articles
           </h2>
           <div className="grid gap-5 sm:grid-cols-2">

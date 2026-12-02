@@ -4,6 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { INPUT_CLASS } from "@/lib/utils/format";
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  CheckCircleIcon,
+} from "@/components/ui/Icons";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -39,17 +44,19 @@ export function ForgotPasswordForm() {
 
   return (
     <div>
-      <h1 className="text-2xl font-black text-white">Reset Your Password</h1>
-      <p className="mt-1 text-xs text-brand-200/80">
+      <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+        Reset Your Password
+      </h1>
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
         Enter the email address associated with your MOUAU Connect account and
         we&apos;ll send a recovery link.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
           <label
             htmlFor="reset-email"
-            className="mb-1 block text-xs font-semibold text-brand-200"
+            className="mb-1.5 block text-xs font-medium text-slate-300"
           >
             Registered Email Address
           </label>
@@ -64,37 +71,45 @@ export function ForgotPasswordForm() {
         </div>
 
         {error && (
-          <p
+          <div
             role="alert"
-            className="rounded-xl border border-gold-400/45 bg-gold-500/10 px-3 py-2 text-xs font-semibold text-gold-300"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
           >
-            ⚠️ {error}
-          </p>
+            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
+          </div>
         )}
 
         {sent && (
-          <p
+          <div
             role="status"
-            className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300"
+            className="flex items-start gap-2 rounded-lg border border-brand-500/30 bg-brand-600/15 px-3.5 py-2.5 text-xs font-medium text-brand-300"
           >
-            ✔ Password recovery link sent! Please check your inbox and spam
-            folder.
-          </p>
+            <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Password recovery link sent. Please check your inbox and spam
+              folder.
+            </span>
+          </div>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-brand-600 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500 disabled:opacity-60"
+          className="btn-primary w-full py-2.5 text-sm"
         >
           {loading ? "Sending recovery link…" : "Send Recovery Link"}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-brand-200/80">
+      <p className="mt-6 text-center text-xs text-slate-400">
         Remembered your password?{" "}
-        <Link href="/login" className="font-extrabold text-gold-400 hover:underline">
-          ← Back to Log In
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-1 font-semibold text-brand-400 transition hover:text-brand-300 hover:underline"
+        >
+          <ArrowLeftIcon className="h-3 w-3" />
+          <span>Back to Log In</span>
         </Link>
       </p>
     </div>

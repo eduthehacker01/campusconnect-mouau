@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
+import { CategoryIcon, ChevronDownIcon } from "@/components/ui/Icons";
 
 export function ExploreDropdown() {
   const [open, setOpen] = useState(false);
@@ -43,28 +44,27 @@ export function ExploreDropdown() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold transition ${
+        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
           isExploreActive || open
-            ? "bg-brand-600/25 text-white ring-1 ring-brand-500/50"
-            : "text-brand-100/90 hover:bg-brand-900/60 hover:text-white"
+            ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+            : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
         }`}
       >
         <span>Explore</span>
-        <span
-          aria-hidden="true"
-          className={`text-xs transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          ▾
-        </span>
+        <ChevronDownIcon
+          className={`h-3.5 w-3.5 transition-transform duration-150 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
       </button>
 
       {open && (
         <div
           role="menu"
           aria-label="Explore MOUAU Connect"
-          className="pop-in absolute left-0 top-12 z-50 w-[440px] rounded-2xl border border-brand-700/70 bg-forest-900/95 p-3 shadow-2xl backdrop-blur-md"
+          className="pop-in absolute left-0 top-11 z-50 w-[450px] rounded-xl border border-white/[0.1] bg-forest-900/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl"
         >
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1">
             {EXPLORE_NAV_LINKS.map((item) => {
               const active = pathname?.startsWith(item.href);
               return (
@@ -73,23 +73,27 @@ export function ExploreDropdown() {
                   href={item.href}
                   role="menuitem"
                   onClick={() => setOpen(false)}
-                  className={`flex items-start gap-2.5 rounded-xl p-2.5 transition ${
+                  className={`group flex items-start gap-2.5 rounded-lg p-2.5 transition ${
                     active
-                      ? "bg-brand-600/25 ring-1 ring-brand-500/50"
-                      : "hover:bg-brand-950/90"
+                      ? "bg-brand-600/15 ring-1 ring-inset ring-brand-500/30"
+                      : "hover:bg-white/[0.05]"
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-950 text-base"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                      active
+                        ? "border-brand-500/40 bg-brand-600/20 text-brand-300"
+                        : "border-white/[0.08] bg-white/[0.03] text-slate-300 group-hover:border-brand-500/40 group-hover:text-brand-300"
+                    }`}
                   >
-                    {item.icon}
+                    <CategoryIcon iconKey={item.iconKey} className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-white">
+                    <p className="text-xs font-semibold text-white">
                       {item.label}
                     </p>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-brand-200/75">
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
                       {item.description}
                     </p>
                   </div>

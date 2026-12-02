@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { INPUT_CLASS } from "@/lib/utils/format";
+import { AlertIcon, ArrowRightIcon } from "@/components/ui/Icons";
 
 export function LoginForm() {
   const router = useRouter();
@@ -59,17 +60,19 @@ export function LoginForm() {
 
   return (
     <div>
-      <h1 className="text-2xl font-black text-white">Log in to MOUAU Connect</h1>
-      <p className="mt-1 text-xs text-brand-200/80">
-        Sign in to message sellers, apply for jobs, join communities, and RSVP to
-        events.
+      <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+        Log in to MOUAU Connect
+      </h1>
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+        Sign in to message sellers, apply for jobs, join communities, and RSVP
+        to events.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
           <label
             htmlFor="login-email"
-            className="mb-1 block text-xs font-semibold text-brand-200"
+            className="mb-1.5 block text-xs font-medium text-slate-300"
           >
             Email Address
           </label>
@@ -85,16 +88,16 @@ export function LoginForm() {
         </div>
 
         <div>
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-1.5 flex items-center justify-between">
             <label
               htmlFor="login-password"
-              className="text-xs font-semibold text-brand-200"
+              className="text-xs font-medium text-slate-300"
             >
               Password
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs font-semibold text-gold-400 hover:underline"
+              className="text-xs font-medium text-brand-400 transition hover:text-brand-300 hover:underline"
             >
               Forgot password?
             </Link>
@@ -112,7 +115,7 @@ export function LoginForm() {
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-brand-950/90 px-2 py-1 text-[11px] font-bold text-brand-200 hover:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -120,28 +123,30 @@ export function LoginForm() {
         </div>
 
         {error && (
-          <p
+          <div
             role="alert"
-            className="rounded-xl border border-gold-400/45 bg-gold-500/10 px-3 py-2 text-xs font-semibold text-gold-300"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
           >
-            ⚠️ {error}
-          </p>
+            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
+          </div>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-brand-600 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500 disabled:opacity-60"
+          className="btn-primary w-full py-2.5 text-sm"
         >
-          {loading ? "Signing in…" : "Log In →"}
+          <span>{loading ? "Signing in…" : "Log In"}</span>
+          {!loading && <ArrowRightIcon className="h-4 w-4" />}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-brand-200/80">
+      <p className="mt-6 text-center text-xs text-slate-400">
         Don&apos;t have an account yet?{" "}
         <Link
           href={`/signup?next=${encodeURIComponent(safeNext)}`}
-          className="font-extrabold text-gold-400 hover:underline"
+          className="font-semibold text-brand-400 transition hover:text-brand-300 hover:underline"
         >
           Create Free Account
         </Link>

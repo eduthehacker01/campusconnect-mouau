@@ -31,7 +31,7 @@ export default async function BusinessDetailPage({ params }) {
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <article className="space-y-6 rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl lg:col-span-8">
+        <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="gold">{business.business_type}</Badge>
             <Badge variant="verified">★ {business.rating_avg}</Badge>
@@ -39,39 +39,39 @@ export default async function BusinessDetailPage({ params }) {
           </div>
 
           <div>
-            <h1 className="text-2xl font-black text-white sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {business.name}
             </h1>
-            <p className="mt-2 text-sm text-brand-200">
-              📍 {business.address} • {business.campus_location}
+            <p className="mt-2 text-sm text-slate-300">
+              {business.address} • {business.campus_location}
             </p>
             <p className="mt-1 text-xs font-semibold text-emerald-400">
-              🕒 {business.opening_hours} • Typical range: {business.price_range}
+              {business.opening_hours} • Typical range: {business.price_range}
             </p>
           </div>
 
-          <p className="text-sm leading-relaxed text-brand-100/90">
+          <p className="text-sm leading-relaxed text-slate-300">
             {business.description}
           </p>
 
           {/* Menu / Available Services */}
           {Array.isArray(business.menu_items) && business.menu_items.length > 0 && (
-            <div className="border-t border-brand-800/60 pt-5">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-gold-400">
+            <div className="border-t border-white/[0.08] pt-5">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
                 Menu & Available Services
               </h2>
-              <div className="mt-3 divide-y divide-brand-800/60 rounded-2xl border border-brand-800/60 bg-forest-950/75">
+              <div className="mt-3 divide-y divide-brand-800/60 rounded-2xl border border-white/[0.08] bg-forest-950/75">
                 {business.menu_items.map((item) => (
                   <div
                     key={item.name}
                     className="flex items-start justify-between gap-4 p-4"
                   >
                     <div>
-                      <p className="text-sm font-extrabold text-white">
+                      <p className="text-sm font-semibold text-white">
                         {item.name}
                       </p>
                       {item.description && (
-                        <p className="mt-0.5 text-xs text-brand-200/80">
+                        <p className="mt-0.5 text-xs text-slate-400">
                           {item.description}
                         </p>
                       )}
@@ -90,20 +90,20 @@ export default async function BusinessDetailPage({ params }) {
         </article>
 
         <aside className="lg:col-span-4">
-          <div className="rounded-3xl border border-brand-800/60 bg-forest-900/95 p-6 shadow-xl">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="surface-panel p-6">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Connect With Business
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-brand-200/85">
+            <p className="mt-2 text-xs leading-relaxed text-slate-400">
               Specialties: {business.specialty}
             </p>
             <div className="mt-5 space-y-2.5">
               <ProtectedActionButton
                 promptTitle={`Message ${business.name}`}
                 promptMessage="Join MOUAU Connect to message local businesses, place inquiries, and save your favourite spots."
-                className="w-full rounded-xl bg-brand-600 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+                className="btn-primary w-full py-2.5 text-sm"
               >
-                💬 Contact Business
+                Contact Business
               </ProtectedActionButton>
             </div>
           </div>

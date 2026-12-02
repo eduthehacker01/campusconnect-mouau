@@ -38,7 +38,7 @@ export default async function ServicesPage({ searchParams }) {
           <ProtectedActionButton
             promptTitle="Advertise a Service"
             promptMessage="Create a free MOUAU Connect account to list your skills and advertise your services to the community."
-            className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
+            className="btn-primary"
           >
             + Advertise a Service
           </ProtectedActionButton>

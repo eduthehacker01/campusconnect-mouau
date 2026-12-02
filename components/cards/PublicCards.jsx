@@ -2,57 +2,76 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { formatNaira, initials } from "@/lib/utils/format";
+import {
+  BellIcon,
+  BookmarkIcon,
+  BuildingIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  MapPinIcon,
+  PlusIcon,
+  StarIcon,
+  UserIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Badge variant="gold">{item.category}</Badge>
+          <Badge variant="brand">{item.category}</Badge>
           <Badge variant="subtle">{item.condition}</Badge>
         </div>
 
-        <Link href={`/marketplace/${item.slug}`} className="group block mt-3">
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+        <Link href={`/marketplace/${item.slug}`} className="group mt-3.5 block">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {item.title}
           </h3>
         </Link>
 
-        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-brand-100/80">
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {item.description}
         </p>
 
-        <p className="mt-3 text-xl font-black text-gold-400">
+        <p className="mt-4 text-lg font-bold tabular-nums text-white">
           {formatNaira(item.price_ngn)}
         </p>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-200/80">
-          <span>
-            👤 {item.seller_name}{" "}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+            <span className="text-slate-300">{item.seller_name}</span>
             {item.seller_verified && (
-              <span className="text-emerald-400" title="Verified Seller">
-                ✔
-              </span>
+              <CheckCircleIcon
+                className="h-3.5 w-3.5 text-brand-400"
+                title="Verified Seller"
+              />
             )}
           </span>
-          <span>📍 {item.campus_location}</span>
+          <span className="inline-flex items-center gap-1">
+            <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
+            <span>{item.campus_location}</span>
+          </span>
         </div>
       </div>
 
       <div className="mt-4 flex gap-2">
         <Link
           href={`/marketplace/${item.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+          className="btn-primary flex-1"
         >
           View Product
         </Link>
         <ProtectedActionButton
           promptTitle="Save this product"
           promptMessage="Join MOUAU Connect to save products to your wishlist and get notified of price drops."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-3"
           title="Save product"
         >
-          🔖
+          <BookmarkIcon className="h-3.5 w-3.5" />
+          <span className="sr-only">Save product</span>
         </ProtectedActionButton>
       </div>
     </article>
@@ -62,54 +81,67 @@ export function ProductCard({ item }) {
 export function JobCard({ job }) {
   return (
     <article
-      className={`flex flex-col justify-between rounded-2xl border p-5 shadow-lg transition hover:border-brand-500/80 ${
-        job.is_featured
-          ? "border-gold-400/50 bg-gradient-to-b from-forest-900 to-brand-950/90"
-          : "border-brand-800/60 bg-forest-900/90"
+      className={`surface-card flex flex-col justify-between p-5 ${
+        job.is_featured ? "border-brand-500/35 bg-[#0d190e]" : ""
       }`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Badge variant="brand">{job.job_type}</Badge>
-          <span className="text-xs font-semibold text-gold-400">
-            Deadline: {job.deadline}
+          <div className="flex items-center gap-1.5">
+            <Badge variant="brand">{job.job_type}</Badge>
+            {job.is_featured && <Badge variant="goldSubtle">Featured</Badge>}
+          </div>
+          <span className="text-[11px] font-medium text-slate-400">
+            Deadline: <span className="text-slate-200">{job.deadline}</span>
           </span>
         </div>
 
-        <Link href={`/jobs/${job.slug}`} className="group block mt-3">
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+        <Link href={`/jobs/${job.slug}`} className="group mt-3.5 block">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {job.title}
           </h3>
         </Link>
 
-        <p className="mt-1 text-xs font-semibold text-brand-200">
-          🏢 {job.employer_name}{" "}
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-300">
+          <BuildingIcon className="h-3.5 w-3.5 text-slate-500" />
+          <span>{job.employer_name}</span>
           {job.employer_verified && (
-            <span className="text-emerald-400">✔ Verified</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-400">
+              <CheckCircleIcon className="h-3.5 w-3.5" />
+              Verified
+            </span>
           )}
         </p>
 
-        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-brand-100/80">
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {job.description}
         </p>
 
-        <div className="mt-3 space-y-1 text-xs text-brand-200/90">
-          <p>📍 {job.campus_location} • ⏰ {job.work_hours}</p>
-          <p className="font-extrabold text-gold-400">💰 {job.salary_text}</p>
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
+              {job.campus_location}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <ClockIcon className="h-3.5 w-3.5 text-slate-500" />
+              {job.work_hours}
+            </span>
+          </div>
+          <p className="font-semibold tabular-nums text-brand-300">
+            {job.salary_text}
+          </p>
         </div>
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Link
-          href={`/jobs/${job.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
-        >
-          View Job Details
+        <Link href={`/jobs/${job.slug}`} className="btn-primary flex-1">
+          View Details
         </Link>
         <ProtectedActionButton
           promptTitle="Apply for this job"
           promptMessage="Create a free MOUAU Connect account to apply for jobs directly through the platform."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3.5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-4"
         >
           Apply
         </ProtectedActionButton>
@@ -120,56 +152,61 @@ export function JobCard({ job }) {
 
 export function EventCard({ event }) {
   return (
-    <article className="flex flex-col justify-between overflow-hidden rounded-2xl border border-brand-800/60 bg-forest-900/90 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
         {event.flyer_url && (
-          <Link href={`/events/${event.slug}`} className="block overflow-hidden">
+          <Link href={`/events/${event.slug}`} className="block overflow-hidden border-b border-white/[0.06]">
             <img
               src={event.flyer_url}
               alt={`${event.title} flyer`}
-              className="h-36 w-full object-cover transition duration-300 hover:scale-105"
+              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
             />
           </Link>
         )}
         <div className="p-5">
           <div className="flex items-center justify-between gap-2">
-            <Badge variant="gold">{event.category}</Badge>
-            <span className="text-xs font-extrabold text-emerald-400">
+            <Badge variant="brand">{event.category}</Badge>
+            <span className="text-xs font-semibold text-brand-300">
               {event.entry_fee}
             </span>
           </div>
 
-          <Link href={`/events/${event.slug}`} className="group block mt-2.5">
-            <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <Link href={`/events/${event.slug}`} className="group mt-3 block">
+            <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
               {event.title}
             </h3>
           </Link>
 
-          <p className="mt-1 text-xs font-semibold text-brand-200">
-            🗓 {event.date_label}
-          </p>
-          <p className="mt-0.5 text-xs text-brand-300/85">
-            📍 {event.venue} • {event.campus_location}
-          </p>
-          <p className="mt-2 line-clamp-2 text-xs text-brand-100/80">
+          <div className="mt-2 space-y-1 text-xs text-slate-400">
+            <p className="flex items-center gap-1.5 text-slate-300">
+              <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span>{event.date_label}</span>
+            </p>
+            <p className="flex items-center gap-1.5">
+              <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span className="truncate">
+                {event.venue} · {event.campus_location}
+              </span>
+            </p>
+          </div>
+
+          <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
             {event.description}
           </p>
         </div>
       </div>
 
       <div className="flex gap-2 px-5 pb-5">
-        <Link
-          href={`/events/${event.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
-        >
+        <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
           Event Details
         </Link>
         <ProtectedActionButton
           promptTitle="RSVP to this event"
           promptMessage="Join MOUAU Connect to mark yourself as Interested or Going and receive event reminders."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3.5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-3.5"
         >
-          🔔 RSVP ({event.going_count})
+          <BellIcon className="h-3.5 w-3.5 text-brand-400" />
+          <span>RSVP ({event.going_count})</span>
         </ProtectedActionButton>
       </div>
     </article>
@@ -178,44 +215,48 @@ export function EventCard({ event }) {
 
 export function ServiceCard({ service }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge variant="brand">{service.category}</Badge>
-          <span className="text-xs font-bold text-gold-400">
-            {service.rating_avg} ★ ({service.review_count})
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+            <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span className="tabular-nums">{service.rating_avg}</span>
+            <span className="text-slate-400">({service.review_count})</span>
           </span>
         </div>
 
-        <Link href={`/services/${service.slug}`} className="group block mt-3">
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+        <Link href={`/services/${service.slug}`} className="group mt-3.5 block">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {service.title}
           </h3>
         </Link>
 
-        <p className="mt-1 text-xs text-brand-200">
-          Provider: {service.provider_name}{" "}
-          {service.provider_verified && <span className="text-emerald-400">✔</span>}
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-300">
+          <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+          <span>{service.provider_name}</span>
+          {service.provider_verified && (
+            <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
+          )}
         </p>
-        <p className="mt-2 line-clamp-2 text-xs text-brand-100/80">
+
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {service.description}
         </p>
-        <p className="mt-3 text-sm font-black text-emerald-400">
+
+        <p className="mt-3.5 text-sm font-semibold tabular-nums text-white">
           {service.price_text}
         </p>
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Link
-          href={`/services/${service.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
-        >
+        <Link href={`/services/${service.slug}`} className="btn-primary flex-1">
           View Service
         </Link>
         <ProtectedActionButton
           promptTitle="Contact Service Provider"
           promptMessage="Join MOUAU Connect to message service providers, request quotes, and book appointments."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3.5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-3.5"
         >
           Contact
         </ProtectedActionButton>
@@ -226,35 +267,38 @@ export function ServiceCard({ service }) {
 
 export function ArticleCard({ article }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Badge variant="verified">✔ {article.author_badge}</Badge>
-          {article.is_popular && <Badge variant="goldSubtle">🔥 Popular</Badge>}
+          <Badge variant="verified">
+            <CheckCircleIcon className="h-3 w-3" />
+            {article.author_badge}
+          </Badge>
+          {article.is_popular && <Badge variant="goldSubtle">Popular</Badge>}
         </div>
 
         <Link
           href={`/bloggers/articles/${article.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {article.title}
           </h3>
         </Link>
 
-        <p className="mt-1.5 text-xs text-brand-200/85">
+        <p className="mt-1.5 text-xs text-slate-400">
           By{" "}
           <Link
             href={`/bloggers/${article.author_username}`}
-            className="font-bold text-gold-300 hover:underline"
+            className="font-medium text-slate-200 transition hover:text-brand-300 hover:underline"
           >
             {article.author_name}
           </Link>{" "}
-          • {article.read_time_mins} min read •{" "}
+          · {article.read_time_mins} min read ·{" "}
           {Number(article.read_count).toLocaleString()} reads
         </p>
 
-        <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-brand-100/80">
+        <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-slate-400">
           {article.excerpt}
         </p>
       </div>
@@ -262,16 +306,17 @@ export function ArticleCard({ article }) {
       <div className="mt-4 flex gap-2">
         <Link
           href={`/bloggers/articles/${article.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+          className="btn-primary flex-1"
         >
           Read Article
         </Link>
         <ProtectedActionButton
           promptTitle={`Follow ${article.author_name}`}
           promptMessage="Join MOUAU Connect to follow campus bloggers and get notified when they publish new articles."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-3.5"
         >
-          + Follow
+          <PlusIcon className="h-3.5 w-3.5" />
+          <span>Follow</span>
         </ProtectedActionButton>
       </div>
     </article>
@@ -280,41 +325,51 @@ export function ArticleCard({ article }) {
 
 export function BusinessCard({ business }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Badge variant="goldSubtle">{business.business_type}</Badge>
-          <span className="text-xs font-bold text-gold-400">
-            {business.rating_avg} ★
+          <Badge variant="subtle">{business.business_type}</Badge>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+            <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span className="tabular-nums">{business.rating_avg}</span>
           </span>
         </div>
 
         <Link
           href={`/food-and-businesses/${business.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {business.name}
           </h3>
         </Link>
 
-        <p className="mt-1 text-xs text-brand-200">
-          📍 {business.address} • {business.campus_location}
+        <div className="mt-2 space-y-1 text-xs text-slate-400">
+          <p className="flex items-center gap-1.5">
+            <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <span className="truncate">
+              {business.address} · {business.campus_location}
+            </span>
+          </p>
+          <p className="flex items-center gap-1.5 text-brand-300/90">
+            <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>{business.opening_hours}</span>
+          </p>
+        </div>
+
+        <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
+          <strong className="font-medium text-slate-300">Highlights:</strong>{" "}
+          {business.specialty}
         </p>
-        <p className="mt-1 text-xs text-emerald-400">
-          🕒 {business.opening_hours}
-        </p>
-        <p className="mt-2 line-clamp-2 text-xs text-brand-100/85">
-          <strong>Highlights:</strong> {business.specialty}
-        </p>
-        <p className="mt-2 text-sm font-black text-gold-400">
+
+        <p className="mt-3 text-sm font-semibold tabular-nums text-white">
           {business.price_range}
         </p>
       </div>
 
       <Link
         href={`/food-and-businesses/${business.slug}`}
-        className="mt-4 block w-full rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+        className="btn-primary mt-4 w-full"
       >
         View Profile & Menu
       </Link>
@@ -324,28 +379,32 @@ export function BusinessCard({ business }) {
 
 export function CommunityCard({ community }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge variant="subtle">{community.category}</Badge>
-          <span className="text-xs font-bold text-gold-400">
-            👥 {Number(community.member_count).toLocaleString()} Members
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+            <UsersIcon className="h-3.5 w-3.5 text-brand-400" />
+            <span className="tabular-nums">
+              {Number(community.member_count).toLocaleString()} members
+            </span>
           </span>
         </div>
 
         <Link
           href={`/communities/${community.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {community.name}
           </h3>
         </Link>
 
-        <p className="mt-0.5 text-xs text-brand-200">
-          Admin: {community.admin_name} • {community.campus_location}
+        <p className="mt-1 text-xs text-slate-400">
+          Admin: <span className="text-slate-300">{community.admin_name}</span> ·{" "}
+          {community.campus_location}
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-brand-100/80">
+        <p className="mt-2 text-xs leading-relaxed text-slate-400">
           {community.description}
         </p>
       </div>
@@ -353,16 +412,17 @@ export function CommunityCard({ community }) {
       <div className="mt-4 flex gap-2">
         <Link
           href={`/communities/${community.slug}`}
-          className="flex-1 rounded-xl border border-brand-700/80 bg-forest-950/70 py-2.5 text-center text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary flex-1"
         >
-          Explore Community
+          Explore
         </Link>
         <ProtectedActionButton
           promptTitle={`Join ${community.name}`}
           promptMessage="Create a free MOUAU Connect account to join communities, publish posts, and reply to discussions."
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-xs font-extrabold text-white transition hover:bg-brand-500"
+          className="btn-primary flex-1"
         >
-          + Join
+          <PlusIcon className="h-3.5 w-3.5" />
+          <span>Join</span>
         </ProtectedActionButton>
       </div>
     </article>
@@ -371,10 +431,10 @@ export function CommunityCard({ community }) {
 
 export function PersonCard({ person }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-900 font-black text-white">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
             {initials(person.full_name)}
           </div>
           <div className="min-w-0">
@@ -382,25 +442,27 @@ export function PersonCard({ person }) {
               href={`/people/${person.username}`}
               className="group flex items-center gap-1.5"
             >
-              <h3 className="truncate font-extrabold text-white transition group-hover:text-gold-300">
+              <h3 className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300">
                 {person.full_name}
               </h3>
               {person.is_verified && (
-                <span className="text-xs text-emerald-400" title="Verified Member">
-                  ✔
-                </span>
+                <CheckCircleIcon
+                  className="h-3.5 w-3.5 shrink-0 text-brand-400"
+                  title="Verified Member"
+                />
               )}
             </Link>
-            <p className="truncate text-xs text-brand-200/85">
-              {person.department} {person.level ? `• ${person.level}` : ""}
+            <p className="truncate text-xs text-slate-400">
+              {person.department} {person.level ? `· ${person.level}` : ""}
             </p>
-            <p className="text-[11px] font-semibold text-gold-400">
-              📍 {person.campus_location}
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+              <MapPinIcon className="h-3 w-3 text-slate-500" />
+              <span>{person.campus_location}</span>
             </p>
           </div>
         </div>
 
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-brand-100/85">
+        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {person.bio}
         </p>
 
@@ -409,7 +471,7 @@ export function PersonCard({ person }) {
             {person.interests.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full border border-brand-800/70 bg-forest-950/80 px-2.5 py-0.5 text-[11px] text-brand-200"
+                className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300"
               >
                 #{tag}
               </span>
@@ -421,16 +483,17 @@ export function PersonCard({ person }) {
       <div className="mt-4 flex gap-2">
         <Link
           href={`/people/${person.username}`}
-          className="flex-1 rounded-xl border border-brand-700/80 bg-forest-950/70 py-2 text-center text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary flex-1 py-2"
         >
           View Profile
         </Link>
         <ProtectedActionButton
           promptTitle={`Connect with ${person.full_name}`}
           promptMessage="Join MOUAU Connect to follow people, send direct messages, and build your campus network."
-          className="flex-1 rounded-xl bg-brand-600 py-2 text-xs font-extrabold text-white transition hover:bg-brand-500"
+          className="btn-primary flex-1 py-2"
         >
-          + Follow
+          <PlusIcon className="h-3.5 w-3.5" />
+          <span>Follow</span>
         </ProtectedActionButton>
       </div>
     </article>
@@ -439,54 +502,53 @@ export function PersonCard({ person }) {
 
 export function AccommodationCard({ item }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge
-            variant={
-              item.listing_type.includes("Roommate") ? "gold" : "brand"
-            }
+            variant={item.listing_type.includes("Roommate") ? "gold" : "brand"}
           >
             {item.listing_type}
           </Badge>
-          <span className="text-xs text-brand-200">📍 {item.area}</span>
+          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+            <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
+            {item.area}
+          </span>
         </div>
 
         <Link
           href={`/accommodation/${item.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {item.title}
           </h3>
         </Link>
 
-        <p className="mt-1.5 line-clamp-2 text-xs text-brand-100/80">
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {item.description}
         </p>
 
-        <p className="mt-3 text-lg font-black text-gold-400">
+        <p className="mt-4 text-lg font-bold tabular-nums text-white">
           {formatNaira(item.price_ngn)}{" "}
-          <span className="text-xs font-semibold text-brand-200">
+          <span className="text-xs font-normal text-slate-400">
             / {item.price_period}
           </span>
         </p>
-        <p className="mt-1 text-xs text-brand-300/80">
-          {item.campus_location}
-        </p>
+        <p className="mt-1 text-xs text-slate-400">{item.campus_location}</p>
       </div>
 
       <div className="mt-4 flex gap-2">
         <Link
           href={`/accommodation/${item.slug}`}
-          className="flex-1 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+          className="btn-primary flex-1"
         >
           View Details
         </Link>
         <ProtectedActionButton
           promptTitle="Contact Lister"
           promptMessage="Join MOUAU Connect to contact caretakers or potential roommates safely."
-          className="rounded-xl border border-brand-700/80 bg-forest-950/70 px-3.5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+          className="btn-secondary px-3.5"
         >
           Contact
         </ProtectedActionButton>
@@ -497,36 +559,40 @@ export function AccommodationCard({ item }) {
 
 export function OpportunityCard({ item }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge variant="verified">{item.opportunity_type}</Badge>
-          <Badge variant="goldSubtle">⏳ {item.deadline}</Badge>
+          <Badge variant="subtle">
+            <ClockIcon className="h-3 w-3" />
+            {item.deadline}
+          </Badge>
         </div>
 
         <Link
           href={`/opportunities/${item.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {item.title}
           </h3>
         </Link>
 
-        <p className="mt-1 text-xs text-brand-200">
-          Source: {item.source_name}
+        <p className="mt-1.5 text-xs text-slate-400">
+          Source: <span className="text-slate-300">{item.source_name}</span>
         </p>
-        <p className="mt-2 line-clamp-2 text-xs text-brand-100/85">
-          <strong>Eligibility:</strong> {item.eligibility}
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
+          <strong className="font-medium text-slate-300">Eligibility:</strong>{" "}
+          {item.eligibility}
         </p>
-        <p className="mt-2.5 text-sm font-black text-gold-400">
+        <p className="mt-3 text-sm font-semibold text-brand-300">
           {item.benefit_text}
         </p>
       </div>
 
       <Link
         href={`/opportunities/${item.slug}`}
-        className="mt-4 block w-full rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+        className="btn-primary mt-4 w-full"
       >
         View Eligibility & Apply Info
       </Link>
@@ -536,37 +602,40 @@ export function OpportunityCard({ item }) {
 
 export function LostFoundCard({ item }) {
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-brand-800/60 bg-forest-900/90 p-5 shadow-lg transition hover:border-brand-500/80">
+    <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
             {item.item_status}
           </Badge>
-          <span className="text-xs text-brand-200">{item.reported_label}</span>
+          <span className="text-xs text-slate-400">{item.reported_label}</span>
         </div>
 
         <Link
           href={`/lost-and-found/${item.slug}`}
-          className="group block mt-3"
+          className="group mt-3.5 block"
         >
-          <h3 className="text-base font-extrabold text-white transition group-hover:text-gold-300">
+          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {item.title}
           </h3>
         </Link>
 
-        <p className="mt-1 text-xs font-semibold text-gold-400">
-          📍 {item.area_detail} ({item.campus_location})
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-300">
+          <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+          <span>
+            {item.area_detail} ({item.campus_location})
+          </span>
         </p>
-        <p className="mt-2 line-clamp-2 text-xs text-brand-100/80">
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
           {item.description}
         </p>
       </div>
 
       <Link
         href={`/lost-and-found/${item.slug}`}
-        className="mt-4 block w-full rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-brand-500"
+        className="btn-primary mt-4 w-full"
       >
-        View Item & Contact Instructions
+        View Item & Contact Info
       </Link>
     </article>
   );

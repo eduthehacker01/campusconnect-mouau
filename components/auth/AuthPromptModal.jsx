@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { CloseIcon } from "@/components/ui/Icons";
 
 export function AuthPromptModal() {
   const { promptState, closeAuthPrompt } = useAuthGate();
@@ -22,7 +23,7 @@ export function AuthPromptModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-forest-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-prompt-title"
@@ -30,16 +31,16 @@ export function AuthPromptModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="pop-in w-full max-w-md rounded-3xl border border-brand-700/70 bg-forest-900 p-6 shadow-2xl"
+        className="pop-in w-full max-w-md rounded-2xl border border-white/[0.1] bg-forest-900 p-6 shadow-2xl shadow-black/70"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="inline-flex items-center rounded-full border border-gold-400/40 bg-gold-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-gold-300">
+            <span className="inline-flex items-center rounded-md border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[11px] font-medium text-brand-300">
               Account Required
             </span>
             <h2
               id="auth-prompt-title"
-              className="mt-2 text-lg font-extrabold text-white"
+              className="mt-2.5 text-lg font-bold tracking-tight text-white"
             >
               {promptState.title}
             </h2>
@@ -48,13 +49,13 @@ export function AuthPromptModal() {
             type="button"
             onClick={closeAuthPrompt}
             aria-label="Close prompt and continue browsing"
-            className="rounded-lg p-1.5 text-brand-200/80 transition hover:bg-brand-950 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-brand-100/90">
+        <p className="mt-3 text-sm leading-relaxed text-slate-300">
           {promptState.message}
         </p>
 
@@ -62,21 +63,21 @@ export function AuthPromptModal() {
           <Link
             href={`/signup?next=${encodedNext}`}
             onClick={closeAuthPrompt}
-            className="w-full rounded-xl bg-brand-600 py-3 text-center text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+            className="btn-primary w-full py-2.5 text-sm"
           >
             Create Free Account
           </Link>
           <Link
             href={`/login?next=${encodedNext}`}
             onClick={closeAuthPrompt}
-            className="w-full rounded-xl border border-brand-700/80 bg-forest-950/80 py-3 text-center text-sm font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+            className="btn-secondary w-full py-2.5 text-sm"
           >
             Log In
           </Link>
           <button
             type="button"
             onClick={closeAuthPrompt}
-            className="mt-1 w-full rounded-xl py-2 text-xs font-semibold text-brand-200/80 transition hover:text-white"
+            className="btn-ghost mt-0.5 w-full"
           >
             Dismiss and continue browsing
           </button>

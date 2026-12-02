@@ -8,6 +8,7 @@ import { ExploreDropdown } from "@/components/layout/ExploreDropdown";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { SearchIcon, MenuIcon } from "@/components/ui/Icons";
 
 export function PublicNavbar() {
   const pathname = usePathname();
@@ -26,14 +27,12 @@ export function PublicNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-brand-800/60 bg-forest-950/95 backdrop-blur-md shadow-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 lg:px-6">
-          {/* Brand */}
+      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-forest-950/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
           <div className="shrink-0">
             <Logo />
           </div>
 
-          {/* Desktop Navigation: Home, Marketplace, Jobs, Events, Explore (dropdown) */}
           <nav
             aria-label="Main Public Navigation"
             className="hidden items-center gap-1 lg:flex"
@@ -47,10 +46,10 @@ export function PublicNavbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-xl px-3 py-2 text-sm font-bold transition ${
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
                     active
-                      ? "bg-brand-600 text-white shadow-sm"
-                      : "text-brand-100/90 hover:bg-brand-900/60 hover:text-white"
+                      ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+                      : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                   }`}
                 >
                   {item.label}
@@ -60,73 +59,59 @@ export function PublicNavbar() {
             <ExploreDropdown />
           </nav>
 
-          {/* Desktop Search + Auth Entry Points */}
           <div className="hidden items-center gap-2.5 lg:flex">
             <form onSubmit={handleSearchSubmit} className="relative">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search…"
                 aria-label="Search MOUAU Connect"
-                className="w-44 xl:w-56 rounded-full border border-brand-800/70 bg-forest-900/90 py-1.5 pl-3.5 pr-9 text-xs text-white placeholder-brand-200/60 transition focus:w-64 focus:border-brand-500 focus:outline-none"
+                className="w-44 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-60 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-52"
               />
-              <button
-                type="submit"
-                aria-label="Submit search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-brand-300 hover:text-white"
-              >
-                🔍
-              </button>
             </form>
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                <span className="max-w-[140px] truncate rounded-full border border-brand-700/70 bg-forest-900 px-3 py-1.5 text-xs font-bold text-brand-100">
+                <span className="max-w-[140px] truncate rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
                   {user?.user_metadata?.full_name || user?.email || "Member"}
                 </span>
                 <button
                   type="button"
                   onClick={signOut}
-                  className="rounded-xl border border-brand-700/80 px-3 py-2 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+                  className="btn-secondary py-1.5 px-3"
                 >
                   Sign Out
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className="rounded-xl border border-brand-700/80 bg-forest-900/80 px-3.5 py-2 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
-                >
+                <Link href="/login" className="btn-ghost px-3 py-1.5">
                   Log In
                 </Link>
-                <Link
-                  href="/signup"
-                  className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
-                >
+                <Link href="/signup" className="btn-primary px-3.5 py-1.5">
                   Sign Up
                 </Link>
               </div>
             )}
           </div>
 
-          {/* Mobile Controls */}
           <div className="flex items-center gap-2 lg:hidden">
             <Link
               href="/search"
               aria-label="Search"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-800/70 bg-forest-900 text-sm text-brand-100 hover:border-brand-500"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300 transition hover:border-white/20 hover:text-white"
             >
-              🔍
+              <SearchIcon className="h-4 w-4" />
             </Link>
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-800/70 bg-forest-900 text-lg font-bold text-white hover:border-brand-500"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-200 transition hover:border-white/20 hover:text-white"
             >
-              ☰
+              <MenuIcon className="h-4 w-4" />
             </button>
           </div>
         </div>

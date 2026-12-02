@@ -33,7 +33,7 @@ export default async function PersonDetailPage({ params }) {
         ]}
       />
 
-      <section className="rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl">
+      <section className="surface-panel p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-900 text-xl font-black text-white shadow-lg">
@@ -41,7 +41,7 @@ export default async function PersonDetailPage({ params }) {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-black text-white">
+                <h1 className="text-2xl font-bold tracking-tight text-white">
                   {person.full_name}
                 </h1>
                 {person.is_verified && (
@@ -49,12 +49,12 @@ export default async function PersonDetailPage({ params }) {
                 )}
                 <Badge variant="subtle">{person.role}</Badge>
               </div>
-              <p className="mt-1 text-sm text-brand-200">
+              <p className="mt-1 text-sm text-slate-300">
                 {person.college} • {person.department}{" "}
                 {person.level ? `(${person.level})` : ""}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-gold-400">
-                📍 {person.campus_location}
+                {person.campus_location}
               </p>
             </div>
           </div>
@@ -63,32 +63,32 @@ export default async function PersonDetailPage({ params }) {
             <ProtectedActionButton
               promptTitle={`Follow ${person.full_name}`}
               promptMessage="Join MOUAU Connect to follow people, build your network, and see their updates."
-              className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-brand-500"
+              className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-500"
             >
               + Follow
             </ProtectedActionButton>
             <ProtectedActionButton
               promptTitle={`Message ${person.full_name}`}
               promptMessage="Create a free MOUAU Connect account to send direct messages safely."
-              className="rounded-xl border border-brand-700/80 bg-forest-950/80 px-5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+              className="rounded-xl border border-white/[0.12] bg-forest-950/80 px-5 py-2.5 text-xs font-bold text-brand-100 transition hover:border-white/25 hover:text-white"
             >
               💬 Message
             </ProtectedActionButton>
           </div>
         </div>
 
-        <div className="mt-6 border-t border-brand-800/60 pt-5">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+        <div className="mt-6 border-t border-white/[0.08] pt-5">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
             About
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-brand-100/90">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
             {person.bio}
           </p>
         </div>
 
         {Array.isArray(person.interests) && person.interests.length > 0 && (
           <div className="mt-5">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Interests
             </h2>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -104,7 +104,7 @@ export default async function PersonDetailPage({ params }) {
 
       {articles.length > 0 && (
         <section>
-          <h2 className="mb-4 text-xl font-extrabold text-white">
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
             Published Articles by {person.full_name}
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

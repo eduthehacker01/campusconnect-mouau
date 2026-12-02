@@ -7,24 +7,23 @@ import {
 
 export function PublicFooter() {
   return (
-    <footer className="mt-16 border-t border-brand-900/70 bg-forest-950/95 text-brand-200/80">
-      <div className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
-        <div className="grid gap-8 md:grid-cols-12">
+    <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 text-slate-400">
+      <div className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
+        <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <Logo />
-            <p className="mt-3 max-w-md text-xs sm:text-sm leading-relaxed text-brand-200/80">
-              “Connecting People. Creating Opportunities. Building Communities.”
-              An independent community-driven platform connecting students,
-              graduates, young people, local businesses, and residents around
-              MOUAU and Umudike.
+            <p className="mt-3.5 max-w-sm text-xs leading-relaxed text-slate-400 sm:text-sm">
+              Connecting People. Creating Opportunities. Building Communities.
+              An independent community platform for students, graduates, local
+              businesses, and residents around MOUAU and Umudike.
             </p>
           </div>
 
           <div className="md:col-span-3">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
               Platform
             </h3>
-            <ul className="mt-3 space-y-2 text-xs">
+            <ul className="mt-3.5 space-y-2.5 text-xs">
               {PRIMARY_NAV_LINKS.map((item) => (
                 <li key={item.href}>
                   <Link
@@ -44,10 +43,10 @@ export function PublicFooter() {
           </div>
 
           <div className="md:col-span-4">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
               Explore
             </h3>
-            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
               {EXPLORE_NAV_LINKS.map((item) => (
                 <li key={item.href}>
                   <Link
@@ -62,11 +61,11 @@ export function PublicFooter() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-brand-900/60 pt-6 text-[11px] text-brand-300/70 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-[11px] text-slate-500 sm:flex-row">
           <p>© {new Date().getFullYear()} MOUAU Connect. All rights reserved.</p>
           <p>
-            Public browsing enabled — explore freely, create an account only
-            when you are ready to connect.
+            Public browsing enabled — explore freely, create an account when
+            ready to connect.
           </p>
         </div>
       </div>

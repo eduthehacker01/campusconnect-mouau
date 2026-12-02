@@ -32,16 +32,16 @@ export default async function ServiceDetailPage({ params }) {
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <article className="space-y-5 rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl lg:col-span-8">
+        <article className="space-y-5 surface-panel p-6 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{service.category}</Badge>
             <Badge variant="goldSubtle">
               {service.rating_avg} ★ ({service.review_count} reviews)
             </Badge>
-            <Badge variant="subtle">📍 {service.campus_location}</Badge>
+            <Badge variant="subtle">{service.campus_location}</Badge>
           </div>
 
-          <h1 className="text-2xl font-black text-white sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
             {service.title}
           </h1>
 
@@ -49,19 +49,19 @@ export default async function ServiceDetailPage({ params }) {
             {service.price_text}
           </p>
 
-          <div className="border-t border-brand-800/60 pt-5">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="border-t border-white/[0.08] pt-5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Service Overview
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-100/90">
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               {service.description}
             </p>
           </div>
         </article>
 
         <aside className="lg:col-span-4">
-          <div className="rounded-3xl border border-brand-800/60 bg-forest-900/95 p-6 shadow-xl">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="surface-panel p-6">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Service Provider
             </h2>
             <div className="mt-4 flex items-center gap-3">
@@ -69,14 +69,14 @@ export default async function ServiceDetailPage({ params }) {
                 {initials(service.provider_name)}
               </div>
               <div>
-                <p className="font-extrabold text-white">
+                <p className="font-semibold text-white">
                   {service.provider_name}{" "}
                   {service.provider_verified && (
                     <span className="text-emerald-400">✔</span>
                   )}
                 </p>
-                <p className="text-xs text-brand-200/80">
-                  📍 {service.campus_location}
+                <p className="text-xs text-slate-400">
+                  {service.campus_location}
                 </p>
               </div>
             </div>
@@ -84,7 +84,7 @@ export default async function ServiceDetailPage({ params }) {
             {service.provider_username && (
               <Link
                 href={`/people/${service.provider_username}`}
-                className="mt-3 inline-block text-xs font-bold text-gold-300 hover:underline"
+                className="mt-3 inline-block text-xs font-bold text-brand-400 hover:text-brand-300 hover:underline"
               >
                 View provider public profile →
               </Link>
@@ -94,9 +94,9 @@ export default async function ServiceDetailPage({ params }) {
               <ProtectedActionButton
                 promptTitle="Contact Service Provider"
                 promptMessage="Join MOUAU Connect to message service providers, discuss requirements, and book services."
-                className="w-full rounded-xl bg-brand-600 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+                className="btn-primary w-full py-2.5 text-sm"
               >
-                💬 Contact Provider
+                Contact Provider
               </ProtectedActionButton>
             </div>
           </div>

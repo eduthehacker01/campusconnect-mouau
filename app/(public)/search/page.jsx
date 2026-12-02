@@ -91,10 +91,10 @@ export default async function GlobalSearchPage({ searchParams }) {
             <Link
               key={tab.key}
               href={buildTabHref(tab.key)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                 active
                   ? "bg-brand-600 text-white"
-                  : "border border-brand-800/70 bg-forest-900 text-brand-100 hover:border-brand-500"
+                  : "border border-white/[0.08] bg-forest-900/80 text-slate-300 hover:border-white/20 hover:text-white"
               }`}
             >
               {tab.label} ({count})
@@ -119,7 +119,7 @@ export default async function GlobalSearchPage({ searchParams }) {
           {nonEmptyGroups.map((group) => (
             <section key={group.key}>
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-extrabold text-white">
+                <h2 className="text-base font-bold tracking-tight text-white">
                   {group.label}{" "}
                   <span className="text-xs font-semibold text-gold-400">
                     ({group.items.length})
@@ -127,7 +127,7 @@ export default async function GlobalSearchPage({ searchParams }) {
                 </h2>
                 <Link
                   href={group.href}
-                  className="text-xs font-bold text-gold-300 hover:text-white"
+                  className="text-xs font-bold text-slate-300 hover:text-brand-300"
                 >
                   Open {group.label} →
                 </Link>

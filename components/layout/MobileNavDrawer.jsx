@@ -7,6 +7,11 @@ import {
   PRIMARY_NAV_LINKS,
   EXPLORE_NAV_LINKS,
 } from "@/lib/constants/navigation";
+import {
+  CategoryIcon,
+  ChevronDownIcon,
+  CloseIcon,
+} from "@/components/ui/Icons";
 
 export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOut }) {
   const pathname = usePathname();
@@ -29,28 +34,27 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
 
   return (
     <div
-      className="fixed inset-0 z-[65] bg-forest-950/80 backdrop-blur-sm lg:hidden"
+      className="fixed inset-0 z-[65] bg-black/70 backdrop-blur-sm lg:hidden"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-80 max-w-[85vw] flex-col overflow-y-auto border-r border-brand-800/70 bg-forest-900 p-5 shadow-2xl"
+        className="flex h-full w-80 max-w-[85vw] flex-col overflow-y-auto border-r border-white/[0.08] bg-forest-950 p-5 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-brand-800/60 pb-4">
-          <span className="text-base font-extrabold text-white">
-            Explore MOUAU Connect
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+          <span className="text-sm font-semibold text-white">
+            MOUAU Connect
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="rounded-lg p-1.5 text-brand-200 hover:bg-brand-950 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Mobile Search */}
         <form onSubmit={handleSearch} className="mt-4">
           <div className="flex gap-2">
             <input
@@ -59,18 +63,14 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search MOUAU Connect…"
               aria-label="Search public content"
-              className="w-full rounded-xl border border-brand-800/70 bg-forest-950 px-3 py-2 text-xs text-white placeholder-brand-200/60 focus:border-brand-500 focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.1] bg-forest-900 px-3 py-2 text-xs text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none"
             />
-            <button
-              type="submit"
-              className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white"
-            >
+            <button type="submit" className="btn-primary px-3 py-2">
               Go
             </button>
           </div>
         </form>
 
-        {/* Primary Links */}
         <nav aria-label="Mobile Primary Navigation" className="mt-4 space-y-1">
           {PRIMARY_NAV_LINKS.map((item) => {
             const active =
@@ -82,10 +82,10 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
                 key={item.href}
                 href={item.href}
                 onClick={onClose}
-                className={`block rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${
                   active
-                    ? "bg-brand-600 text-white"
-                    : "text-brand-100 hover:bg-brand-950"
+                    ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+                    : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
                 {item.label}
@@ -94,19 +94,22 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
           })}
         </nav>
 
-        {/* Explore Accordion */}
-        <div className="mt-4 border-t border-brand-800/60 pt-4">
+        <div className="mt-4 border-t border-white/[0.08] pt-4">
           <button
             type="button"
             onClick={() => setExploreOpen((v) => !v)}
             aria-expanded={exploreOpen}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-gold-400"
+            className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"
           >
             <span>Explore</span>
-            <span>{exploreOpen ? "▴" : "▾"}</span>
+            <ChevronDownIcon
+              className={`h-3.5 w-3.5 transition-transform ${
+                exploreOpen ? "rotate-180" : ""
+              }`}
+            />
           </button>
           {exploreOpen && (
-            <div className="mt-1 space-y-1">
+            <div className="mt-1 space-y-0.5">
               {EXPLORE_NAV_LINKS.map((item) => {
                 const active = pathname?.startsWith(item.href);
                 return (
@@ -114,13 +117,16 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
                     key={item.href}
                     href={item.href}
                     onClick={onClose}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                       active
-                        ? "bg-brand-600/30 text-white"
-                        : "text-brand-100/90 hover:bg-brand-950"
+                        ? "bg-brand-600/15 text-brand-300"
+                        : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                     }`}
                   >
-                    <span aria-hidden="true">{item.icon}</span>
+                    <CategoryIcon
+                      iconKey={item.iconKey}
+                      className="h-4 w-4 text-slate-400"
+                    />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -129,13 +135,14 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
           )}
         </div>
 
-        {/* Auth Links */}
-        <div className="mt-auto border-t border-brand-800/60 pt-4">
+        <div className="mt-auto border-t border-white/[0.08] pt-4">
           {isAuthenticated ? (
             <div className="space-y-2">
-              <p className="truncate text-xs text-brand-200">
+              <p className="truncate text-xs text-slate-400">
                 Signed in as{" "}
-                <strong className="text-white">{user?.email || "Member"}</strong>
+                <strong className="font-medium text-white">
+                  {user?.email || "Member"}
+                </strong>
               </p>
               <button
                 type="button"
@@ -143,7 +150,7 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
                   onSignOut();
                   onClose();
                 }}
-                className="w-full rounded-xl border border-brand-700 py-2.5 text-xs font-bold text-brand-100 hover:border-gold-400"
+                className="btn-secondary w-full"
               >
                 Sign Out
               </button>
@@ -153,14 +160,14 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
               <Link
                 href="/login"
                 onClick={onClose}
-                className="rounded-xl border border-brand-700/80 bg-forest-950 py-2.5 text-center text-xs font-bold text-brand-100 hover:border-gold-400"
+                className="btn-secondary text-center"
               >
                 Log In
               </Link>
               <Link
                 href="/signup"
                 onClick={onClose}
-                className="rounded-xl bg-brand-600 py-2.5 text-center text-xs font-extrabold text-white hover:bg-brand-500"
+                className="btn-primary text-center"
               >
                 Sign Up
               </Link>

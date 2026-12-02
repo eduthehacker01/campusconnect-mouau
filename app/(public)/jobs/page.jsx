@@ -40,7 +40,7 @@ export default async function JobsPage({ searchParams }) {
           <ProtectedActionButton
             promptTitle="Post a Job on MOUAU Connect"
             promptMessage="Create a free account to post verified job openings and connect with candidates around MOUAU, Umudike, and Umuahia."
-            className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
+            className="btn-primary"
           >
             + Post a Job
           </ProtectedActionButton>

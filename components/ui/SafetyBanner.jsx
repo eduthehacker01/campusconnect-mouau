@@ -1,14 +1,16 @@
-export function SafetyBanner({ icon = "🛡️", title, message }) {
+import { ShieldIcon } from "@/components/ui/Icons";
+
+export function SafetyBanner({ title, message }) {
   return (
     <div
       role="note"
-      className="rounded-2xl border border-gold-400/45 bg-gold-500/10 p-4 text-xs sm:text-sm text-gold-300"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-xs leading-relaxed sm:text-sm"
     >
-      <span aria-hidden="true" className="mr-1.5">
-        {icon}
-      </span>
-      <strong className="font-extrabold text-gold-300">{title}:</strong>{" "}
-      <span className="text-amber-100/90">{message}</span>
+      <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+      <p className="text-slate-300">
+        <strong className="font-semibold text-amber-300">{title}:</strong>{" "}
+        {message}
+      </p>
     </div>
   );
 }

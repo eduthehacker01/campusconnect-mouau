@@ -33,26 +33,26 @@ export default async function JobDetailPage({ params }) {
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <article className="space-y-6 rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl lg:col-span-8">
+        <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{job.job_type}</Badge>
             <Badge variant="goldSubtle">Deadline: {job.deadline}</Badge>
-            <Badge variant="subtle">📍 {job.campus_location}</Badge>
+            <Badge variant="subtle">{job.campus_location}</Badge>
           </div>
 
           <div>
-            <h1 className="text-2xl font-black text-white sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {job.title}
             </h1>
-            <p className="mt-2 text-sm font-semibold text-brand-200">
-              🏢 {job.employer_name}{" "}
+            <p className="mt-2 text-sm font-semibold text-slate-300">
+              {job.employer_name}{" "}
               {job.employer_verified && (
                 <span className="text-emerald-400">✔ Verified Employer</span>
               )}
             </p>
           </div>
 
-          <div className="grid gap-3 rounded-2xl border border-brand-800/60 bg-forest-950/75 p-4 sm:grid-cols-3 text-xs">
+          <div className="grid gap-3 rounded-2xl border border-white/[0.08] bg-forest-950/75 p-4 sm:grid-cols-3 text-xs">
             <div>
               <p className="text-brand-300/70">Compensation</p>
               <p className="mt-1 font-extrabold text-gold-400">
@@ -70,20 +70,20 @@ export default async function JobDetailPage({ params }) {
           </div>
 
           <div>
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-gold-400">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
               Role Description
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-100/90">
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               {job.description}
             </p>
           </div>
 
           {Array.isArray(job.requirements) && job.requirements.length > 0 && (
             <div>
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-gold-400">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
                 Requirements
               </h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-brand-100/90">
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-300">
                 {job.requirements.map((req) => (
                   <li key={req}>{req}</li>
                 ))}
@@ -93,10 +93,10 @@ export default async function JobDetailPage({ params }) {
 
           {job.application_instructions && (
             <div className="rounded-2xl border border-brand-700/60 bg-brand-950/70 p-4">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
                 Application Instructions
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-brand-100/90">
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
                 {job.application_instructions}
               </p>
             </div>
@@ -109,22 +109,22 @@ export default async function JobDetailPage({ params }) {
         </article>
 
         <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-3xl border border-brand-800/60 bg-forest-900/95 p-6 shadow-xl">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="surface-panel p-6">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Employer & Application
             </h2>
-            <p className="mt-3 text-base font-extrabold text-white">
+            <p className="mt-3 text-base font-semibold text-white">
               {job.employer_name}
             </p>
-            <p className="mt-1 text-xs text-brand-200/80">
-              📍 {job.campus_location}
+            <p className="mt-1 text-xs text-slate-400">
+              {job.campus_location}
             </p>
 
             <div className="mt-5 space-y-2.5">
               <ProtectedActionButton
                 promptTitle="Apply for This Job"
                 promptMessage="Join MOUAU Connect to submit your application through the platform and message employers."
-                className="w-full rounded-xl bg-brand-600 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+                className="btn-primary w-full py-2.5 text-sm"
               >
                 Apply via MOUAU Connect
               </ProtectedActionButton>
@@ -132,9 +132,9 @@ export default async function JobDetailPage({ params }) {
               <ProtectedActionButton
                 promptTitle="Report Job Listing"
                 promptMessage="Log in or create a free account to report suspicious job postings to our Trust & Safety team."
-                className="w-full rounded-xl border border-rose-500/35 bg-rose-950/20 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-950/40"
+                className="btn-danger w-full"
               >
-                🚩 Report Listing
+                Report Listing
               </ProtectedActionButton>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default async function JobDetailPage({ params }) {
 
       {related.length > 0 && (
         <section>
-          <h2 className="mb-4 text-xl font-extrabold text-white">
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
             More Job Opportunities
           </h2>
           <div className="grid gap-5 md:grid-cols-3">

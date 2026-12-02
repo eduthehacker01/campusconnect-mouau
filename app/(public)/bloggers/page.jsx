@@ -40,7 +40,7 @@ export default async function BloggersPage({ searchParams }) {
 
       {/* Featured Bloggers Strip */}
       <section>
-        <h2 className="mb-3 text-lg font-extrabold text-white">
+        <h2 className="mb-3 text-base font-bold tracking-tight text-white">
           Featured Bloggers
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -48,21 +48,21 @@ export default async function BloggersPage({ searchParams }) {
             <Link
               key={blogger.id}
               href={`/bloggers/${blogger.username}`}
-              className="group flex items-center gap-3.5 rounded-2xl border border-brand-800/60 bg-forest-900/90 p-4 shadow-md transition hover:border-brand-500"
+              className="group flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-forest-900/90 p-4 shadow-md transition hover:border-brand-500"
             >
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 font-black text-white">
                 {initials(blogger.full_name)}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <p className="truncate font-extrabold text-white group-hover:text-gold-300">
+                  <p className="truncate font-semibold text-white group-hover:text-gold-300">
                     {blogger.full_name}
                   </p>
                   {blogger.is_verified_blogger && (
                     <Badge variant="verified">✔</Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-brand-200/80">
+                <p className="truncate text-xs text-slate-400">
                   {blogger.department} • {blogger.campus_location}
                 </p>
               </div>

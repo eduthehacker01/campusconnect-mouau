@@ -36,27 +36,27 @@ export default async function ProductDetailPage({ params }) {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Product Information */}
-        <article className="space-y-6 rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl lg:col-span-8">
+        <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="gold">{item.category}</Badge>
             <Badge variant="subtle">Condition: {item.condition}</Badge>
-            <Badge variant="subtle">📍 {item.campus_location}</Badge>
+            <Badge variant="subtle">{item.campus_location}</Badge>
           </div>
 
           <div>
-            <h1 className="text-2xl font-black text-white sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {item.title}
             </h1>
-            <p className="mt-3 text-3xl font-black text-gold-400">
+            <p className="mt-3 text-2xl sm:text-3xl font-bold tabular-nums text-white">
               {formatNaira(item.price_ngn)}
             </p>
           </div>
 
-          <div className="border-t border-brand-800/60 pt-5">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="border-t border-white/[0.08] pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
               Product Description
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-100/90">
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               {item.description}
             </p>
           </div>
@@ -69,8 +69,8 @@ export default async function ProductDetailPage({ params }) {
 
         {/* Sticky Seller & Action Sidebar */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-3xl border border-brand-800/60 bg-forest-900/95 p-6 shadow-xl">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gold-400">
+          <div className="surface-panel p-6">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Seller Information
             </h2>
 
@@ -79,7 +79,7 @@ export default async function ProductDetailPage({ params }) {
                 {initials(item.seller_name)}
               </div>
               <div>
-                <p className="font-extrabold text-white">
+                <p className="font-semibold text-white">
                   {item.seller_name}{" "}
                   {item.seller_verified && (
                     <span className="text-emerald-400" title="Verified Seller">
@@ -87,8 +87,8 @@ export default async function ProductDetailPage({ params }) {
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-brand-200/80">
-                  📍 {item.campus_location}
+                <p className="text-xs text-slate-400">
+                  {item.campus_location}
                 </p>
               </div>
             </div>
@@ -96,7 +96,7 @@ export default async function ProductDetailPage({ params }) {
             {item.seller_username && (
               <Link
                 href={`/people/${item.seller_username}`}
-                className="mt-3 inline-block text-xs font-bold text-gold-300 hover:underline"
+                className="mt-3 inline-block text-xs font-bold text-brand-400 hover:text-brand-300 hover:underline"
               >
                 View seller public profile →
               </Link>
@@ -106,25 +106,25 @@ export default async function ProductDetailPage({ params }) {
               <ProtectedActionButton
                 promptTitle="Contact Seller"
                 promptMessage="Join MOUAU Connect to connect with sellers, ask questions and discover more opportunities."
-                className="w-full rounded-xl bg-brand-600 py-3 text-sm font-extrabold text-white shadow-lg transition hover:bg-brand-500"
+                className="btn-primary w-full py-2.5 text-sm"
               >
-                💬 Contact Seller
+                Contact Seller
               </ProtectedActionButton>
 
               <ProtectedActionButton
                 promptTitle="Save Product"
                 promptMessage="Join MOUAU Connect to save products and come back to them anytime."
-                className="w-full rounded-xl border border-brand-700/80 bg-forest-950/80 py-2.5 text-xs font-bold text-brand-100 transition hover:border-gold-400 hover:text-white"
+                className="btn-secondary w-full"
               >
-                🔖 Save Product
+                Save Product
               </ProtectedActionButton>
 
               <ProtectedActionButton
                 promptTitle="Report This Listing"
                 promptMessage="Please log in or create a free account to submit a safety report to our moderation team."
-                className="w-full rounded-xl border border-rose-500/35 bg-rose-950/20 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-950/40"
+                className="btn-danger w-full"
               >
-                🚩 Report Listing
+                Report Listing
               </ProtectedActionButton>
             </div>
           </div>
@@ -134,7 +134,7 @@ export default async function ProductDetailPage({ params }) {
       {/* Related Products */}
       {related.length > 0 && (
         <section>
-          <h2 className="mb-4 text-xl font-extrabold text-white">
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
             Related Products
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

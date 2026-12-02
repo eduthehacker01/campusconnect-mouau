@@ -33,7 +33,7 @@ export default async function BloggerProfilePage({ params }) {
         ]}
       />
 
-      <section className="rounded-3xl border border-brand-800/60 bg-forest-900/90 p-6 sm:p-8 shadow-xl">
+      <section className="surface-panel p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-xl font-black text-white">
@@ -41,7 +41,7 @@ export default async function BloggerProfilePage({ params }) {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-black text-white">
+                <h1 className="text-2xl font-bold tracking-tight text-white">
                   {blogger.full_name}
                 </h1>
                 {blogger.is_verified_blogger && (
@@ -51,10 +51,10 @@ export default async function BloggerProfilePage({ params }) {
                   <Badge variant="goldSubtle">🔥 Popular</Badge>
                 )}
               </div>
-              <p className="mt-1 text-xs text-brand-200">
+              <p className="mt-1 text-xs text-slate-300">
                 {blogger.department} • {blogger.campus_location}
               </p>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-brand-100/90">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
                 {blogger.bio}
               </p>
             </div>
@@ -63,7 +63,7 @@ export default async function BloggerProfilePage({ params }) {
           <ProtectedActionButton
             promptTitle={`Follow ${blogger.full_name}`}
             promptMessage="Join MOUAU Connect to follow bloggers and get notified whenever new articles are published."
-            className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-brand-500"
+            className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-500"
           >
             + Follow Blogger
           </ProtectedActionButton>
@@ -71,7 +71,7 @@ export default async function BloggerProfilePage({ params }) {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-extrabold text-white">
+        <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
           Articles by {blogger.full_name} ({articles.length})
         </h2>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

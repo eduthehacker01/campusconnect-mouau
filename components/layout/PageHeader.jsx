@@ -1,18 +1,22 @@
 export function PageHeader({ eyebrow, title, description, action }) {
   return (
-    <section className="rounded-3xl border border-brand-800/60 bg-gradient-to-r from-forest-900/95 via-brand-950/90 to-forest-900/95 p-5 sm:p-7 shadow-xl">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_0%_0%,rgba(29,157,33,0.12),transparent)]"
+      />
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-2xl">
           {eyebrow && (
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-gold-400">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               {eyebrow}
-            </span>
+            </p>
           )}
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-white sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
             {title}
           </h1>
           {description && (
-            <p className="mt-2 text-xs sm:text-sm leading-relaxed text-brand-100/85">
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
               {description}
             </p>
           )}

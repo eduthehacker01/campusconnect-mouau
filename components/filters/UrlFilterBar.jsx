@@ -62,10 +62,10 @@ export function UrlFilterBar({
     Boolean(initialMaxPrice);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-brand-800/60 bg-forest-900/80 p-4 shadow-md"
+        className="rounded-xl border border-white/[0.08] bg-forest-900/80 p-4"
       >
         <div className="grid gap-3 md:grid-cols-12">
           <div className={showLocation ? "md:col-span-5" : "md:col-span-9"}>
@@ -98,7 +98,7 @@ export function UrlFilterBar({
               >
                 {LOCATIONS.map((loc) => (
                   <option key={loc} value={loc}>
-                    📍 {loc}
+                    {loc}
                   </option>
                 ))}
               </select>
@@ -106,10 +106,7 @@ export function UrlFilterBar({
           )}
 
           <div className="flex gap-2 md:col-span-3">
-            <button
-              type="submit"
-              className="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-brand-500"
-            >
+            <button type="submit" className="btn-primary flex-1">
               Apply Filters
             </button>
             {hasActiveFilters && (
@@ -122,7 +119,7 @@ export function UrlFilterBar({
                   setMaxPrice("");
                   router.push(pathname);
                 }}
-                className="rounded-xl border border-brand-700/80 bg-forest-950 px-3 py-2.5 text-xs font-bold text-brand-200 hover:border-gold-400 hover:text-white"
+                className="btn-secondary px-3"
               >
                 Reset
               </button>
@@ -135,7 +132,7 @@ export function UrlFilterBar({
             <div>
               <label
                 htmlFor="filter-min-price"
-                className="mb-1 block text-[11px] font-semibold text-brand-200/80"
+                className="mb-1 block text-[11px] font-medium text-slate-400"
               >
                 Min Price (₦)
               </label>
@@ -153,7 +150,7 @@ export function UrlFilterBar({
             <div>
               <label
                 htmlFor="filter-max-price"
-                className="mb-1 block text-[11px] font-semibold text-brand-200/80"
+                className="mb-1 block text-[11px] font-medium text-slate-400"
               >
                 Max Price (₦)
               </label>
@@ -185,10 +182,10 @@ export function UrlFilterBar({
                 key={cat}
                 type="button"
                 onClick={() => pushParams({ category: cat })}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "bg-brand-600 text-white shadow-sm"
-                    : "border border-brand-800/70 bg-forest-900 text-brand-100 hover:border-brand-500"
+                    ? "bg-brand-600 text-white ring-1 ring-inset ring-white/15"
+                    : "border border-white/[0.08] bg-forest-900/80 text-slate-300 hover:border-white/20 hover:text-white"
                 }`}
               >
                 {cat}

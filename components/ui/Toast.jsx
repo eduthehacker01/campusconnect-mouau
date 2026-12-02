@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckCircleIcon } from "@/components/ui/Icons";
+
 export function Toast({ message }) {
   if (!message) return null;
   return (
@@ -7,11 +9,9 @@ export function Toast({ message }) {
       <div
         role="status"
         aria-live="polite"
-        className="toast-in flex items-center gap-2.5 rounded-xl border border-brand-500/50 bg-forest-900/95 px-4 py-3 text-sm font-semibold text-white shadow-2xl backdrop-blur"
+        className="toast-in flex items-center gap-2.5 rounded-xl border border-brand-500/35 bg-forest-900/95 px-4 py-3 text-sm font-medium text-white shadow-2xl shadow-black/60 backdrop-blur-md"
       >
-        <span className="text-brand-400" aria-hidden="true">
-          ✔
-        </span>
+        <CheckCircleIcon className="h-4 w-4 shrink-0 text-brand-400" />
         <span>{message}</span>
       </div>
     </div>

@@ -40,11 +40,11 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
     ? "h-72 sm:h-[380px] lg:h-[430px]"
     : compact
     ? "h-52 sm:h-64"
-    : "h-60 sm:h-72";
+    : "h-64 sm:h-80";
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl border border-brand-700/60 bg-forest-950 shadow-2xl ${sizeCls}`}
+      className={`relative overflow-hidden rounded-xl border border-white/[0.1] bg-forest-950 ${sizeCls}`}
     >
       <div key={slideIdx} className="video-slide-in relative h-full w-full">
         <img
@@ -60,8 +60,21 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
           loop
           muted
           playsInline
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-screen"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-screen"
         />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-4 pb-3.5 pt-10">
+        <p className="text-xs font-medium text-slate-200">{current.title}</p>
+        <div className="mt-2 flex gap-1.5">
+          {MOUAU_CAMPUS_SLIDES.map((s, idx) => (
+            <span
+              key={s.title}
+              className={`h-1 rounded-full transition-all duration-300 ${
+                idx === slideIdx ? "w-6 bg-brand-500" : "w-1.5 bg-white/30"
+              }`}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

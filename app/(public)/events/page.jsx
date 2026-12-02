@@ -37,7 +37,7 @@ export default async function EventsPage({ searchParams }) {
           <ProtectedActionButton
             promptTitle="Create an Event"
             promptMessage="Join MOUAU Connect to publish campus events, upload flyers, and track RSVPs."
-            className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
+            className="btn-primary"
           >
             + Create Event
           </ProtectedActionButton>

@@ -38,7 +38,7 @@ export default async function FoodAndBusinessesPage({ searchParams }) {
           <ProtectedActionButton
             promptTitle="Promote Your Business"
             promptMessage="Create a free MOUAU Connect account to list your restaurant or business and reach students and residents around MOUAU and Umudike."
-            className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
+            className="btn-primary"
           >
             + List Your Business
           </ProtectedActionButton>
