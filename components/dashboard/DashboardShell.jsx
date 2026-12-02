@@ -111,10 +111,76 @@ export function DashboardShell({ children }) {
     <div className="flex min-h-screen flex-col">
       <PublicNavbar />
 
-      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 lg:px-6">
+      {/* Compact Mobile Dashboard Strip (replaces tall vertical sidebar on phones) */}
+      <div className="sticky top-[57px] z-30 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-md lg:hidden">
+        <div className="mx-auto max-w-7xl px-4 py-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {profile?.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={displayName}
+                  className="h-7 w-7 shrink-0 rounded-lg border border-white/15 object-cover"
+                />
+              ) : (
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/20 text-[11px] font-bold text-brand-300">
+                  {initials(displayName)}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-white">
+                  {displayName}
+                </p>
+              </div>
+            </div>
+            {username && (
+              <Link
+                href={`/people/${username}`}
+                className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-brand-400"
+              >
+                <span>Public Profile</span>
+                <ArrowRightIcon className="h-3 w-3" />
+              </Link>
+            )}
+          </div>
+
+          <nav
+            aria-label="Mobile Dashboard Navigation"
+            className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5"
+          >
+            {DASHBOARD_NAV_ITEMS.map((item) => {
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname?.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-brand-600 text-white"
+                      : "border border-white/[0.08] bg-forest-900/90 text-slate-300"
+                  }`}
+                >
+                  <DashboardNavIcon
+                    iconKey={item.iconKey}
+                    className={`h-3.5 w-3.5 ${
+                      active ? "text-white" : "text-slate-400"
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:py-7 lg:px-6">
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Sidebar Navigation */}
-          <aside className="space-y-4 lg:col-span-3">
+          {/* Desktop Sidebar Navigation */}
+          <aside className="hidden space-y-4 lg:col-span-3 lg:block">
             {/* Member Summary Card */}
             <div className="surface-panel p-4">
               <div className="flex items-center gap-3">
