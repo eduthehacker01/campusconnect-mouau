@@ -9,7 +9,7 @@ import { getJobs } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Jobs",
   description:
-    "Discover part-time, full-time, remote, freelance, temporary, and internship opportunities around MOUAU, ABSU, and Umuahia.",
+    "Discover part-time, full-time, remote, freelance, temporary, and internship opportunities around MOUAU, Umudike, and Umuahia.",
 };
 
 const JOB_TYPES = [
@@ -39,7 +39,7 @@ export default async function JobsPage({ searchParams }) {
         action={
           <ProtectedActionButton
             promptTitle="Post a Job on MOUAU Connect"
-            promptMessage="Create a free account to post verified job openings and connect with candidates around MOUAU, ABSU, and Umuahia."
+            promptMessage="Create a free account to post verified job openings and connect with candidates around MOUAU, Umudike, and Umuahia."
             className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
           >
             + Post a Job

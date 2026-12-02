@@ -9,7 +9,7 @@ import { getAccommodations } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Accommodation",
   description:
-    "Browse available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, ABSU, and Umudike.",
+    "Browse available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU and Umudike.",
 };
 
 const ACCOMMODATION_TYPES = [
@@ -42,7 +42,7 @@ export default async function AccommodationPage({ searchParams }) {
       <PageHeader
         eyebrow="Lodges, Hostels & Roommates"
         title="Accommodation"
-        description="Find available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, ABSU, 82 Bus Stop, Ndoro, and Ahiaeke."
+        description="Find available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, Umudike, 82 Bus Stop, Ndoro, and Ahiaeke."
         action={
           <ProtectedActionButton
             promptTitle="Post an Accommodation Listing"
@@ -69,7 +69,7 @@ export default async function AccommodationPage({ searchParams }) {
         categoryParamName="type"
         categories={ACCOMMODATION_TYPES}
         showPriceRange
-        searchPlaceholder="Search by area (82 Bus Stop, Ndoro, Ahiaeke, Uturu)…"
+        searchPlaceholder="Search by area (82 Bus Stop, Ndoro, Ahiaeke, Umudike)…"
       />
 
       {listings.length === 0 ? (

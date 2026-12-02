@@ -8,7 +8,7 @@ import { getEvents } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Events",
   description:
-    "Discover upcoming campus events, tech conferences, social nights, fellowships, and departmental programmes around MOUAU and ABSU.",
+    "Discover upcoming campus events, tech conferences, social nights, fellowships, and departmental programmes around MOUAU and Umudike.",
 };
 
 const EVENT_CATEGORIES = [
@@ -32,7 +32,7 @@ export default async function EventsPage({ searchParams }) {
       <PageHeader
         eyebrow="Campus & Community Calendar"
         title="Upcoming Events"
-        description="Explore upcoming conferences, social nights, fellowships, workshops, and departmental programmes around MOUAU, ABSU, and Umuahia."
+        description="Explore upcoming conferences, social nights, fellowships, workshops, and departmental programmes around MOUAU, Umudike, and Umuahia."
         action={
           <ProtectedActionButton
             promptTitle="Create an Event"

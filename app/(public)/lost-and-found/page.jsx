@@ -8,7 +8,7 @@ import { getLostFoundItems } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Lost & Found",
   description:
-    "Browse reported lost and found student ID cards, wallets, gadgets, and keys around MOUAU, ABSU, and Umudike.",
+    "Browse reported lost and found student ID cards, wallets, gadgets, and keys around MOUAU and Umudike.",
 };
 
 const LOST_FOUND_FILTERS = ["All", "LOST", "FOUND"];

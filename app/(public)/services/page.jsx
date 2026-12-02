@@ -8,7 +8,7 @@ import { getServices } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Services",
   description:
-    "Discover student and local services including web design, laundry, hairdressing, tutoring, and tech repairs around MOUAU and ABSU.",
+    "Discover student and local services including web design, laundry, hairdressing, tutoring, and tech repairs around MOUAU and Umudike.",
 };
 
 const SERVICE_CATEGORIES = [
@@ -33,7 +33,7 @@ export default async function ServicesPage({ searchParams }) {
       <PageHeader
         eyebrow="Skills & Local Services"
         title="Services Directory"
-        description="Browse trusted student and local service providers around MOUAU, ABSU, Umudike, and Umuahia."
+        description="Browse trusted student and local service providers around MOUAU, Umudike, and Umuahia."
         action={
           <ProtectedActionButton
             promptTitle="Advertise a Service"

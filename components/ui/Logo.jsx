@@ -7,7 +7,7 @@ export function Logo({ asLink = true }) {
         MOUAU Connect
       </p>
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-gold-400">
-        MOUAU • ABSU • UMUDIKE
+        MOUAU • UMUDIKE
       </p>
     </div>
   );

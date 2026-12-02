@@ -8,7 +8,7 @@ import { getCommunities } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Communities",
   description:
-    "Discover student and local communities across technology, entrepreneurship, sports, and careers around MOUAU and ABSU.",
+    "Discover student and local communities across technology, entrepreneurship, sports, and careers around MOUAU and Umudike.",
 };
 
 const COMMUNITY_CATEGORIES = ["All", "Technology", "Business", "Sports", "Career"];

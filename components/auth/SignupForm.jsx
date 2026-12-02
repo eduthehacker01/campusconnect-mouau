@@ -9,7 +9,7 @@ import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import { INPUT_CLASS } from "@/lib/utils/format";
 
 const ACCOUNT_ROLES = [
-  { key: "Student", label: "🎓 Student", desc: "MOUAU / ABSU" },
+  { key: "Student", label: "🎓 Student", desc: "MOUAU Umudike" },
   { key: "Business", label: "🛍️ Business", desc: "Vendor / Seller" },
   { key: "Employer", label: "💼 Employer", desc: "Post Jobs" },
   { key: "Blogger", label: "✍️ Blogger", desc: "Campus Media" },
@@ -244,7 +244,7 @@ export function SignupForm() {
                   name="studentId"
                   value={form.studentId}
                   onChange={update}
-                  placeholder="e.g. MOUAU/21/12345 or ABSU/21/12345"
+                  placeholder="e.g. MOUAU/21/12345"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -360,8 +360,8 @@ export function SignupForm() {
                 className={INPUT_CLASS}
               >
                 <option value="MOUAU Student ID Card">MOUAU Student ID Card</option>
-                <option value="ABSU Student ID Card">ABSU Student ID Card</option>
                 <option value="Course Registration Form">Course Registration Form</option>
+                <option value="MOUAU Admission Letter / School Fees Receipt">MOUAU Admission Letter / School Fees Receipt</option>
               </select>
             </div>
 

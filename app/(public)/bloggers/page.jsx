@@ -10,7 +10,7 @@ import { initials } from "@/lib/utils/format";
 export const metadata = {
   title: "Bloggers & Articles",
   description:
-    "Discover campus bloggers and read full public articles on student business, careers, SIWES, food, and campus life around MOUAU and ABSU.",
+    "Discover campus bloggers and read full public articles on student business, careers, SIWES, food, and campus life around MOUAU and Umudike.",
 };
 
 const ARTICLE_CATEGORIES = [

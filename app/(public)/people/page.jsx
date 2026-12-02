@@ -7,7 +7,7 @@ import { getPeople } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "People",
   description:
-    "Discover public profiles of students, creatives, founders, and community members around MOUAU, ABSU, and Umuahia.",
+    "Discover public profiles of MOUAU students, graduates, creatives, founders, and community members around Umudike and Umuahia.",
 };
 
 const INTEREST_FILTERS = [
@@ -33,7 +33,7 @@ export default async function PeoplePage({ searchParams }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Social Discovery"
-        title="People Around MOUAU, ABSU & Umuahia"
+        title="People Around MOUAU, Umudike & Umuahia"
         description="Browse public profiles by campus, department, or shared interests. Create an account when you are ready to follow or send a message."
       />
 

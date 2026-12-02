@@ -12,7 +12,7 @@ const MOUAU_CAMPUS_SLIDES = [
       "https://assets.mixkit.co/videos/preview/mixkit-aerial-view-of-a-university-campus-41559-large.mp4",
   },
   {
-    title: "MOUAU & ABSU Student Community",
+    title: "MOUAU & Umudike Student Community",
     image: ADMIN_BLOCK_IMG,
     video:
       "https://assets.mixkit.co/videos/preview/mixkit-students-walking-in-a-university-campus-4519-large.mp4",

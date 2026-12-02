@@ -23,7 +23,7 @@ export default function AuthLayout({ children }) {
         </div>
 
         <p className="mt-4 text-center text-[11px] text-brand-200/75">
-          Independent platform serving MOUAU, ABSU & surrounding communities.
+          Independent platform serving MOUAU, Umudike & surrounding communities.
         </p>
       </div>
     </div>

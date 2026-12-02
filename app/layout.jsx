@@ -9,7 +9,7 @@ export const metadata = {
     template: "%s | MOUAU Connect",
   },
   description:
-    "Explore the community-driven digital platform connecting students, young people, businesses, and individuals around MOUAU (Umudike), ABSU (Uturu), and surrounding communities.",
+    "Explore the community-driven digital platform connecting students, graduates, young people, local businesses, and residents around MOUAU and Umudike.",
 };
 
 export default function RootLayout({ children }) {

@@ -14,9 +14,9 @@ export function PublicFooter() {
             <Logo />
             <p className="mt-3 max-w-md text-xs sm:text-sm leading-relaxed text-brand-200/80">
               “Connecting People. Creating Opportunities. Building Communities.”
-              An independent community-driven platform serving students, young
-              people, and businesses around MOUAU (Umudike), ABSU (Uturu), and
-              surrounding communities.
+              An independent community-driven platform connecting students,
+              graduates, young people, local businesses, and residents around
+              MOUAU and Umudike.
             </p>
           </div>
 

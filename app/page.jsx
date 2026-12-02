@@ -85,7 +85,7 @@ export default async function HomePage() {
           <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-gold-500/15 px-3 py-1 text-xs font-extrabold text-gold-300">
-                🌟 MOUAU • ABSU • Umudike • Umuahia
+                🌟 MOUAU • Umudike • Umuahia
               </span>
 
               <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
@@ -98,8 +98,7 @@ export default async function HomePage() {
                 Discover products, part-time & remote jobs, campus events,
                 student services, lodges, scholarships, bloggers, and local
                 businesses around Michael Okpara University of Agriculture,
-                Umudike (MOUAU), Abia State University (ABSU), and surrounding
-                communities.
+                Umudike (MOUAU) and its surrounding communities.
               </p>
 
               <HomeSearchForm />

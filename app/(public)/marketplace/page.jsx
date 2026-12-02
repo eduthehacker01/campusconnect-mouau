@@ -9,7 +9,7 @@ import { getMarketplaceListings } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Marketplace",
   description:
-    "Browse student and community marketplace products around MOUAU, ABSU, Umudike, and Umuahia.",
+    "Browse student and community marketplace products around MOUAU, Umudike, and Umuahia.",
 };
 
 const MARKETPLACE_CATEGORIES = [
@@ -44,7 +44,7 @@ export default async function MarketplacePage({ searchParams }) {
       <PageHeader
         eyebrow="Campus & Community Commerce"
         title="Marketplace"
-        description="Browse gadgets, furniture, textbooks, appliances, and fashion from students and local vendors around MOUAU, ABSU, and Umuahia."
+        description="Browse gadgets, furniture, textbooks, appliances, and fashion from students, alumni, and local vendors around MOUAU, Umudike, and Umuahia."
         action={
           <ProtectedActionButton
             promptTitle="Publish a Product on MOUAU Connect"
@@ -58,7 +58,7 @@ export default async function MarketplacePage({ searchParams }) {
 
       <SafetyBanner
         title="Marketplace Safety Tip"
-        message="Always inspect items physically in a well-lit public location (such as MOUAU Main Gate, SUB Complex, or ABSU Gate) before paying."
+        message="Always inspect items physically in a well-lit public location (such as MOUAU Main Gate, SUB Complex, or 82 Bus Stop) before paying."
       />
 
       <UrlFilterBar

@@ -8,7 +8,7 @@ import { getBusinesses } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Food & Businesses",
   description:
-    "Discover restaurants, food vendors, cafes, grooming lounges, and local businesses around MOUAU, ABSU, Umudike, and Umuahia.",
+    "Discover restaurants, food vendors, cafes, grooming lounges, and local businesses around MOUAU, Umudike, and Umuahia.",
 };
 
 const BUSINESS_TYPES = [
@@ -37,7 +37,7 @@ export default async function FoodAndBusinessesPage({ searchParams }) {
         action={
           <ProtectedActionButton
             promptTitle="Promote Your Business"
-            promptMessage="Create a free MOUAU Connect account to list your restaurant or business and reach students around MOUAU and ABSU."
+            promptMessage="Create a free MOUAU Connect account to list your restaurant or business and reach students and residents around MOUAU and Umudike."
             className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-brand-500"
           >
             + List Your Business
