@@ -5,26 +5,52 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, ArrowRightIcon } from "@/components/ui/Icons";
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showToast } = useAuthGate();
+  const { showToast, refreshProfile } = useAuthGate();
 
-  const nextUrl = searchParams.get("next") || "/";
-  const safeNext = nextUrl.startsWith("/") ? nextUrl : "/";
+  const rawNext = searchParams.get("next");
+  const safeNext = sanitizeNextUrl(rawNext, "/dashboard");
 
   const [emailInput, setEmailInput] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState(false);
   const [error, setError] = useState("");
+
+  const handleResendVerification = async () => {
+    const supabase = getSupabaseBrowserClient();
+    const cleanEmail = emailInput.trim().toLowerCase();
+    if (!supabase || !cleanEmail) return;
+
+    setResending(true);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const { error: resendErr } = await supabase.auth.resend({
+      type: "signup",
+      email: cleanEmail,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+      },
+    });
+    setResending(false);
+    if (resendErr) {
+      setError(resendErr.message);
+    } else {
+      showToast("Verification email sent! Please check your inbox.");
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setUnverifiedEmail(false);
 
     const trimmed = emailInput.trim().toLowerCase();
     if (!trimmed || !trimmed.includes("@")) {
@@ -32,7 +58,7 @@ export function LoginForm() {
       return;
     }
     if (!password || password.length < 6) {
-      setError("Please enter your password (at least 6 characters).");
+      setError("Please enter your password.");
       return;
     }
 
@@ -50,10 +76,19 @@ export function LoginForm() {
     setLoading(false);
 
     if (signInErr) {
-      setError(signInErr.message);
+      const msg = signInErr.message || "Unable to sign in.";
+      if (/email not confirmed/i.test(msg)) {
+        setUnverifiedEmail(true);
+        setError("Your email address has not been verified yet. Check your inbox or resend the verification link below.");
+      } else if (/invalid login credentials/i.test(msg)) {
+        setError("Incorrect email or password. Please try again.");
+      } else {
+        setError(msg);
+      }
       return;
     }
 
+    await refreshProfile();
     showToast("Welcome back to MOUAU Connect!");
     router.push(safeNext);
   };
@@ -64,8 +99,8 @@ export function LoginForm() {
         Log in to MOUAU Connect
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-        Sign in to message sellers, apply for jobs, join communities, and RSVP
-        to events.
+        Sign in to access your dashboard, manage your profile, and connect with
+        the MOUAU & Umudike community.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -82,7 +117,7 @@ export function LoginForm() {
             autoComplete="email"
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
-            placeholder="e.g. student@gmail.com"
+            placeholder="e.g. you@example.com"
             className={INPUT_CLASS}
           />
         </div>
@@ -125,10 +160,22 @@ export function LoginForm() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+            className="space-y-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
           >
-            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>{error}</span>
+            <div className="flex items-start gap-2">
+              <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+            {unverifiedEmail && (
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="btn-secondary mt-1 py-1.5 text-[11px]"
+              >
+                {resending ? "Sending…" : "Resend Verification Email"}
+              </button>
+            )}
           </div>
         )}
 

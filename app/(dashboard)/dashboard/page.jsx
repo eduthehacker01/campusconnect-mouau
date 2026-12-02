@@ -1,0 +1,274 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import {
+  calculateProfileCompletion,
+  formatMemberSince,
+} from "@/lib/utils/auth";
+import { fetchAccountActivities } from "@/lib/data/profileClient";
+import { Badge } from "@/components/ui/Badge";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  ClockIcon,
+} from "@/components/ui/Icons";
+
+export default function DashboardOverviewPage() {
+  const { user, profile, isEmailVerified } = useAuthGate();
+  const [activities, setActivities] = useState([]);
+  const [loadingActivities, setLoadingActivities] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!user?.id) return;
+    fetchAccountActivities(user.id, 5).then((rows) => {
+      if (!mounted) return;
+      setActivities(rows);
+      setLoadingActivities(false);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
+
+  const displayName =
+    profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
+  const accountCategory =
+    profile?.account_category ||
+    profile?.role ||
+    user?.user_metadata?.account_category ||
+    "Community Member";
+  const username = profile?.username || user?.user_metadata?.username;
+
+  const completion = calculateProfileCompletion(profile, user);
+  const memberSince = formatMemberSince(profile?.created_at || user?.created_at);
+
+  return (
+    <div className="space-y-6">
+      {/* Welcome Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-7">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_0%_0%,rgba(29,157,33,0.14),transparent)]"
+        />
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              Account Overview
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
+              Welcome back, {displayName.split(" ")[0]}
+            </h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+              Manage your MOUAU Connect identity, public profile visibility, and
+              account security from one place.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/profile" className="btn-primary">
+              Edit Profile
+            </Link>
+            {username && (
+              <Link href={`/people/${username}`} className="btn-secondary">
+                View Public Profile
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Email Verification Alert if Unverified */}
+      {!isEmailVerified && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4"
+        >
+          <div className="flex items-start gap-2.5 text-xs text-slate-200">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <p>
+              <strong className="font-semibold text-amber-300">
+                Verify your email address:
+              </strong>{" "}
+              Confirm your email in{" "}
+              <Link
+                href="/dashboard/account"
+                className="font-semibold text-white underline"
+              >
+                Account Settings
+              </Link>{" "}
+              to secure your account and unlock upcoming community features.
+            </p>
+          </div>
+          <Link href="/dashboard/account" className="btn-secondary py-1.5">
+            Verify Now
+          </Link>
+        </div>
+      )}
+
+      {/* Account Stats Grid */}
+      <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="surface-panel p-4">
+          <p className="text-[11px] font-medium text-slate-400">
+            Profile Completion
+          </p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-white">
+            {completion.percent}%
+          </p>
+          <p className="mt-1 text-[11px] text-brand-400">
+            {completion.completed} of {completion.total} steps done
+          </p>
+        </div>
+
+        <div className="surface-panel p-4">
+          <p className="text-[11px] font-medium text-slate-400">Account Type</p>
+          <p className="mt-1.5 truncate text-sm font-semibold text-white">
+            {accountCategory}
+          </p>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            {profile?.campus_location || "MOUAU, Umudike"}
+          </p>
+        </div>
+
+        <div className="surface-panel p-4">
+          <p className="text-[11px] font-medium text-slate-400">
+            Profile Visibility
+          </p>
+          <div className="mt-2">
+            <Badge variant={profile?.is_public === false ? "gold" : "brand"}>
+              {profile?.is_public === false ? "Private" : "Public"}
+            </Badge>
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            Manage in Account Settings
+          </p>
+        </div>
+
+        <div className="surface-panel p-4">
+          <p className="text-[11px] font-medium text-slate-400">Member Since</p>
+          <p className="mt-1.5 text-sm font-semibold text-white">
+            {memberSince}
+          </p>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            {Array.isArray(profile?.interests) ? profile.interests.length : 0}{" "}
+            listed interests
+          </p>
+        </div>
+      </section>
+
+      {/* Profile Completion Checklist + Recent Activity */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section className="surface-panel p-5 lg:col-span-7">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-white">
+                Complete Your Profile
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                A complete profile helps the MOUAU & Umudike community trust and
+                connect with you.
+              </p>
+            </div>
+            <span className="text-xs font-semibold tabular-nums text-brand-400">
+              {completion.percent}%
+            </span>
+          </div>
+
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-brand-500 transition-all duration-300"
+              style={{ width: `${completion.percent}%` }}
+            />
+          </div>
+
+          <ul className="mt-4 space-y-2">
+            {completion.items.map((item) => (
+              <li
+                key={item.key}
+                className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-forest-950/60 px-3 py-2 text-xs"
+              >
+                <span
+                  className={`inline-flex items-center gap-2 ${
+                    item.done ? "text-slate-400 line-through" : "text-slate-200"
+                  }`}
+                >
+                  <CheckCircleIcon
+                    className={`h-4 w-4 shrink-0 ${
+                      item.done ? "text-brand-400" : "text-slate-600"
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {!item.done && (
+                  <Link
+                    href={item.href}
+                    className="text-[11px] font-medium text-brand-400 hover:text-brand-300"
+                  >
+                    Complete →
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="surface-panel flex flex-col justify-between p-5 lg:col-span-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-white">
+                Recent Account Activity
+              </h2>
+              <Link
+                href="/dashboard/activity"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 hover:text-brand-300"
+              >
+                <span>View all</span>
+                <ArrowRightIcon className="h-3 w-3" />
+              </Link>
+            </div>
+
+            {loadingActivities ? (
+              <p className="mt-4 text-xs text-slate-400">Loading activity…</p>
+            ) : activities.length === 0 ? (
+              <div className="mt-4 rounded-lg border border-white/[0.06] bg-forest-950/60 p-4 text-xs text-slate-400">
+                No logged account changes yet. Updates to your profile, privacy,
+                or password will appear here.
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-2.5">
+                {activities.map((act) => (
+                  <li
+                    key={act.id}
+                    className="flex items-start gap-2.5 rounded-lg border border-white/[0.06] bg-forest-950/60 p-3 text-xs"
+                  >
+                    <ClockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-200">
+                        {act.description}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {new Date(act.created_at).toLocaleString("en-NG", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="mt-5 border-t border-white/[0.06] pt-4">
+            <p className="text-[11px] text-slate-400">
+              Future phases will surface your listings, job applications, events,
+              and communities right here.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

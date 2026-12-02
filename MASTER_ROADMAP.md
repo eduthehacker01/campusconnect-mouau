@@ -1,0 +1,34 @@
+# MOUAU Connect — Master Roadmap
+
+> *"Connecting People. Creating Opportunities. Building Communities."*
+
+**Geographic Scope:** Exclusively focused on Michael Okpara University of Agriculture, Umudike (MOUAU) and surrounding communities (Umudike, 82 Bus Stop, Ndoro, Ahiaeke, Umuahia, and remote opportunities for the community).
+
+**Core Product Philosophy:** **Explore First, Register to Participate.** Public browsing remains open to guests across all phases.
+
+---
+
+## Phase 1: Explore-First Public Experience — **COMPLETED**
+- Public homepage, Global Search (`/search`), and 11 public directories (`Marketplace`, `Jobs`, `Events`, `People`, `Communities`, `Services`, `Accommodation`, `Opportunities`, `Bloggers`, `Lost & Found`, `Food & Businesses`) with public detail pages.
+- Guest authentication prompts (`AuthGateProvider`, `AuthPromptModal`, `ProtectedActionButton`).
+- Initial Supabase schema, RLS policies, and seed catalog (`001`–`004`).
+
+## Phase 2: Authentication & User Management — **COMPLETED**
+- Inclusive 7-category user registration (Students, Graduates/Alumni, Umudike Residents, Business Owners, Employers, Service Providers, Other Community Members).
+- Unique username validation, password strength enforcement, email verification (`/auth/callback`), login, password recovery (`/forgot-password`, `/reset-password`), persistent PKCE sessions, and logout.
+- Public & private user profiles with avatar/cover uploads, interests, privacy controls, and zero private-data exposure on public routes.
+- Protected Personal User Dashboard (`/dashboard`, `/dashboard/profile`, `/dashboard/account`, `/dashboard/activity`) with extensible navigation slots for Phases 3–5.
+- Authenticated navbar with User Avatar Dropdown and safe internal return-URL handling.
+- Forward migration `005_phase2_auth_and_profiles.sql`.
+
+## Phase 3: Social Networking & Communities — **NEXT**
+- Follow/unfollow people, direct messaging, community membership, community posts & discussions.
+- Integrates into `/dashboard` via `My Posts` and `My Communities`.
+
+## Phase 4: Marketplace & Local Commerce — **PLANNED**
+- Authenticated product publishing, seller dashboards, saved/wishlist items, inquiry threads.
+- Integrates into `/dashboard` via `My Products` and `My Saved Items`.
+
+## Phase 5: Jobs, Events & Opportunities Workflows — **PLANNED**
+- Direct job applications, employer applicant tracking, event RSVPs & reminders, service bookings.
+- Integrates into `/dashboard` via `My Job Applications` and `My Events`.

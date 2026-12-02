@@ -2,13 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
 
 export function ProtectedActionButton({
   children,
   className = "",
   promptTitle = "Join MOUAU Connect",
   promptMessage = "Join MOUAU Connect to complete this action and connect with the community.",
-  authenticatedMessage = "You're signed in! Full interactive features are coming in Milestone 2.",
+  authenticatedMessage = "You're signed in! Full interactive features for this module are coming in the next phase.",
   onAuthenticatedClick,
   type = "button",
   title,
@@ -19,10 +20,14 @@ export function ProtectedActionButton({
   const handleClick = (e) => {
     if (!isAuthenticated) {
       e.preventDefault();
+      const currentPath =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : pathname || "/";
       openAuthPrompt({
         title: promptTitle,
         message: promptMessage,
-        nextUrl: pathname || "/",
+        nextUrl: sanitizeNextUrl(currentPath, "/"),
       });
       return;
     }

@@ -6,305 +6,539 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
+import {
+  ACCOUNT_CATEGORIES,
+  ACADEMIC_LEVELS,
+  USER_LOCATIONS,
+  getCategoryMeta,
+} from "@/lib/constants/accountCategories";
+import {
+  sanitizeNextUrl,
+  normalizeUsername,
+  validateUsername,
+  evaluatePasswordStrength,
+} from "@/lib/utils/auth";
+import {
+  checkUsernameAvailability,
+  uploadProfileImage,
+  logAccountActivity,
+} from "@/lib/data/profileClient";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import {
   AlertIcon,
   ArrowRightIcon,
-  BriefcaseIcon,
-  GraduationCapIcon,
-  PenLineIcon,
-  ShoppingBagIcon,
+  CheckCircleIcon,
   UploadIcon,
 } from "@/components/ui/Icons";
 
-const ACCOUNT_ROLES = [
-  { key: "Student", label: "Student", desc: "MOUAU Umudike", Icon: GraduationCapIcon },
-  { key: "Business", label: "Business", desc: "Vendor / Seller", Icon: ShoppingBagIcon },
-  { key: "Employer", label: "Employer", desc: "Post Jobs", Icon: BriefcaseIcon },
-  { key: "Blogger", label: "Blogger", desc: "Campus Media", Icon: PenLineIcon },
-];
+const MOUAU_COLLEGES = COLLEGES.filter((c) => c !== "Umuahia Community");
 
 export function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showToast } = useAuthGate();
+  const { showToast, refreshProfile } = useAuthGate();
 
-  const nextUrl = searchParams.get("next") || "/";
-  const safeNext = nextUrl.startsWith("/") ? nextUrl : "/";
+  const rawNext = searchParams.get("next");
+  const safeNext = sanitizeNextUrl(rawNext, "/dashboard");
 
-  const [step, setStep] = useState(1);
-  const [role, setRole] = useState("Student");
-  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
-    studentId: "",
-    college: "CAERSE",
-    department: COLLEGES_MAP.CAERSE[0],
+    username: "",
     password: "",
+    confirmPassword: "",
+    accountCategory: "MOUAU Student",
+    location: USER_LOCATIONS[0],
+    bio: "",
+    faculty: MOUAU_COLLEGES[0] || "COLPAS",
+    department: COLLEGES_MAP[MOUAU_COLLEGES[0] || "COLPAS"]?.[0] || "",
+    level: ACADEMIC_LEVELS[0],
     agreedTerms: true,
   });
 
-  const [kycDocType, setKycDocType] = useState("MOUAU Student ID Card");
-  const [kycFile, setKycFile] = useState(null);
-  const [kycPreview, setKycPreview] = useState(null);
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const [usernameStatus, setUsernameStatus] = useState("idle"); // idle | checking | available | taken | invalid
+  const [usernameHint, setUsernameHint] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
 
-  const passwordStrength = useMemo(() => {
-    const p = form.password || "";
-    if (!p) return { score: 0, label: "Enter password", color: "bg-white/10" };
-    let s = 0;
-    if (p.length >= 6) s++;
-    if (p.length >= 10) s++;
-    if (/[A-Z]/.test(p) && /[0-9]/.test(p)) s++;
-    if (/[^A-Za-z0-9]/.test(p)) s++;
-    if (s <= 1) return { score: 25, label: "Weak", color: "bg-rose-500" };
-    if (s === 2) return { score: 55, label: "Fair", color: "bg-amber-400" };
-    if (s === 3) return { score: 80, label: "Good", color: "bg-emerald-400" };
-    return { score: 100, label: "Strong", color: "bg-brand-500" };
-  }, [form.password]);
+  const categoryMeta = useMemo(
+    () => getCategoryMeta(form.accountCategory),
+    [form.accountCategory]
+  );
 
-  const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const passwordStrength = useMemo(
+    () => evaluatePasswordStrength(form.password),
+    [form.password]
+  );
 
-  const handleKycFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please upload an image file (JPG or PNG).");
+  const update = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleUsernameChange = (e) => {
+    const cleaned = normalizeUsername(e.target.value);
+    setForm((prev) => ({ ...prev, username: cleaned }));
+    setUsernameStatus("idle");
+    setUsernameHint("");
+  };
+
+  const handleUsernameBlur = async () => {
+    if (!form.username) {
+      setUsernameStatus("idle");
+      setUsernameHint("");
       return;
     }
-    setKycFile(file);
+    const check = validateUsername(form.username);
+    if (!check.valid) {
+      setUsernameStatus("invalid");
+      setUsernameHint(check.error);
+      return;
+    }
+    setUsernameStatus("checking");
+    setUsernameHint("Checking availability…");
+    const { available } = await checkUsernameAvailability(check.value);
+    if (available) {
+      setUsernameStatus("available");
+      setUsernameHint(`@${check.value} is available`);
+    } else {
+      setUsernameStatus("taken");
+      setUsernameHint("This username is already taken.");
+    }
+  };
+
+  const handleAvatarChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Profile picture must be a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Profile picture must be smaller than 3MB.");
+      return;
+    }
+    setAvatarFile(file);
     const reader = new FileReader();
     reader.onload = () => {
-      setKycPreview(reader.result);
+      setAvatarPreview(reader.result);
       setError("");
     };
     reader.readAsDataURL(file);
   };
 
+  const handleResendVerification = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setResending(true);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const { error: resendErr } = await supabase.auth.resend({
+      type: "signup",
+      email: form.email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+      },
+    });
+    setResending(false);
+    if (resendErr) {
+      setError(resendErr.message);
+    } else {
+      showToast("Verification email resent! Check your inbox.");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    const fullName = form.fullName.trim();
+    const email = form.email.trim().toLowerCase();
+    const usernameCheck = validateUsername(form.username);
+
+    if (fullName.length < 2) {
+      return setError("Please enter your full name.");
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setError("Please enter a valid email address.");
+    }
+    if (!usernameCheck.valid) {
+      setUsernameStatus("invalid");
+      setUsernameHint(usernameCheck.error);
+      return setError(usernameCheck.error);
+    }
+    if (!passwordStrength.meetsMinimum) {
+      return setError(
+        "Password must be at least 8 characters and include both letters and numbers."
+      );
+    }
+    if (form.password !== form.confirmPassword) {
+      return setError("Passwords do not match.");
+    }
+    if (!form.agreedTerms) {
+      return setError("Please agree to the MOUAU Connect community guidelines.");
+    }
+
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setError("Authentication service is not configured.");
-      return;
+      return setError("Authentication service is not configured.");
     }
 
-    if (step === 1) {
-      if (!form.fullName.trim()) return setError("Please enter your full name.");
-      if (!form.email.trim() || !form.email.includes("@")) {
-        return setError("Please enter a valid email address.");
-      }
-      if (role === "Student" && !form.studentId.trim()) {
-        return setError("Please enter your Matric Number (e.g. MOUAU/21/12345).");
-      }
-      if (form.password.length < 6) {
-        return setError("Password must be at least 6 characters.");
-      }
-      if (!form.agreedTerms) {
-        return setError("Please agree to the community safety rules.");
-      }
+    setLoading(true);
 
-      setLoading(true);
-      const cleanEmail = form.email.trim().toLowerCase();
-      const { error: signUpErr } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password: form.password,
-        options: {
-          data: {
-            full_name: form.fullName.trim(),
-            matric_number: form.studentId.trim().toUpperCase(),
-            college: form.college,
-            department: form.department,
-            role,
-          },
-        },
-      });
+    // Final unique username check before calling Supabase Auth
+    const { available } = await checkUsernameAvailability(usernameCheck.value);
+    if (!available) {
       setLoading(false);
-      if (signUpErr) return setError(signUpErr.message);
-
-      showToast("Account created! Complete your optional profile verification.");
-      setStep(2);
-      return;
+      setUsernameStatus("taken");
+      setUsernameHint("This username is already taken.");
+      return setError("That username is already taken. Please choose another.");
     }
 
-    if (step === 2) {
-      setLoading(true);
-      const {
-        data: { user },
-        error: userErr,
-      } = await supabase.auth.getUser();
-      if (userErr || !user) {
-        setLoading(false);
-        showToast("Account created! You can now log in.");
-        router.push(`/login?next=${encodeURIComponent(safeNext)}`);
-        return;
-      }
-
-      let publicKycUrl = null;
-      if (kycFile) {
-        const ext = (kycFile.name.split(".").pop() || "jpg").toLowerCase();
-        const filePath = `${user.id}/${Date.now()}-kyc.${ext}`;
-        const { error: uploadErr } = await supabase.storage
-          .from("kyc-ids")
-          .upload(filePath, kycFile, { upsert: true });
-        if (uploadErr) {
-          setLoading(false);
-          return setError(`Upload error: ${uploadErr.message}`);
-        }
-        const { data: urlData } = supabase.storage
-          .from("kyc-ids")
-          .getPublicUrl(filePath);
-        publicKycUrl = urlData?.publicUrl || null;
-      }
-
-      const { error: profErr } = await supabase.from("profiles").upsert(
-        {
-          id: user.id,
-          full_name: form.fullName.trim(),
-          email: user.email || form.email.trim().toLowerCase(),
-          matric_number: form.studentId.trim().toUpperCase(),
-          college: form.college,
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const academicPayload = categoryMeta.showAcademicFields
+      ? {
+          college: form.faculty,
+          faculty: form.faculty,
           department: form.department,
-          role,
-          kyc_image_url: publicKycUrl,
-          kyc_status: publicKycUrl ? "pending" : "unverified",
+          level: categoryMeta.showLevelField ? form.level : null,
+        }
+      : {
+          college: null,
+          faculty: null,
+          department: null,
+          level: null,
+        };
+
+    const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+      email,
+      password: form.password,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        data: {
+          full_name: fullName,
+          username: usernameCheck.value,
+          account_category: form.accountCategory,
+          role: form.accountCategory,
+          campus_location: form.location,
+          bio: form.bio.trim(),
+          ...academicPayload,
+        },
+      },
+    });
+
+    if (signUpErr) {
+      setLoading(false);
+      return setError(signUpErr.message);
+    }
+
+    const createdUser = signUpData?.user;
+    const activeSession = signUpData?.session;
+
+    // If Supabase issued an immediate session (e.g. email confirmation auto-disabled),
+    // upsert profile + optional avatar right away and redirect.
+    if (createdUser && activeSession) {
+      let avatarUrl = null;
+      if (avatarFile) {
+        const uploaded = await uploadProfileImage(createdUser.id, avatarFile, "avatars");
+        if (uploaded.url) avatarUrl = uploaded.url;
+      }
+
+      await supabase.from("profiles").upsert(
+        {
+          id: createdUser.id,
+          full_name: fullName,
+          email,
+          username: usernameCheck.value,
+          role: form.accountCategory,
+          account_category: form.accountCategory,
+          campus_location: form.location,
+          bio: form.bio.trim(),
+          avatar_url: avatarUrl,
+          is_public: true,
+          ...academicPayload,
         },
         { onConflict: "id" }
       );
-      setLoading(false);
-      if (profErr) return setError(profErr.message);
 
-      showToast("Account created! Welcome to MOUAU Connect.");
+      await logAccountActivity(
+        createdUser.id,
+        "account_created",
+        `Registered as ${form.accountCategory}`
+      );
+      await refreshProfile();
+      setLoading(false);
+      showToast("Welcome to MOUAU Connect! Your account is ready.");
       router.push(safeNext);
+      return;
     }
+
+    // Standard Supabase email verification flow
+    setLoading(false);
+    setVerificationSent(true);
+    showToast("Account created! Please verify your email address.");
   };
+
+  if (verificationSent) {
+    return (
+      <div className="space-y-5 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/35 bg-brand-600/15 text-brand-400">
+          <CheckCircleIcon className="h-6 w-6" />
+        </div>
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+            Verify Your Email Address
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+            We sent a verification link to{" "}
+            <strong className="font-semibold text-white">
+              {form.email.trim().toLowerCase()}
+            </strong>
+            . Click the link in your inbox (or spam folder) to activate your
+            MOUAU Connect account.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-forest-950/70 p-4 text-left text-xs text-slate-400">
+          <p className="font-medium text-slate-200">Account summary</p>
+          <p className="mt-1">
+            Name: <span className="text-slate-300">{form.fullName.trim()}</span>
+          </p>
+          <p>
+            Username:{" "}
+            <span className="text-brand-400">@{normalizeUsername(form.username)}</span>
+          </p>
+          <p>
+            Category: <span className="text-slate-300">{form.accountCategory}</span>
+          </p>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-left text-xs font-medium text-rose-300"
+          >
+            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button
+            type="button"
+            onClick={handleResendVerification}
+            disabled={resending}
+            className="btn-secondary flex-1"
+          >
+            {resending ? "Resending…" : "Resend Verification Email"}
+          </button>
+          <Link
+            href={`/login?next=${encodeURIComponent(safeNext)}`}
+            className="btn-primary flex-1"
+          >
+            Continue to Log In
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-        {step === 1 && "Create Your Free Account"}
-        {step === 2 && "Student Verification (KYC)"}
+        Create Your Free Account
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-        {step === 1 &&
-          "Join MOUAU Connect to connect with sellers, apply for jobs, and join campus communities."}
-        {step === 2 &&
-          "Upload your Student ID Card or Course Form (optional for non-students)."}
+        Open to MOUAU students, graduates, Umudike residents, local businesses,
+        employers, and service providers.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-        {step === 1 && (
-          <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {ACCOUNT_ROLES.map(({ key, label, desc, Icon }) => {
-                const selected = role === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setRole(key)}
-                    className={`rounded-lg border p-2.5 text-left transition ${
-                      selected
-                        ? "border-brand-500/70 bg-brand-600/15 text-white ring-1 ring-inset ring-brand-500/30"
-                        : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.05]"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 ${
-                        selected ? "text-brand-400" : "text-slate-400"
-                      }`}
-                    />
-                    <p className="mt-2 text-xs font-semibold text-white">
-                      {label}
-                    </p>
-                    <p className="text-[10px] text-slate-400">{desc}</p>
-                  </button>
-                );
-              })}
-            </div>
+        {/* Full Name & Username */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="signup-fullname"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Full Name <span className="text-rose-400">*</span>
+            </label>
+            <input
+              id="signup-fullname"
+              name="fullName"
+              value={form.fullName}
+              onChange={update}
+              autoComplete="name"
+              placeholder="e.g. Tobechi Okafor"
+              className={INPUT_CLASS}
+            />
+          </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Full Name
-                </label>
-                <input
-                  name="fullName"
-                  value={form.fullName}
-                  onChange={update}
-                  placeholder="e.g. Tobechi Okafor"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Email Address
-                </label>
-                <input
-                  name="email"
-                  type="email"
-                  value={form.email}
-                  onChange={update}
-                  placeholder="e.g. student@gmail.com"
-                  className={INPUT_CLASS}
-                />
-              </div>
+          <div>
+            <label
+              htmlFor="signup-username"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Username <span className="text-rose-400">*</span>
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+                @
+              </span>
+              <input
+                id="signup-username"
+                name="username"
+                value={form.username}
+                onChange={handleUsernameChange}
+                onBlur={handleUsernameBlur}
+                autoComplete="username"
+                placeholder="tobechi_mouau"
+                className={`${INPUT_CLASS} pl-7`}
+              />
             </div>
-
-            {role === "Student" && (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Matric Number
-                </label>
-                <input
-                  name="studentId"
-                  value={form.studentId}
-                  onChange={update}
-                  placeholder="e.g. MOUAU/21/12345"
-                  className={INPUT_CLASS}
-                />
-              </div>
+            {usernameHint && (
+              <p
+                className={`mt-1 text-[11px] ${
+                  usernameStatus === "available"
+                    ? "text-brand-400"
+                    : usernameStatus === "checking"
+                    ? "text-slate-400"
+                    : "text-rose-400"
+                }`}
+              >
+                {usernameHint}
+              </p>
             )}
+          </div>
+        </div>
 
+        {/* Email */}
+        <div>
+          <label
+            htmlFor="signup-email"
+            className="mb-1.5 block text-xs font-medium text-slate-300"
+          >
+            Email Address <span className="text-rose-400">*</span>
+          </label>
+          <input
+            id="signup-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={update}
+            placeholder="e.g. you@example.com"
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        {/* Account Category & Location */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="signup-category"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Account Type <span className="text-rose-400">*</span>
+            </label>
+            <select
+              id="signup-category"
+              name="accountCategory"
+              value={form.accountCategory}
+              onChange={update}
+              className={INPUT_CLASS}
+            >
+              {ACCOUNT_CATEGORIES.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              {categoryMeta.description}
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="signup-location"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Location <span className="text-rose-400">*</span>
+            </label>
+            <select
+              id="signup-location"
+              name="location"
+              value={form.location}
+              onChange={update}
+              className={INPUT_CLASS}
+            >
+              {USER_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Conditional Academic Fields (ONLY for MOUAU Students / Graduates) */}
+        {categoryMeta.showAcademicFields && (
+          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-400">
+              Academic Affiliation (Optional)
+            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  College / Institution
+                <label
+                  htmlFor="signup-faculty"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  College / Faculty
                 </label>
                 <select
-                  name="college"
-                  value={form.college}
+                  id="signup-faculty"
+                  name="faculty"
+                  value={form.faculty}
                   onChange={(e) => {
                     const col = e.target.value;
                     setForm((prev) => ({
                       ...prev,
-                      college: col,
+                      faculty: col,
                       department: COLLEGES_MAP[col]?.[0] || "",
                     }));
                   }}
                   className={INPUT_CLASS}
                 >
-                  {COLLEGES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {MOUAU_COLLEGES.map((col) => (
+                    <option key={col} value={col}>
+                      {col}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Department / Category
+                <label
+                  htmlFor="signup-department"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  Department
                 </label>
                 <select
+                  id="signup-department"
                   name="department"
                   value={form.department}
                   onChange={update}
                   className={INPUT_CLASS}
                 >
-                  {(COLLEGES_MAP[form.college] || []).map((dept) => (
+                  {(COLLEGES_MAP[form.faculty] || []).map((dept) => (
                     <option key={dept} value={dept}>
                       {dept}
                     </option>
@@ -313,106 +547,177 @@ export function SignupForm() {
               </div>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={update}
-                  placeholder="Min. 6 characters"
-                  className={`${INPUT_CLASS} pr-16`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
+            {categoryMeta.showLevelField && (
+              <div>
+                <label
+                  htmlFor="signup-level"
+                  className="mb-1 block text-xs font-medium text-slate-300"
                 >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
+                  Academic Level
+                </label>
+                <select
+                  id="signup-level"
+                  name="level"
+                  value={form.level}
+                  onChange={update}
+                  className={INPUT_CLASS}
+                >
+                  {ACADEMIC_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="mt-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">Password strength:</span>
-                  <span className="font-medium text-slate-200">
-                    {passwordStrength.label}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className={`h-full transition-all ${passwordStrength.color}`}
-                    style={{ width: `${passwordStrength.score}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-400">
-              <input
-                type="checkbox"
-                checked={form.agreedTerms}
-                onChange={(e) =>
-                  setForm({ ...form, agreedTerms: e.target.checked })
-                }
-                className="mt-0.5 h-4 w-4 rounded accent-brand-600"
-              />
-              <span>
-                I agree to the{" "}
-                <strong className="font-medium text-slate-200">
-                  MOUAU Connect Community Rules
-                </strong>{" "}
-                (no scams, honest listings, respect community privacy).
-              </span>
-            </label>
-          </>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4 rounded-xl border border-white/[0.08] bg-forest-950/70 p-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Verification Document Type
-              </label>
-              <select
-                value={kycDocType}
-                onChange={(e) => setKycDocType(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="MOUAU Student ID Card">MOUAU Student ID Card</option>
-                <option value="Course Registration Form">Course Registration Form</option>
-                <option value="MOUAU Admission Letter / School Fees Receipt">
-                  MOUAU Admission Letter / School Fees Receipt
-                </option>
-              </select>
-            </div>
-
-            {kycPreview ? (
-              <div className="overflow-hidden rounded-lg border border-brand-500/50">
-                <img
-                  src={kycPreview}
-                  alt="Uploaded KYC preview"
-                  className="h-40 w-full object-cover"
-                />
-              </div>
-            ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/[0.16] bg-white/[0.02] px-4 py-7 text-center transition hover:border-brand-500/60 hover:bg-white/[0.04]">
-                <UploadIcon className="h-5 w-5 text-brand-400" />
-                <span className="text-xs font-medium text-slate-200">
-                  Upload ID Card or Course Form (JPG / PNG)
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleKycFile}
-                  className="sr-only"
-                />
-              </label>
             )}
           </div>
         )}
+
+        {/* Password & Confirm Password */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="signup-password"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Password <span className="text-rose-400">*</span>
+            </label>
+            <div className="relative">
+              <input
+                id="signup-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={form.password}
+                onChange={update}
+                placeholder="Min. 8 chars + number"
+                className={`${INPUT_CLASS} pr-14`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="signup-confirm-password"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Confirm Password <span className="text-rose-400">*</span>
+            </label>
+            <div className="relative">
+              <input
+                id="signup-confirm-password"
+                name="confirmPassword"
+                type={showConfirm ? "text" : "password"}
+                autoComplete="new-password"
+                value={form.confirmPassword}
+                onChange={update}
+                placeholder="Re-enter password"
+                className={`${INPUT_CLASS} pr-14`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((s) => !s)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+              >
+                {showConfirm ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Password strength bar */}
+        <div>
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">
+              Password strength (min. 8 characters with letters & numbers):
+            </span>
+            <span className="font-medium text-slate-200">
+              {passwordStrength.label}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className={`h-full transition-all ${passwordStrength.color}`}
+              style={{ width: `${passwordStrength.score}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Optional Profile Picture & Short Bio */}
+        <details className="rounded-xl border border-white/[0.08] bg-forest-950/50 p-3.5">
+          <summary className="cursor-pointer text-xs font-medium text-slate-300 hover:text-white">
+            Optional profile details (photo & short bio)
+          </summary>
+          <div className="mt-3 space-y-3">
+            <div className="flex items-center gap-3">
+              {avatarPreview ? (
+                <img
+                  src={avatarPreview}
+                  alt="Avatar preview"
+                  className="h-12 w-12 rounded-xl border border-white/15 object-cover"
+                />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/[0.03] text-slate-400">
+                  <UploadIcon className="h-4 w-4" />
+                </div>
+              )}
+              <label className="btn-secondary cursor-pointer py-1.5 text-xs">
+                <span>{avatarFile ? "Change Photo" : "Upload Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleAvatarChange}
+                  className="sr-only"
+                />
+              </label>
+              <span className="text-[11px] text-slate-500">JPG, PNG, WebP · max 3MB</span>
+            </div>
+
+            <div>
+              <label
+                htmlFor="signup-bio"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Short Bio
+              </label>
+              <textarea
+                id="signup-bio"
+                name="bio"
+                rows={2}
+                maxLength={240}
+                value={form.bio}
+                onChange={update}
+                placeholder="Tell the MOUAU & Umudike community a little about yourself…"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+        </details>
+
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-400">
+          <input
+            type="checkbox"
+            checked={form.agreedTerms}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, agreedTerms: e.target.checked }))
+            }
+            className="mt-0.5 h-4 w-4 rounded accent-brand-600"
+          />
+          <span>
+            I agree to the{" "}
+            <strong className="font-medium text-slate-200">
+              MOUAU Connect Community Guidelines
+            </strong>{" "}
+            (honest listings, respectful interactions, and community safety).
+          </span>
+        </label>
 
         {error && (
           <div
@@ -429,13 +734,7 @@ export function SignupForm() {
           disabled={loading}
           className="btn-primary w-full py-2.5 text-sm"
         >
-          <span>
-            {loading
-              ? "Processing…"
-              : step === 1
-              ? "Create Account & Continue"
-              : "Finish Creating Account"}
-          </span>
+          <span>{loading ? "Creating account…" : "Create Free Account"}</span>
           {!loading && <ArrowRightIcon className="h-4 w-4" />}
         </button>
       </form>

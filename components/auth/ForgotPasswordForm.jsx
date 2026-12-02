@@ -20,7 +20,7 @@ export function ForgotPasswordForm() {
     e.preventDefault();
     setError("");
     const clean = email.trim().toLowerCase();
-    if (!clean || !clean.includes("@")) {
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setError("Please enter a valid registered email address.");
       return;
     }
@@ -32,7 +32,10 @@ export function ForgotPasswordForm() {
     }
 
     setLoading(true);
-    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(clean);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(clean, {
+      redirectTo: `${origin}/reset-password`,
+    });
     setLoading(false);
 
     if (resetErr) {
@@ -49,7 +52,7 @@ export function ForgotPasswordForm() {
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
         Enter the email address associated with your MOUAU Connect account and
-        we&apos;ll send a recovery link.
+        we&apos;ll send a secure recovery link.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -63,9 +66,10 @@ export function ForgotPasswordForm() {
           <input
             id="reset-email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="e.g. student@gmail.com"
+            placeholder="e.g. you@example.com"
             className={INPUT_CLASS}
           />
         </div>
@@ -87,8 +91,8 @@ export function ForgotPasswordForm() {
           >
             <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Password recovery link sent. Please check your inbox and spam
-              folder.
+              Password recovery link sent. Check your inbox (and spam folder)
+              and click the link to choose a new password.
             </span>
           </div>
         )}

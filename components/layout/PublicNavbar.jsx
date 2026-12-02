@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
 import { ExploreDropdown } from "@/components/layout/ExploreDropdown";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
+import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { SearchIcon, MenuIcon } from "@/components/ui/Icons";
@@ -13,7 +14,7 @@ import { SearchIcon, MenuIcon } from "@/components/ui/Icons";
 export function PublicNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, user, signOut } = useAuthGate();
+  const { isAuthenticated, user, profile, signOut } = useAuthGate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -73,18 +74,7 @@ export function PublicNavbar() {
             </form>
 
             {isAuthenticated ? (
-              <div className="flex items-center gap-2">
-                <span className="max-w-[140px] truncate rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200">
-                  {user?.user_metadata?.full_name || user?.email || "Member"}
-                </span>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="btn-secondary py-1.5 px-3"
-                >
-                  Sign Out
-                </button>
-              </div>
+              <UserMenuDropdown />
             ) : (
               <div className="flex items-center gap-2">
                 <Link href="/login" className="btn-ghost px-3 py-1.5">
@@ -122,6 +112,7 @@ export function PublicNavbar() {
         onClose={closeMobile}
         isAuthenticated={isAuthenticated}
         user={user}
+        profile={profile}
         onSignOut={signOut}
       />
     </>

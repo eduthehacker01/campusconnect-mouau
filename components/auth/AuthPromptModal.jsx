@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { CloseIcon } from "@/components/ui/Icons";
 
 export function AuthPromptModal() {
@@ -19,7 +20,8 @@ export function AuthPromptModal() {
 
   if (!promptState) return null;
 
-  const encodedNext = encodeURIComponent(promptState.nextUrl || "/");
+  const safeNext = sanitizeNextUrl(promptState.nextUrl, "/");
+  const encodedNext = encodeURIComponent(safeNext);
 
   return (
     <div

@@ -1,0 +1,220 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { PublicNavbar } from "@/components/layout/PublicNavbar";
+import { PublicFooter } from "@/components/layout/PublicFooter";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import {
+  DASHBOARD_NAV_ITEMS,
+  UPCOMING_DASHBOARD_MODULES,
+} from "@/lib/constants/dashboardNav";
+import { initials } from "@/lib/utils/format";
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  HomeIcon,
+  ShieldIcon,
+  UserIcon,
+} from "@/components/ui/Icons";
+
+function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
+  switch (iconKey) {
+    case "overview":
+      return <HomeIcon className={className} />;
+    case "profile":
+      return <UserIcon className={className} />;
+    case "account":
+      return <ShieldIcon className={className} />;
+    case "activity":
+      return <ClockIcon className={className} />;
+    default:
+      return <HomeIcon className={className} />;
+  }
+}
+
+export function DashboardShell({ children }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    user,
+    profile,
+    isAuthenticated,
+    isEmailVerified,
+    sessionChecked,
+    signOut,
+  } = useAuthGate();
+
+  useEffect(() => {
+    if (sessionChecked && !isAuthenticated) {
+      const next = encodeURIComponent(pathname || "/dashboard");
+      router.replace(`/login?next=${next}`);
+    }
+  }, [sessionChecked, isAuthenticated, pathname, router]);
+
+  if (!sessionChecked || !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <PublicNavbar />
+        <main className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-16">
+          <div className="space-y-3 text-center">
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+            <p className="text-xs text-slate-400">
+              {sessionChecked
+                ? "Redirecting to login…"
+                : "Checking your session…"}
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const displayName =
+    profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
+  const displayCategory =
+    profile?.account_category ||
+    profile?.role ||
+    user?.user_metadata?.account_category ||
+    "Community Member";
+  const username = profile?.username || user?.user_metadata?.username;
+
+  const handleSignOut = async () => {
+    await signOut();
+    router.push("/");
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <PublicNavbar />
+
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 lg:px-6">
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Sidebar Navigation */}
+          <aside className="space-y-4 lg:col-span-3">
+            {/* Member Summary Card */}
+            <div className="surface-panel p-4">
+              <div className="flex items-center gap-3">
+                {profile?.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={displayName}
+                    className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
+                    {initials(displayName)}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">
+                    {displayName}
+                  </p>
+                  {username && (
+                    <p className="truncate text-xs text-brand-400">@{username}</p>
+                  )}
+                  <p className="truncate text-[11px] text-slate-400">
+                    {displayCategory}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3.5 flex items-center justify-between border-t border-white/[0.06] pt-3 text-[11px]">
+                <span className="inline-flex items-center gap-1 text-slate-400">
+                  <CheckCircleIcon
+                    className={`h-3.5 w-3.5 ${
+                      isEmailVerified ? "text-brand-400" : "text-amber-400"
+                    }`}
+                  />
+                  {isEmailVerified ? "Email verified" : "Email unverified"}
+                </span>
+                {username && (
+                  <Link
+                    href={`/people/${username}`}
+                    className="inline-flex items-center gap-1 font-medium text-brand-400 transition hover:text-brand-300"
+                  >
+                    <span>Public Profile</span>
+                    <ArrowRightIcon className="h-3 w-3" />
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Primary Dashboard Nav */}
+            <nav
+              aria-label="Dashboard Navigation"
+              className="surface-panel p-2"
+            >
+              <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                Personal Dashboard
+              </p>
+              <div className="space-y-0.5">
+                {DASHBOARD_NAV_ITEMS.map((item) => {
+                  const active =
+                    item.href === "/dashboard"
+                      ? pathname === "/dashboard"
+                      : pathname?.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                        active
+                          ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+                          : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+                      }`}
+                    >
+                      <DashboardNavIcon
+                        iconKey={item.iconKey}
+                        className={`h-4 w-4 ${
+                          active ? "text-brand-400" : "text-slate-400"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 border-t border-white/[0.06] pt-3">
+                <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  Upcoming Modules
+                </p>
+                <div className="space-y-0.5">
+                  {UPCOMING_DASHBOARD_MODULES.map((mod) => (
+                    <div
+                      key={mod.label}
+                      className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs text-slate-500"
+                    >
+                      <span>{mod.label}</span>
+                      <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-slate-500">
+                        {mod.phase}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-3 border-t border-white/[0.06] pt-2">
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="btn-ghost w-full justify-start text-rose-300 hover:bg-rose-500/10 hover:text-rose-200"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </nav>
+          </aside>
+
+          {/* Main Dashboard Content */}
+          <main className="min-w-0 lg:col-span-9">{children}</main>
+        </div>
+      </div>
+
+      <PublicFooter />
+    </div>
+  );
+}

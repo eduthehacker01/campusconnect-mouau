@@ -13,7 +13,7 @@ import {
   CloseIcon,
 } from "@/components/ui/Icons";
 
-export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOut }) {
+export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile, onSignOut }) {
   const pathname = usePathname();
   const router = useRouter();
   const [exploreOpen, setExploreOpen] = useState(true);
@@ -138,19 +138,37 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, onSignOu
         <div className="mt-auto border-t border-white/[0.08] pt-4">
           {isAuthenticated ? (
             <div className="space-y-2">
-              <p className="truncate text-xs text-slate-400">
-                Signed in as{" "}
-                <strong className="font-medium text-white">
-                  {user?.email || "Member"}
-                </strong>
-              </p>
+              <div className="rounded-lg border border-white/[0.06] bg-forest-900/70 px-3 py-2">
+                <p className="truncate text-xs font-semibold text-white">
+                  {profile?.full_name || user?.user_metadata?.full_name || "Member"}
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  {profile?.account_category || user?.email}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/dashboard"
+                  onClick={onClose}
+                  className="btn-primary py-2 text-center"
+                >
+                  Dashboard
+                </Link>
+                <Link
+                  href="/dashboard/profile"
+                  onClick={onClose}
+                  className="btn-secondary py-2 text-center"
+                >
+                  My Profile
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   onSignOut();
                   onClose();
                 }}
-                className="btn-secondary w-full"
+                className="btn-danger w-full"
               >
                 Sign Out
               </button>

@@ -1,0 +1,598 @@
+"use client";
+
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import {
+  ACCOUNT_CATEGORIES,
+  ACADEMIC_LEVELS,
+  USER_LOCATIONS,
+  getCategoryMeta,
+} from "@/lib/constants/accountCategories";
+import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
+import { normalizeUsername, validateUsername } from "@/lib/utils/auth";
+import {
+  checkUsernameAvailability,
+  uploadProfileImage,
+  logAccountActivity,
+} from "@/lib/data/profileClient";
+import { INPUT_CLASS, initials } from "@/lib/utils/format";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  CloseIcon,
+  PlusIcon,
+  UploadIcon,
+} from "@/components/ui/Icons";
+
+const MOUAU_COLLEGES = COLLEGES.filter((c) => c !== "Umuahia Community");
+
+export default function DashboardProfilePage() {
+  const { user, profile, refreshProfile, showToast } = useAuthGate();
+
+  const [form, setForm] = useState({
+    full_name: "",
+    username: "",
+    account_category: "MOUAU Student",
+    campus_location: USER_LOCATIONS[0],
+    bio: "",
+    faculty: MOUAU_COLLEGES[0] || "COLPAS",
+    department: COLLEGES_MAP[MOUAU_COLLEGES[0] || "COLPAS"]?.[0] || "",
+    level: ACADEMIC_LEVELS[0],
+    interests: [],
+  });
+  const [interestInput, setInterestInput] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!profile && !user) return;
+    const cat =
+      profile?.account_category ||
+      profile?.role ||
+      user?.user_metadata?.account_category ||
+      "MOUAU Student";
+    const fac =
+      profile?.faculty ||
+      profile?.college ||
+      MOUAU_COLLEGES[0] ||
+      "COLPAS";
+    setForm({
+      full_name: profile?.full_name || user?.user_metadata?.full_name || "",
+      username: profile?.username || user?.user_metadata?.username || "",
+      account_category: cat,
+      campus_location: profile?.campus_location || USER_LOCATIONS[0],
+      bio: profile?.bio || "",
+      faculty: MOUAU_COLLEGES.includes(fac) ? fac : MOUAU_COLLEGES[0],
+      department:
+        profile?.department ||
+        COLLEGES_MAP[MOUAU_COLLEGES.includes(fac) ? fac : MOUAU_COLLEGES[0]]?.[0] ||
+        "",
+      level: profile?.level || ACADEMIC_LEVELS[0],
+      interests: Array.isArray(profile?.interests) ? profile.interests : [],
+    });
+    setAvatarUrl(profile?.avatar_url || "");
+    setCoverUrl(profile?.cover_url || "");
+  }, [profile, user]);
+
+  const categoryMeta = useMemo(
+    () => getCategoryMeta(form.account_category),
+    [form.account_category]
+  );
+
+  const handleImageUpload = async (file, type) => {
+    if (!file || !user?.id) return;
+    setError("");
+    const isAvatar = type === "avatar";
+    if (isAvatar) setUploadingAvatar(true);
+    else setUploadingCover(true);
+
+    const { url, error: upErr } = await uploadProfileImage(
+      user.id,
+      file,
+      isAvatar ? "avatars" : "covers"
+    );
+
+    if (upErr || !url) {
+      if (isAvatar) setUploadingAvatar(false);
+      else setUploadingCover(false);
+      setError(upErr || "Could not upload image.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    const field = isAvatar ? "avatar_url" : "cover_url";
+    const { error: dbErr } = await supabase
+      .from("profiles")
+      .upsert({ id: user.id, [field]: url }, { onConflict: "id" });
+
+    if (isAvatar) setUploadingAvatar(false);
+    else setUploadingCover(false);
+
+    if (dbErr) {
+      setError(dbErr.message);
+      return;
+    }
+
+    if (isAvatar) setAvatarUrl(url);
+    else setCoverUrl(url);
+
+    await logAccountActivity(
+      user.id,
+      isAvatar ? "avatar_updated" : "cover_updated",
+      isAvatar ? "Updated profile picture" : "Updated profile cover image"
+    );
+    await refreshProfile();
+    showToast(isAvatar ? "Profile picture updated." : "Cover image updated.");
+  };
+
+  const addInterest = () => {
+    const clean = interestInput.trim().replace(/^#/, "");
+    if (!clean) return;
+    if (form.interests.length >= 10) {
+      setError("You can add up to 10 interests.");
+      return;
+    }
+    if (!form.interests.some((i) => i.toLowerCase() === clean.toLowerCase())) {
+      setForm((prev) => ({ ...prev, interests: [...prev.interests, clean] }));
+    }
+    setInterestInput("");
+    setError("");
+  };
+
+  const removeInterest = (tag) => {
+    setForm((prev) => ({
+      ...prev,
+      interests: prev.interests.filter((t) => t !== tag),
+    }));
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!user?.id) return;
+
+    const cleanName = form.full_name.trim();
+    const usernameCheck = validateUsername(form.username);
+    if (cleanName.length < 2) {
+      return setError("Full name must be at least 2 characters.");
+    }
+    if (!usernameCheck.valid) {
+      return setError(usernameCheck.error);
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return setError("Database service is not configured.");
+
+    setSaving(true);
+    const { available } = await checkUsernameAvailability(
+      usernameCheck.value,
+      user.id
+    );
+    if (!available) {
+      setSaving(false);
+      return setError("That username is already taken. Please choose another.");
+    }
+
+    const academicFields = categoryMeta.showAcademicFields
+      ? {
+          college: form.faculty,
+          faculty: form.faculty,
+          department: form.department,
+          level: categoryMeta.showLevelField ? form.level : null,
+        }
+      : {
+          college: null,
+          faculty: null,
+          department: null,
+          level: null,
+        };
+
+    const { error: saveErr } = await supabase.from("profiles").upsert(
+      {
+        id: user.id,
+        full_name: cleanName,
+        email: user.email,
+        username: usernameCheck.value,
+        role: form.account_category,
+        account_category: form.account_category,
+        campus_location: form.campus_location,
+        bio: form.bio.trim(),
+        interests: form.interests,
+        ...academicFields,
+      },
+      { onConflict: "id" }
+    );
+
+    setSaving(false);
+    if (saveErr) {
+      return setError(saveErr.message);
+    }
+
+    await logAccountActivity(
+      user.id,
+      "profile_updated",
+      "Updated public profile information"
+    );
+    await refreshProfile();
+    showToast("Profile saved successfully.");
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+            Public Identity
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
+            My Profile
+          </h1>
+        </div>
+        {form.username && (
+          <Link
+            href={`/people/${normalizeUsername(form.username)}`}
+            className="btn-secondary"
+          >
+            <span>View Public Profile</span>
+            <ArrowRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </div>
+
+      {/* Cover Image & Avatar Editor */}
+      <section className="surface-panel overflow-hidden">
+        <div className="relative h-36 bg-gradient-to-r from-brand-950 via-forest-800 to-forest-900 sm:h-44">
+          {coverUrl && (
+            <img
+              src={coverUrl}
+              alt="Profile cover"
+              className="h-full w-full object-cover"
+            />
+          )}
+          <label className="btn-secondary absolute bottom-3 right-3 cursor-pointer bg-forest-950/85 backdrop-blur-sm">
+            <UploadIcon className="h-3.5 w-3.5" />
+            <span>{uploadingCover ? "Uploading…" : "Change Cover"}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingCover}
+              onChange={(e) => handleImageUpload(e.target.files?.[0], "cover")}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-4 px-6 pb-5">
+          <div className="-mt-10 flex items-end gap-4">
+            <div className="relative">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={form.full_name || "Profile avatar"}
+                  className="h-20 w-20 rounded-2xl border-4 border-forest-900 object-cover"
+                />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-forest-900 bg-brand-600/25 text-xl font-bold text-brand-300">
+                  {initials(form.full_name || "MC")}
+                </div>
+              )}
+            </div>
+            <div className="pb-1">
+              <p className="text-base font-semibold text-white">
+                {form.full_name || "Your Name"}
+              </p>
+              <p className="text-xs text-slate-400">
+                @{normalizeUsername(form.username) || "username"} ·{" "}
+                {form.account_category}
+              </p>
+            </div>
+          </div>
+
+          <label className="btn-secondary cursor-pointer py-2">
+            <UploadIcon className="h-3.5 w-3.5" />
+            <span>{uploadingAvatar ? "Uploading…" : "Upload Photo"}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingAvatar}
+              onChange={(e) => handleImageUpload(e.target.files?.[0], "avatar")}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* Profile Details Form */}
+      <form onSubmit={handleSave} className="surface-panel space-y-5 p-6" noValidate>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="prof-name"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Full Name
+            </label>
+            <input
+              id="prof-name"
+              value={form.full_name}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, full_name: e.target.value }))
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-username"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Username
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+                @
+              </span>
+              <input
+                id="prof-username"
+                value={form.username}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    username: normalizeUsername(e.target.value),
+                  }))
+                }
+                className={`${INPUT_CLASS} pl-7`}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="prof-category"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Account Category
+            </label>
+            <select
+              id="prof-category"
+              value={form.account_category}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  account_category: e.target.value,
+                }))
+              }
+              className={INPUT_CLASS}
+            >
+              {ACCOUNT_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-location"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Location
+            </label>
+            <select
+              id="prof-location"
+              value={form.campus_location}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  campus_location: e.target.value,
+                }))
+              }
+              className={INPUT_CLASS}
+            >
+              {USER_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Conditional Academic Info */}
+        {categoryMeta.showAcademicFields && (
+          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-400">
+              MOUAU Academic Affiliation
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="prof-faculty"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  College / Faculty
+                </label>
+                <select
+                  id="prof-faculty"
+                  value={form.faculty}
+                  onChange={(e) => {
+                    const col = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      faculty: col,
+                      department: COLLEGES_MAP[col]?.[0] || "",
+                    }));
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  {MOUAU_COLLEGES.map((col) => (
+                    <option key={col} value={col}>
+                      {col}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-dept"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Department
+                </label>
+                <select
+                  id="prof-dept"
+                  value={form.department}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, department: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
+                >
+                  {(COLLEGES_MAP[form.faculty] || []).map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {categoryMeta.showLevelField && (
+              <div>
+                <label
+                  htmlFor="prof-level"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Academic Level
+                </label>
+                <select
+                  id="prof-level"
+                  value={form.level}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, level: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
+                >
+                  {ACADEMIC_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Biography */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="prof-bio"
+              className="text-xs font-medium text-slate-300"
+            >
+              Biography
+            </label>
+            <span className="text-[11px] text-slate-500">
+              {form.bio.length}/300
+            </span>
+          </div>
+          <textarea
+            id="prof-bio"
+            rows={3}
+            maxLength={300}
+            value={form.bio}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, bio: e.target.value }))
+            }
+            placeholder="Share your skills, business, studies, or what you're looking to connect on around MOUAU & Umudike…"
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        {/* Interests Tag Editor */}
+        <div>
+          <label
+            htmlFor="prof-interest"
+            className="mb-1.5 block text-xs font-medium text-slate-300"
+          >
+            Interests & Skills (up to 10)
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="prof-interest"
+              value={interestInput}
+              onChange={(e) => setInterestInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addInterest();
+                }
+              }}
+              placeholder="e.g. Tech, Photography, AgriTech, Tailoring"
+              className={INPUT_CLASS}
+            />
+            <button
+              type="button"
+              onClick={addInterest}
+              className="btn-secondary shrink-0"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Add</span>
+            </button>
+          </div>
+          {form.interests.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {form.interests.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-brand-500/30 bg-brand-600/15 px-2.5 py-1 text-xs font-medium text-brand-300"
+                >
+                  <span>#{tag}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeInterest(tag)}
+                    aria-label={`Remove ${tag}`}
+                    className="text-brand-300/70 hover:text-white"
+                  >
+                    <CloseIcon className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+          >
+            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex justify-end border-t border-white/[0.06] pt-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-primary px-6 py-2.5 text-sm"
+          >
+            {saving ? "Saving changes…" : "Save Profile Changes"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
