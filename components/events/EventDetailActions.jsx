@@ -1,0 +1,151 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getEventRsvpState, setEventRsvp } from "@/lib/data/workflowsClient";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
+import { BellIcon, CheckCircleIcon, StarIcon } from "@/components/ui/Icons";
+
+export function EventDetailActions({ event }) {
+  const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
+
+  const [rsvpStatus, setRsvpStatus] = useState(null); // null | 'going' | 'interested'
+  const [extraGoing, setExtraGoing] = useState(0);
+  const [extraInterested, setExtraInterested] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  const eventHref = `/events/${event.slug}`;
+
+  useEffect(() => {
+    let mounted = true;
+    if (!event?.slug) return;
+    getEventRsvpState(user?.id || null, event.slug).then((res) => {
+      if (!mounted) return;
+      setRsvpStatus(res.status);
+      setExtraGoing(res.extraGoing);
+      setExtraInterested(res.extraInterested);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, event?.slug]);
+
+  const handleRsvp = async (targetStatus) => {
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        title:
+          targetStatus === "going"
+            ? `RSVP to ${event.title}`
+            : `Save ${event.title}`,
+        message:
+          "Join MOUAU Connect to mark yourself as Going or Interested and track your upcoming events in your dashboard.",
+        nextUrl: sanitizeNextUrl(eventHref, "/events"),
+      });
+      return;
+    }
+
+    setBusy(true);
+    const prevStatus = rsvpStatus;
+    const { status: nextStatus, error } = await setEventRsvp({
+      userId: user.id,
+      eventSlug: event.slug,
+      eventTitle: event.title,
+      eventDateLabel: event.date_label,
+      eventVenue: `${event.venue} (${event.campus_location})`,
+      targetStatus,
+    });
+    setBusy(false);
+
+    if (error) {
+      showToast(error);
+      return;
+    }
+
+    setRsvpStatus(nextStatus);
+    setExtraGoing((c) => {
+      let n = c;
+      if (prevStatus === "going") n = Math.max(0, n - 1);
+      if (nextStatus === "going") n += 1;
+      return n;
+    });
+    setExtraInterested((c) => {
+      let n = c;
+      if (prevStatus === "interested") n = Math.max(0, n - 1);
+      if (nextStatus === "interested") n += 1;
+      return n;
+    });
+
+    if (nextStatus === "going") showToast("You're marked as Going!");
+    else if (nextStatus === "interested") showToast("Saved as Interested!");
+    else showToast("RSVP removed.");
+  };
+
+  const goingTotal = Number(event.going_count || 0) + extraGoing;
+  const interestedTotal = Number(event.interested_count || 0) + extraInterested;
+
+  return (
+    <div>
+      <p className="mt-2 text-xs font-medium text-brand-400">
+        {interestedTotal} Interested · {goingTotal} Going
+      </p>
+
+      <div className="mt-5 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => handleRsvp("going")}
+          disabled={busy}
+          className={
+            rsvpStatus === "going"
+              ? "btn-secondary w-full border-brand-500/50 bg-brand-600/15 py-2.5 text-sm text-brand-300"
+              : "btn-primary w-full py-2.5 text-sm"
+          }
+        >
+          {rsvpStatus === "going" ? (
+            <CheckCircleIcon className="h-4 w-4 text-brand-400" />
+          ) : (
+            <BellIcon className="h-4 w-4" />
+          )}
+          <span>
+            {rsvpStatus === "going"
+              ? `Going (${goingTotal})`
+              : `I'm Going (${goingTotal})`}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleRsvp("interested")}
+          disabled={busy}
+          className={
+            rsvpStatus === "interested"
+              ? "btn-secondary w-full border-amber-500/40 bg-amber-500/10 text-amber-300"
+              : "btn-secondary w-full"
+          }
+        >
+          <StarIcon
+            className={`h-3.5 w-3.5 ${
+              rsvpStatus === "interested"
+                ? "fill-amber-400 text-amber-400"
+                : "text-amber-400"
+            }`}
+          />
+          <span>
+            {rsvpStatus === "interested"
+              ? `Interested (${interestedTotal})`
+              : `I'm Interested (${interestedTotal})`}
+          </span>
+        </button>
+
+        {rsvpStatus && (
+          <Link
+            href="/dashboard/events"
+            className="btn-ghost w-full text-center text-[11px] text-brand-400"
+          >
+            View in My Events →
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}

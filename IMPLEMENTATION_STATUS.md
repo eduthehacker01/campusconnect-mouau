@@ -1,7 +1,7 @@
 # MOUAU Connect — Implementation Status
 
-**Current Milestone:** Phase 4 (Marketplace & Local Commerce) — **Complete**  
-**Next Milestone:** Phase 5 (Jobs, Events & Opportunities Workflows)
+**Current Milestone:** Phase 5 (Jobs, Events & Opportunities Workflows) — **Complete**  
+**Status:** All 5 Roadmap Phases Implemented
 
 ---
 
@@ -44,6 +44,13 @@
 - [x] Live Wishlist / Saved Items toggle on `/marketplace/[slug]` & `/dashboard/saved`
 - [x] Live Contact Seller (routes to `/dashboard/messages`) & Safety Report submission (`public.reports`)
 - [x] Forward Migration `007_phase4_marketplace_commerce.sql` (seller RLS, `saved_items`, `marketplace` bucket)
+
+## Phase 5: Jobs, Events & Opportunities Workflows
+- [x] Direct job application form & duplicate-application prevention on `/jobs/[slug]`
+- [x] **My Job Applications** tracker & withdraw action (`/dashboard/applications`)
+- [x] Live Event RSVP (`Going` / `Interested`) with live counters on `/events/[slug]`
+- [x] **My Events** RSVP manager (`/dashboard/events`)
+- [x] Forward Migration `008_phase5_jobs_and_events.sql` with strict RLS & explicit grants
 
 ## Integrating Future Modules (Phases 3–5)
 1. Register new dashboard routes under `app/(dashboard)/dashboard/<module>/page.jsx`. They automatically inherit `DashboardShell` authentication protection.

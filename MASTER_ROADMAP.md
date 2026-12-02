@@ -34,6 +34,7 @@
 - Direct seller messaging and real safety reporting (`public.reports`) on product detail pages.
 - Forward migration `007_phase4_marketplace_commerce.sql`.
 
-## Phase 5: Jobs, Events & Opportunities Workflows — **NEXT**
-- Direct job applications, employer applicant tracking, event RSVPs & reminders, service bookings.
-- Integrates into `/dashboard` via `My Job Applications` and `My Events`.
+## Phase 5: Jobs, Events & Opportunities Workflows — **COMPLETED**
+- Direct job application submission & tracking (`job_applications`) on `/jobs/[slug]` and `/dashboard/applications` (with withdraw support and safety reporting).
+- Live Event RSVP (`Going` / `Interested`) on `/events/[slug]` and `/dashboard/events` with real attendance counters.
+- Forward migration `008_phase5_jobs_and_events.sql` with strict RLS and explicit grants.

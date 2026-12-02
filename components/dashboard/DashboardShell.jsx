@@ -14,6 +14,8 @@ import { initials } from "@/lib/utils/format";
 import {
   ArrowRightIcon,
   BookmarkIcon,
+  BriefcaseIcon,
+  CalendarIcon,
   CheckCircleIcon,
   ClockIcon,
   HomeIcon,
@@ -35,6 +37,10 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
       return <ShoppingBagIcon className={className} />;
     case "saved":
       return <BookmarkIcon className={className} />;
+    case "applications":
+      return <BriefcaseIcon className={className} />;
+    case "events":
+      return <CalendarIcon className={className} />;
     case "communities":
       return <UsersIcon className={className} />;
     case "posts":
@@ -193,24 +199,26 @@ export function DashboardShell({ children }) {
                 })}
               </div>
 
-              <div className="mt-3 border-t border-white/[0.06] pt-3">
-                <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                  Upcoming Modules
-                </p>
-                <div className="space-y-0.5">
-                  {UPCOMING_DASHBOARD_MODULES.map((mod) => (
-                    <div
-                      key={mod.label}
-                      className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs text-slate-500"
-                    >
-                      <span>{mod.label}</span>
-                      <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-slate-500">
-                        {mod.phase}
-                      </span>
-                    </div>
-                  ))}
+              {UPCOMING_DASHBOARD_MODULES.length > 0 && (
+                <div className="mt-3 border-t border-white/[0.06] pt-3">
+                  <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                    Upcoming Modules
+                  </p>
+                  <div className="space-y-0.5">
+                    {UPCOMING_DASHBOARD_MODULES.map((mod) => (
+                      <div
+                        key={mod.label}
+                        className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs text-slate-500"
+                      >
+                        <span>{mod.label}</span>
+                        <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-slate-500">
+                          {mod.phase}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="mt-3 border-t border-white/[0.06] pt-2">
                 <button

@@ -1,5 +1,15 @@
 # Changelog — MOUAU Connect
 
+## Phase 5 — Jobs, Events & Opportunities Workflows (2026-12-02)
+### Added
+- Forward SQL migration `supabase/migrations/008_phase5_jobs_and_events.sql`:
+  - Added `public.job_applications` and `public.event_rsvps` tables with strict RLS and explicit role grants.
+- Interactive Job Applications (`JobDetailActions`) on `/jobs/[slug]` and Event RSVPs (`EventDetailActions`) on `/events/[slug]`.
+- Dashboard modules: `/dashboard/applications` (My Job Applications) and `/dashboard/events` (My Events).
+- Data client `lib/data/workflowsClient.js`.
+
+---
+
 ## Phase 4 — Marketplace & Local Commerce (2026-12-02)
 ### Added
 - Forward SQL migration `supabase/migrations/007_phase4_marketplace_commerce.sql`:

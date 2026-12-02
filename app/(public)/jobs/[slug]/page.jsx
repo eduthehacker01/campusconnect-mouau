@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { JobCard } from "@/components/cards/PublicCards";
+import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
 
 export async function generateMetadata({ params }) {
@@ -120,23 +120,7 @@ export default async function JobDetailPage({ params }) {
               {job.campus_location}
             </p>
 
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle="Apply for This Job"
-                promptMessage="Join MOUAU Connect to submit your application through the platform and message employers."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                Apply via MOUAU Connect
-              </ProtectedActionButton>
-
-              <ProtectedActionButton
-                promptTitle="Report Job Listing"
-                promptMessage="Log in or create a free account to report suspicious job postings to our Trust & Safety team."
-                className="btn-danger w-full"
-              >
-                Report Listing
-              </ProtectedActionButton>
-            </div>
+            <JobDetailActions job={job} />
           </div>
         </aside>
       </div>

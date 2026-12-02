@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { EventCard } from "@/components/cards/PublicCards";
+import { EventDetailActions } from "@/components/events/EventDetailActions";
 import { getEventBySlug } from "@/lib/data/publicQueries";
 
 export async function generateMetadata({ params }) {
@@ -93,27 +93,7 @@ export default async function EventDetailPage({ params }) {
             <p className="mt-3 text-sm font-semibold text-white">
               {event.organiser_name}
             </p>
-            <p className="mt-2 text-xs font-bold text-emerald-400">
-              ⭐ {event.interested_count} Interested • 🔔 {event.going_count} Going
-            </p>
-
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle="Indicate Attendance"
-                promptMessage="Join MOUAU Connect to mark yourself as Going and receive automatic event reminders."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                🔔 I&apos;m Going ({event.going_count})
-              </ProtectedActionButton>
-
-              <ProtectedActionButton
-                promptTitle="Mark as Interested"
-                promptMessage="Create a free MOUAU Connect account to save events and get updates from organisers."
-                className="btn-secondary w-full"
-              >
-                ⭐ I&apos;m Interested ({event.interested_count})
-              </ProtectedActionButton>
-            </div>
+            <EventDetailActions event={event} />
           </div>
         </aside>
       </div>
