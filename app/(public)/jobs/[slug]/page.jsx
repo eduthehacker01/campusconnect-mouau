@@ -3,6 +3,7 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { JobCard } from "@/components/cards/PublicCards";
 import { getJobBySlug } from "@/lib/data/publicQueries";
 
@@ -129,13 +130,11 @@ export default async function JobDetailPage({ params }) {
                 Apply via MOUAU Connect
               </ProtectedActionButton>
 
-              <ProtectedActionButton
-                promptTitle="Report Job Listing"
-                promptMessage="Log in or create a free account to report suspicious job postings to our Trust & Safety team."
-                className="btn-danger w-full"
-              >
-                Report Listing
-              </ProtectedActionButton>
+              <ReportListingButton
+                targetType="job"
+                targetId={job.slug}
+                targetTitle={job.title}
+              />
             </div>
           </div>
         </aside>

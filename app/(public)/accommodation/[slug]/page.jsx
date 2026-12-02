@@ -3,6 +3,7 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { getAccommodationBySlug } from "@/lib/data/publicQueries";
 import { formatNaira } from "@/lib/utils/format";
 
@@ -111,13 +112,11 @@ export default async function AccommodationDetailPage({ params }) {
               >
                 Contact Lister
               </ProtectedActionButton>
-              <ProtectedActionButton
-                promptTitle="Report Listing"
-                promptMessage="Log in or create a free account to report suspicious accommodation listings."
-                className="btn-danger w-full"
-              >
-                Report Listing
-              </ProtectedActionButton>
+              <ReportListingButton
+                targetType="accommodation"
+                targetId={item.slug}
+                targetTitle={item.title}
+              />
             </div>
           </div>
         </aside>

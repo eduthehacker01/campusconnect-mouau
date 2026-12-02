@@ -11,53 +11,88 @@ import {
   ClockIcon,
   MapPinIcon,
   PlusIcon,
+  ShoppingBagIcon,
   StarIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
-  return (
-    <article className="surface-card flex flex-col justify-between p-5">
-      <div>
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="brand">{item.category}</Badge>
-          <Badge variant="subtle">{item.condition}</Badge>
-        </div>
+  const coverImage =
+    Array.isArray(item.image_urls) && item.image_urls.length > 0
+      ? item.image_urls[0]
+      : null;
 
-        <Link href={`/marketplace/${item.slug}`} className="group mt-3.5 block">
-          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
-            {item.title}
-          </h3>
+  return (
+    <article className="surface-card flex flex-col justify-between overflow-hidden">
+      <div>
+        <Link
+          href={`/marketplace/${item.slug}`}
+          className="group relative block h-36 overflow-hidden border-b border-white/[0.06] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70"
+        >
+          {coverImage ? (
+            <img
+              src={coverImage}
+              alt={item.title}
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-600/15 text-brand-300 transition group-hover:bg-brand-600 group-hover:text-white">
+                <ShoppingBagIcon className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">
+                {item.category} · {item.condition}
+              </span>
+            </div>
+          )}
+          {item.is_featured && (
+            <span className="absolute right-3 top-3">
+              <Badge variant="goldSubtle">Featured</Badge>
+            </span>
+          )}
         </Link>
 
-        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          {item.description}
-        </p>
+        <div className="p-5 pb-0">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="brand">{item.category}</Badge>
+            <Badge variant="subtle">{item.condition}</Badge>
+          </div>
 
-        <p className="mt-4 text-lg font-bold tabular-nums text-white">
-          {formatNaira(item.price_ngn)}
-        </p>
+          <Link href={`/marketplace/${item.slug}`} className="group mt-3.5 block">
+            <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
+              {item.title}
+            </h3>
+          </Link>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <UserIcon className="h-3.5 w-3.5 text-slate-500" />
-            <span className="text-slate-300">{item.seller_name}</span>
-            {item.seller_verified && (
-              <CheckCircleIcon
-                className="h-3.5 w-3.5 text-brand-400"
-                title="Verified Seller"
-              />
-            )}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
-            <span>{item.campus_location}</span>
-          </span>
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
+            {item.description}
+          </p>
+
+          <p className="mt-4 text-lg font-bold tabular-nums text-white">
+            {formatNaira(item.price_ngn)}
+          </p>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+              <span className="text-slate-300">{item.seller_name}</span>
+              {item.seller_verified && (
+                <CheckCircleIcon
+                  className="h-3.5 w-3.5 text-brand-400"
+                  title="Verified Seller"
+                />
+              )}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
+              <span>{item.campus_location}</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="flex gap-2 p-5 pt-4">
         <Link
           href={`/marketplace/${item.slug}`}
           className="btn-primary flex-1"
