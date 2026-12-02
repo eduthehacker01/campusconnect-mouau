@@ -17,47 +17,67 @@ import {
 } from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
+  const thumb =
+    Array.isArray(item.image_urls) && item.image_urls.length > 0
+      ? item.image_urls[0]
+      : null;
+
   return (
-    <article className="surface-card flex flex-col justify-between p-5">
+    <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="brand">{item.category}</Badge>
-          <Badge variant="subtle">{item.condition}</Badge>
-        </div>
+        {thumb && (
+          <Link
+            href={`/marketplace/${item.slug}`}
+            className="block overflow-hidden border-b border-white/[0.06] bg-forest-950"
+          >
+            <img
+              src={thumb}
+              alt={item.title}
+              className="h-44 w-full object-cover transition duration-300 hover:scale-[1.03]"
+            />
+          </Link>
+        )}
 
-        <Link href={`/marketplace/${item.slug}`} className="group mt-3.5 block">
-          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
-            {item.title}
-          </h3>
-        </Link>
+        <div className="p-5 pb-0">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="brand">{item.category}</Badge>
+            <Badge variant="subtle">{item.condition}</Badge>
+          </div>
 
-        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          {item.description}
-        </p>
+          <Link href={`/marketplace/${item.slug}`} className="group mt-3.5 block">
+            <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
+              {item.title}
+            </h3>
+          </Link>
 
-        <p className="mt-4 text-lg font-bold tabular-nums text-white">
-          {formatNaira(item.price_ngn)}
-        </p>
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
+            {item.description}
+          </p>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <UserIcon className="h-3.5 w-3.5 text-slate-500" />
-            <span className="text-slate-300">{item.seller_name}</span>
-            {item.seller_verified && (
-              <CheckCircleIcon
-                className="h-3.5 w-3.5 text-brand-400"
-                title="Verified Seller"
-              />
-            )}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
-            <span>{item.campus_location}</span>
-          </span>
+          <p className="mt-4 text-lg font-bold tabular-nums text-white">
+            {formatNaira(item.price_ngn)}
+          </p>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+              <span className="text-slate-300">{item.seller_name}</span>
+              {item.seller_verified && (
+                <CheckCircleIcon
+                  className="h-3.5 w-3.5 text-brand-400"
+                  title="Verified Seller"
+                />
+              )}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
+              <span>{item.campus_location}</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex gap-2 px-5 pb-5">
         <Link
           href={`/marketplace/${item.slug}`}
           className="btn-primary flex-1"

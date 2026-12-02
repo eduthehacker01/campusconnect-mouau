@@ -403,30 +403,44 @@ function ProductsManagerContent() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {listings.map((item) => (
+          {listings.map((item) => {
+            const thumb =
+              Array.isArray(item.image_urls) && item.image_urls.length > 0
+                ? item.image_urls[0]
+                : null;
+            return (
             <article
               key={item.id}
-              className="surface-panel flex flex-col justify-between p-5"
+              className="surface-panel flex flex-col justify-between overflow-hidden"
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="brand">{item.category}</Badge>
-                  <Badge variant={item.status === "sold" ? "gold" : "verified"}>
-                    {item.status}
-                  </Badge>
+                {thumb && (
+                  <img
+                    src={thumb}
+                    alt={item.title}
+                    className="h-40 w-full border-b border-white/[0.06] object-cover"
+                  />
+                )}
+                <div className="p-5 pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="brand">{item.category}</Badge>
+                    <Badge variant={item.status === "sold" ? "gold" : "verified"}>
+                      {item.status}
+                    </Badge>
+                  </div>
+                  <h3 className="mt-3 text-sm font-semibold text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-base font-bold tabular-nums text-white">
+                    {formatNaira(item.price_ngn)}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {item.condition} · {item.campus_location}
+                  </p>
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-1 text-base font-bold tabular-nums text-white">
-                  {formatNaira(item.price_ngn)}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {item.condition} · {item.campus_location}
-                </p>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] px-5 pb-5 pt-3">
                 {item.status === "published" && (
                   <Link
                     href={`/marketplace/${item.slug}`}
@@ -451,7 +465,8 @@ function ProductsManagerContent() {
                 </button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
