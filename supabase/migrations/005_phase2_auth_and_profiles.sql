@@ -4,72 +4,81 @@
 -- Focus: MOUAU, Umudike & surrounding communities.
 -- ============================================================================
 
--- 1. Ensure public.profiles exists (safe no-op if already created in Supabase)
+-- 1. Ensure public.profiles exists
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null default '',
   email text,
-  username text unique,
-  role text default 'MOUAU Student',
-  account_category text default 'MOUAU Student',
-  campus_location text default 'MOUAU, Umudike',
-  college text,
-  faculty text,
-  department text,
-  level text,
-  matric_number text,
-  bio text default '',
-  interests text[] default '{}',
-  avatar_url text,
-  cover_url text,
-  kyc_image_url text,
-  kyc_status text default 'unverified' check (kyc_status in ('unverified', 'pending', 'approved', 'rejected')),
-  is_public boolean not null default true,
-  is_verified_blogger boolean not null default false,
-  is_popular_blogger boolean not null default false,
-  privacy_settings jsonb not null default '{"show_location": true, "show_academic_info": true, "show_interests": true}'::jsonb,
-  notification_settings jsonb not null default '{"email_updates": true, "security_alerts": true, "community_digest": true, "opportunity_alerts": true}'::jsonb,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  created_at timestamptz not null default now()
 );
 
--- 2. Forward-add Phase 2 columns to existing public.profiles
+-- 2. Safely add all Phase 1 + Phase 2 profile columns (non-destructive)
 alter table public.profiles
+  add column if not exists full_name text not null default '',
+  add column if not exists email text,
+  add column if not exists username text,
+  add column if not exists role text default 'MOUAU Student',
   add column if not exists account_category text default 'MOUAU Student',
+  add column if not exists campus_location text default 'MOUAU, Umudike',
+  add column if not exists college text,
   add column if not exists faculty text,
+  add column if not exists department text,
+  add column if not exists level text,
+  add column if not exists matric_number text,
+  add column if not exists bio text default '',
+  add column if not exists interests text[] default '{}',
+  add column if not exists avatar_url text,
   add column if not exists cover_url text,
+  add column if not exists kyc_image_url text,
+  add column if not exists kyc_status text default 'unverified',
+  add column if not exists is_public boolean not null default true,
+  add column if not exists is_verified_blogger boolean not null default false,
+  add column if not exists is_popular_blogger boolean not null default false,
   add column if not exists privacy_settings jsonb not null default '{"show_location": true, "show_academic_info": true, "show_interests": true}'::jsonb,
   add column if not exists notification_settings jsonb not null default '{"email_updates": true, "security_alerts": true, "community_digest": true, "opportunity_alerts": true}'::jsonb,
+  add column if not exists created_at timestamptz not null default now(),
   add column if not exists updated_at timestamptz not null default now();
 
--- Case-insensitive unique index on username (allows NULL until set)
 create unique index if not exists profiles_username_lower_unique_idx
   on public.profiles (lower(username))
   where username is not null;
 
--- Keep updated_at fresh on every profile update
+-- 3. Account Activities log (private per user, extensible for future phases)
+create table if not exists public.account_activities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null,
+  description text not null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists account_activities_user_created_idx
+  on public.account_activities (user_id, created_at desc);
+
+-- 4. Keep updated_at fresh on every profile update
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
-as $$
+as $fn$
 begin
   new.updated_at = now();
   return new;
 end;
-$$;
+$fn$;
 
 drop trigger if exists trg_profiles_updated_at on public.profiles;
 create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
--- 3. Auto-create a profile row when a new auth.users record is created
+-- 5. Auto-create a profile row when a new auth.users record is created
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $fn$
 declare
   v_full_name text;
   v_username text;
@@ -82,27 +91,10 @@ begin
   v_location := coalesce(nullif(trim(new.raw_user_meta_data->>'campus_location'), ''), 'MOUAU, Umudike');
 
   insert into public.profiles (
-    id,
-    full_name,
-    email,
-    username,
-    role,
-    account_category,
-    campus_location,
-    college,
-    faculty,
-    department,
-    level,
-    bio,
-    is_public
+    id, full_name, email, username, role, account_category, campus_location,
+    college, faculty, department, level, bio, is_public
   ) values (
-    new.id,
-    v_full_name,
-    new.email,
-    v_username,
-    v_category,
-    v_category,
-    v_location,
+    new.id, v_full_name, new.email, v_username, v_category, v_category, v_location,
     nullif(trim(new.raw_user_meta_data->>'college'), ''),
     nullif(trim(new.raw_user_meta_data->>'faculty'), ''),
     nullif(trim(new.raw_user_meta_data->>'department'), ''),
@@ -117,27 +109,14 @@ begin
 
   return new;
 end;
-$$;
+$fn$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- 4. Account Activities log (private per user, extensible for future phases)
-create table if not exists public.account_activities (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  event_type text not null,
-  description text not null,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
-
-create index if not exists account_activities_user_created_idx
-  on public.account_activities (user_id, created_at desc);
-
--- 5. Update public-safe profile view (NEVER exposes email, phone, matric_number, kyc_image_url, or notification_settings)
+-- 6. Public-safe profile view (NEVER exposes email, phone, matric_number, kyc_image_url, or notification_settings)
 create or replace view public.public_profiles as
 select
   id,
@@ -145,31 +124,13 @@ select
   full_name,
   coalesce(account_category, role, 'MOUAU Student') as account_category,
   coalesce(account_category, role, 'MOUAU Student') as role,
-  case
-    when coalesce((privacy_settings->>'show_location')::boolean, true) then campus_location
-    else null
-  end as campus_location,
-  case
-    when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then college
-    else null
-  end as college,
-  case
-    when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then faculty
-    else null
-  end as faculty,
-  case
-    when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then department
-    else null
-  end as department,
-  case
-    when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then level
-    else null
-  end as level,
+  case when coalesce((privacy_settings->>'show_location')::boolean, true) then campus_location else null end as campus_location,
+  case when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then college else null end as college,
+  case when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then faculty else null end as faculty,
+  case when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then department else null end as department,
+  case when coalesce((privacy_settings->>'show_academic_info')::boolean, true) then level else null end as level,
   bio,
-  case
-    when coalesce((privacy_settings->>'show_interests')::boolean, true) then interests
-    else '{}'::text[]
-  end as interests,
+  case when coalesce((privacy_settings->>'show_interests')::boolean, true) then interests else '{}'::text[] end as interests,
   avatar_url,
   cover_url,
   (kyc_status = 'approved') as is_verified,
@@ -182,64 +143,53 @@ where is_public = true
 
 grant select on public.public_profiles to anon, authenticated;
 
--- 6. Safe RPC for checking username availability without exposing private profiles table
+-- 7. Safe RPC for checking username availability without exposing private profiles table
 create or replace function public.is_username_available(candidate text)
 returns boolean
 language sql
 security definer
 set search_path = public
-as $$
+as $fn$
   select not exists (
     select 1
     from public.profiles
     where lower(username) = lower(trim(candidate))
   );
-$$;
+$fn$;
 
 grant execute on function public.is_username_available(text) to anon, authenticated;
 
--- 7. Strict Row Level Security on profiles and account_activities
+-- 8. Strict Row Level Security on profiles and account_activities
 alter table public.profiles enable row level security;
 alter table public.account_activities enable row level security;
 
--- Drop & recreate Phase 2 policies idempotently
 drop policy if exists "Users can view own full profile" on public.profiles;
 create policy "Users can view own full profile"
-  on public.profiles
-  for select
-  to authenticated
+  on public.profiles for select to authenticated
   using (auth.uid() = id);
 
 drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
-  on public.profiles
-  for insert
-  to authenticated
+  on public.profiles for insert to authenticated
   with check (auth.uid() = id);
 
 drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
-  on public.profiles
-  for update
-  to authenticated
+  on public.profiles for update to authenticated
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
 drop policy if exists "Users can view own account activities" on public.account_activities;
 create policy "Users can view own account activities"
-  on public.account_activities
-  for select
-  to authenticated
+  on public.account_activities for select to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "Users can insert own account activities" on public.account_activities;
 create policy "Users can insert own account activities"
-  on public.account_activities
-  for insert
-  to authenticated
+  on public.account_activities for insert to authenticated
   with check (auth.uid() = user_id);
 
--- 8. Storage buckets for profile avatars and cover images (public read, owner-scoped write)
+-- 9. Storage buckets for profile avatars and cover images (public read, owner-scoped write)
 insert into storage.buckets (id, name, public)
 values ('avatars', 'avatars', true)
 on conflict (id) do nothing;
