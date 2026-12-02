@@ -13,12 +13,14 @@ import {
 import { initials } from "@/lib/utils/format";
 import {
   ArrowRightIcon,
+  BookmarkIcon,
   CheckCircleIcon,
   ClockIcon,
   HomeIcon,
   MessageSquareIcon,
   PenLineIcon,
   ShieldIcon,
+  ShoppingBagIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
@@ -29,6 +31,10 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
       return <HomeIcon className={className} />;
     case "profile":
       return <UserIcon className={className} />;
+    case "products":
+      return <ShoppingBagIcon className={className} />;
+    case "saved":
+      return <BookmarkIcon className={className} />;
     case "communities":
       return <UsersIcon className={className} />;
     case "posts":

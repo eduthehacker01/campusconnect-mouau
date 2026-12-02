@@ -1,5 +1,17 @@
 # Changelog — MOUAU Connect
 
+## Phase 4 — Marketplace & Local Commerce (2026-12-02)
+### Added
+- Forward SQL migration `supabase/migrations/007_phase4_marketplace_commerce.sql`:
+  - Added `seller_username` and owner-scoped `SELECT`/`INSERT`/`UPDATE`/`DELETE` RLS policies on `public.marketplace_listings`.
+  - Added `public.saved_items` wishlist table with owner-only RLS.
+  - Configured `marketplace` Supabase Storage bucket with public read and seller-scoped upload/delete policies.
+- Interactive Marketplace actions (`ProductDetailActions`, `PublishProductTrigger`) wired to live messaging, wishlist saving, and safety reporting (`public.reports`).
+- Dashboard modules: `/dashboard/products` (Publish & Manage Listings) and `/dashboard/saved` (Wishlist & Bookmarks).
+- Data client `lib/data/marketplaceClient.js`.
+
+---
+
 ## Phase 3 — Social Networking & Communities (2026-12-02)
 ### Added
 - Forward SQL migration `supabase/migrations/006_phase3_social_and_communities.sql`:

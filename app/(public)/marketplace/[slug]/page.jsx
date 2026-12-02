@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { ProductCard } from "@/components/cards/PublicCards";
+import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
 import { getMarketplaceBySlug } from "@/lib/data/publicQueries";
 import { formatNaira, initials } from "@/lib/utils/format";
+import { CheckCircleIcon, MapPinIcon } from "@/components/ui/Icons";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -24,6 +25,11 @@ export default async function ProductDetailPage({ params }) {
 
   if (!item) notFound();
 
+  const mainImage =
+    Array.isArray(item.image_urls) && item.image_urls.length > 0
+      ? item.image_urls[0]
+      : null;
+
   return (
     <div className="space-y-8">
       <Breadcrumbs
@@ -36,18 +42,31 @@ export default async function ProductDetailPage({ params }) {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Product Information */}
-        <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
+        <article className="surface-panel space-y-6 overflow-hidden p-6 sm:p-8 lg:col-span-8">
+          {mainImage && (
+            <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950">
+              <img
+                src={mainImage}
+                alt={item.title}
+                className="max-h-[380px] w-full object-cover"
+              />
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="gold">{item.category}</Badge>
+            <Badge variant="brand">{item.category}</Badge>
             <Badge variant="subtle">Condition: {item.condition}</Badge>
-            <Badge variant="subtle">{item.campus_location}</Badge>
+            <Badge variant="subtle">
+              <MapPinIcon className="h-3 w-3" />
+              {item.campus_location}
+            </Badge>
           </div>
 
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {item.title}
             </h1>
-            <p className="mt-3 text-2xl sm:text-3xl font-bold tabular-nums text-white">
+            <p className="mt-3 text-2xl font-bold tabular-nums text-white sm:text-3xl">
               {formatNaira(item.price_ngn)}
             </p>
           </div>
@@ -56,14 +75,14 @@ export default async function ProductDetailPage({ params }) {
             <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
               Product Description
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
               {item.description}
             </p>
           </div>
 
           <SafetyBanner
             title="Buy Safely"
-            message="Meet the seller in a public campus area, test electronics before paying, and never transfer money before verifying the item."
+            message="Meet the seller in a public campus area (MOUAU Main Gate, SUB Complex, or 82 Bus Stop), test electronics before paying, and never transfer money before verifying the item."
           />
         </article>
 
@@ -75,20 +94,22 @@ export default async function ProductDetailPage({ params }) {
             </h2>
 
             <div className="mt-4 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 font-black text-white">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
                 {initials(item.seller_name)}
               </div>
-              <div>
-                <p className="font-semibold text-white">
-                  {item.seller_name}{" "}
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 font-semibold text-white">
+                  <span className="truncate">{item.seller_name}</span>
                   {item.seller_verified && (
-                    <span className="text-emerald-400" title="Verified Seller">
-                      ✔
-                    </span>
+                    <CheckCircleIcon
+                      className="h-4 w-4 shrink-0 text-brand-400"
+                      title="Verified Seller"
+                    />
                   )}
                 </p>
-                <p className="text-xs text-slate-400">
-                  {item.campus_location}
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
+                  <MapPinIcon className="h-3 w-3 text-slate-500" />
+                  <span>{item.campus_location}</span>
                 </p>
               </div>
             </div>
@@ -96,37 +117,13 @@ export default async function ProductDetailPage({ params }) {
             {item.seller_username && (
               <Link
                 href={`/people/${item.seller_username}`}
-                className="mt-3 inline-block text-xs font-bold text-brand-400 hover:text-brand-300 hover:underline"
+                className="mt-3 inline-block text-xs font-medium text-brand-400 transition hover:text-brand-300 hover:underline"
               >
                 View seller public profile →
               </Link>
             )}
 
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle="Contact Seller"
-                promptMessage="Join MOUAU Connect to connect with sellers, ask questions and discover more opportunities."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                Contact Seller
-              </ProtectedActionButton>
-
-              <ProtectedActionButton
-                promptTitle="Save Product"
-                promptMessage="Join MOUAU Connect to save products and come back to them anytime."
-                className="btn-secondary w-full"
-              >
-                Save Product
-              </ProtectedActionButton>
-
-              <ProtectedActionButton
-                promptTitle="Report This Listing"
-                promptMessage="Please log in or create a free account to submit a safety report to our moderation team."
-                className="btn-danger w-full"
-              >
-                Report Listing
-              </ProtectedActionButton>
-            </div>
+            <ProductDetailActions item={item} />
           </div>
         </aside>
       </div>

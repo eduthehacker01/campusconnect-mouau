@@ -28,10 +28,12 @@
 - Dashboard modules: **My Communities & Network** (`/dashboard/communities`), **My Posts** (`/dashboard/posts`), and **Messages** (`/dashboard/messages`).
 - Forward migration `006_phase3_social_and_communities.sql`.
 
-## Phase 4: Marketplace & Local Commerce — **NEXT**
-- Authenticated product publishing, seller dashboards, saved/wishlist items, inquiry threads.
-- Integrates into `/dashboard` via `My Products` and `My Saved Items`.
+## Phase 4: Marketplace & Local Commerce — **COMPLETED**
+- Authenticated product publishing with optional photo upload (`marketplace` Storage bucket), seller status controls (Mark Sold / Relist / Delete) in `/dashboard/products`.
+- Live wishlist/saving (`saved_items`) on `/marketplace/[slug]` and `/dashboard/saved`.
+- Direct seller messaging and real safety reporting (`public.reports`) on product detail pages.
+- Forward migration `007_phase4_marketplace_commerce.sql`.
 
-## Phase 5: Jobs, Events & Opportunities Workflows — **PLANNED**
+## Phase 5: Jobs, Events & Opportunities Workflows — **NEXT**
 - Direct job applications, employer applicant tracking, event RSVPs & reminders, service bookings.
 - Integrates into `/dashboard` via `My Job Applications` and `My Events`.

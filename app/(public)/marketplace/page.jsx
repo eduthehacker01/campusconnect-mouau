@@ -3,7 +3,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { PublishProductTrigger } from "@/components/marketplace/PublishProductTrigger";
 import { getMarketplaceListings } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -45,15 +45,7 @@ export default async function MarketplacePage({ searchParams }) {
         eyebrow="Campus & Community Commerce"
         title="Marketplace"
         description="Browse gadgets, furniture, textbooks, appliances, and fashion from students, alumni, and local vendors around MOUAU, Umudike, and Umuahia."
-        action={
-          <ProtectedActionButton
-            promptTitle="Publish a Product on MOUAU Connect"
-            promptMessage="Create a free MOUAU Connect account to list items for sale in the campus marketplace."
-            className="btn-primary"
-          >
-            + Publish Product
-          </ProtectedActionButton>
-        }
+        action={<PublishProductTrigger />}
       />
 
       <SafetyBanner
