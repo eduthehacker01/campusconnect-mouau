@@ -3,7 +3,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { JobCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { PostJobTrigger } from "@/components/jobs/PostJobTrigger";
 import { getJobs } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -36,15 +36,7 @@ export default async function JobsPage({ searchParams }) {
         eyebrow="Work, Gigs & Internships"
         title="Jobs & Opportunities"
         description="Explore part-time student jobs, full-time roles, remote contracts, freelance gigs, temporary work, and internships."
-        action={
-          <ProtectedActionButton
-            promptTitle="Post a Job on MOUAU Connect"
-            promptMessage="Create a free account to post verified job openings and connect with candidates around MOUAU, Umudike, and Umuahia."
-            className="btn-primary"
-          >
-            + Post a Job
-          </ProtectedActionButton>
-        }
+        action={<PostJobTrigger />}
       />
 
       <SafetyBanner
