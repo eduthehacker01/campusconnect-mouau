@@ -8,20 +8,14 @@ const MOUAU_CAMPUS_SLIDES = [
   {
     title: "Michael Okpara University of Agriculture — Admin Block",
     image: ADMIN_BLOCK_IMG,
-    video:
-      "https://assets.mixkit.co/videos/preview/mixkit-aerial-view-of-a-university-campus-41559-large.mp4",
   },
   {
     title: "MOUAU & Umudike Student Community",
     image: ADMIN_BLOCK_IMG,
-    video:
-      "https://assets.mixkit.co/videos/preview/mixkit-students-walking-in-a-university-campus-4519-large.mp4",
   },
   {
     title: "Campus Entrepreneurship & Opportunities",
     image: ADMIN_BLOCK_IMG,
-    video:
-      "https://assets.mixkit.co/videos/preview/mixkit-young-people-studying-together-outside-4527-large.mp4",
   },
 ];
 
@@ -37,10 +31,10 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
 
   const current = MOUAU_CAMPUS_SLIDES[slideIdx];
   const sizeCls = hero
-    ? "h-72 sm:h-[380px] lg:h-[430px]"
+    ? "h-52 sm:h-[360px] lg:h-[420px]"
     : compact
-    ? "h-52 sm:h-64"
-    : "h-64 sm:h-80";
+    ? "h-44 sm:h-60"
+    : "h-48 sm:h-72";
 
   return (
     <div
@@ -50,17 +44,9 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
         <img
           src={current.image}
           alt={current.title}
+          loading="eager"
+          decoding="async"
           className="ken-burns h-full w-full object-cover"
-        />
-        <video
-          key={current.video}
-          src={current.video}
-          poster={current.image}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-screen"
         />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-4 pb-3.5 pt-10">

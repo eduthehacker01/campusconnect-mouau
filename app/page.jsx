@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/PublicShell";
+
+export const revalidate = 60;
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
@@ -93,25 +95,25 @@ export default async function HomePage() {
 
   return (
     <PublicShell>
-      <div className="space-y-14">
+      <div className="space-y-9 sm:space-y-14">
         {/* 1. Hero Introduction & Global Search */}
-        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-9 lg:p-10">
+        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-4 sm:p-9 lg:p-10">
           <AdminBlockWatermark opacity="opacity-[0.1]" />
 
-          <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
+          <div className="relative z-10 grid items-center gap-5 sm:gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/25 bg-brand-600/10 px-3 py-1 text-xs font-medium text-brand-300">
+              <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/25 bg-brand-600/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-300 sm:px-3 sm:py-1 sm:text-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
                 <span>MOUAU · Umudike · Umuahia</span>
               </div>
 
-              <h1 className="mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+              <h1 className="mt-3 text-2xl font-bold leading-[1.18] tracking-tight text-white sm:mt-4 sm:text-4xl lg:text-[42px]">
                 Connecting People.{" "}
                 <span className="text-brand-400">Creating Opportunities.</span>{" "}
                 Building Communities.
               </h1>
 
-              <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+              <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3.5 sm:text-[15px]">
                 Discover products, part-time & remote jobs, campus events,
                 student services, lodges, scholarships, bloggers, and local
                 businesses around Michael Okpara University of Agriculture,
@@ -120,12 +122,12 @@ export default async function HomePage() {
 
               <HomeSearchForm />
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:mt-4 sm:flex-wrap sm:overflow-visible">
                 {HERO_QUICK_LINKS.map(({ href, label, Icon }) => (
                   <Link
                     key={href}
                     href={href}
-                    className="btn-secondary px-3 py-1.5 text-xs"
+                    className="btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
                   >
                     <Icon className="h-3.5 w-3.5 text-brand-400" />
                     <span>{label}</span>
