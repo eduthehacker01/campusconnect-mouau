@@ -1,5 +1,17 @@
 # Changelog — MOUAU Connect
 
+## Phase 3 — Social Networking & Communities (2026-12-02)
+### Added
+- Forward SQL migration `supabase/migrations/006_phase3_social_and_communities.sql`:
+  - Added `user_follows`, `community_memberships`, `community_posts`, `community_post_likes`, `community_post_comments`, and `direct_messages` tables with strict RLS and automatic like/comment count triggers.
+- Interactive Social & Community UI:
+  - Live Follow/Unfollow + follower count + Direct Message launcher on `/people/[username]` (`PublicProfileActions`).
+  - Interactive `CommunityInteractiveHub` on `/communities/[slug]` (Join/Leave, Post Composer, Likes, Comments, Delete).
+  - Dashboard modules: `/dashboard/communities` (Joined Communities & Following), `/dashboard/posts` (My Posts), and `/dashboard/messages` (Private Direct Messages).
+- Data client `lib/data/socialClient.js` logging social actions to `account_activities`.
+
+---
+
 ## Phase 2 — Authentication & User Management (2026-12-02)
 ### Added
 - Forward SQL migration `supabase/migrations/005_phase2_auth_and_profiles.sql`:

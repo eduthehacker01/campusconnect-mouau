@@ -1,7 +1,7 @@
 # MOUAU Connect — Implementation Status
 
-**Current Milestone:** Phase 2 (Authentication & User Management) — **Complete**  
-**Next Milestone:** Phase 3 (Social Networking & Communities)
+**Current Milestone:** Phase 3 (Social Networking & Communities) — **Complete**  
+**Next Milestone:** Phase 4 (Marketplace & Local Commerce)
 
 ---
 
@@ -29,6 +29,14 @@
 - [x] Enhanced Public Profile (`/people/[username]`) with cover banner, avatar, join date, privacy-safe fields, and self-edit button
 - [x] Safe internal `next` return-URL sanitization (`sanitizeNextUrl`) blocking open redirects
 - [x] Forward Migration `005_phase2_auth_and_profiles.sql` (profiles extension, `account_activities`, strict RLS, `avatars` & `covers` buckets)
+
+## Phase 3: Social Networking & Communities
+- [x] Follow / unfollow system with live follower counts on `/people/[username]`
+- [x] Community membership (join / leave) & live member counts on `/communities/[slug]`
+- [x] Publicly readable Community Discussions feed with post creation, deletion, likes, and comments
+- [x] Private Direct Messaging (`/dashboard/messages`) with Inbox, Sent, reply shortcut, and read tracking
+- [x] Dashboard modules: `/dashboard/communities`, `/dashboard/posts`, `/dashboard/messages`
+- [x] Forward Migration `006_phase3_social_and_communities.sql` with strict RLS & count triggers
 
 ## Integrating Future Modules (Phases 3–5)
 1. Register new dashboard routes under `app/(dashboard)/dashboard/<module>/page.jsx`. They automatically inherit `DashboardShell` authentication protection.

@@ -16,8 +16,11 @@ import {
   CheckCircleIcon,
   ClockIcon,
   HomeIcon,
+  MessageSquareIcon,
+  PenLineIcon,
   ShieldIcon,
   UserIcon,
+  UsersIcon,
 } from "@/components/ui/Icons";
 
 function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
@@ -26,6 +29,12 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
       return <HomeIcon className={className} />;
     case "profile":
       return <UserIcon className={className} />;
+    case "communities":
+      return <UsersIcon className={className} />;
+    case "posts":
+      return <PenLineIcon className={className} />;
+    case "messages":
+      return <MessageSquareIcon className={className} />;
     case "account":
       return <ShieldIcon className={className} />;
     case "activity":

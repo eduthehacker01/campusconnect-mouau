@@ -21,11 +21,14 @@
 - Authenticated navbar with User Avatar Dropdown and safe internal return-URL handling.
 - Forward migration `005_phase2_auth_and_profiles.sql`.
 
-## Phase 3: Social Networking & Communities — **NEXT**
-- Follow/unfollow people, direct messaging, community membership, community posts & discussions.
-- Integrates into `/dashboard` via `My Posts` and `My Communities`.
+## Phase 3: Social Networking & Communities — **COMPLETED**
+- Follow/unfollow people with live follower counts on public profiles (`/people/[username]`).
+- Join/leave communities, publish community posts, like/unlike posts, and write comments on `/communities/[slug]` (publicly readable under Explore-First).
+- Private direct messaging (`/dashboard/messages`) with Inbox/Sent views and read tracking.
+- Dashboard modules: **My Communities & Network** (`/dashboard/communities`), **My Posts** (`/dashboard/posts`), and **Messages** (`/dashboard/messages`).
+- Forward migration `006_phase3_social_and_communities.sql`.
 
-## Phase 4: Marketplace & Local Commerce — **PLANNED**
+## Phase 4: Marketplace & Local Commerce — **NEXT**
 - Authenticated product publishing, seller dashboards, saved/wishlist items, inquiry threads.
 - Integrates into `/dashboard` via `My Products` and `My Saved Items`.
 
