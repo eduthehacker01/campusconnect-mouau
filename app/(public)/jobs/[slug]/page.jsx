@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { JobCard } from "@/components/cards/PublicCards";
 import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
@@ -111,7 +112,7 @@ export default async function JobDetailPage({ params }) {
         <aside className="space-y-4 lg:col-span-4">
           <div className="surface-panel p-6">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-              Employer & Application
+              Employer &amp; Application
             </h2>
             <p className="mt-3 text-base font-semibold text-white">
               {job.employer_name}
@@ -121,6 +122,15 @@ export default async function JobDetailPage({ params }) {
             </p>
 
             <JobDetailActions job={job} />
+
+            <div className="mt-2.5">
+              <ReportListingButton
+                targetType="job"
+                targetId={job.slug}
+                targetTitle={job.title}
+                label="Quick Safety Report (Guest)"
+              />
+            </div>
           </div>
         </aside>
       </div>

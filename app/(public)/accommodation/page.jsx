@@ -21,6 +21,12 @@ const ACCOMMODATION_TYPES = [
   "Roommate Needed",
 ];
 
+const ACCOMMODATION_SORT_OPTIONS = [
+  { value: "newest", label: "Recommended" },
+  { value: "price_asc", label: "Rent: Low to High" },
+  { value: "price_desc", label: "Rent: High to Low" },
+];
+
 export default async function AccommodationPage({ searchParams }) {
   const sp = (await searchParams) || {};
   const q = typeof sp.q === "string" ? sp.q : "";
@@ -28,6 +34,7 @@ export default async function AccommodationPage({ searchParams }) {
   const location = typeof sp.location === "string" ? sp.location : "All Locations";
   const minPrice = typeof sp.minPrice === "string" ? sp.minPrice : "";
   const maxPrice = typeof sp.maxPrice === "string" ? sp.maxPrice : "";
+  const sort = typeof sp.sort === "string" ? sp.sort : "newest";
 
   const listings = await getAccommodations({
     q,
@@ -35,6 +42,7 @@ export default async function AccommodationPage({ searchParams }) {
     location,
     minPrice,
     maxPrice,
+    sort,
   });
 
   return (
@@ -65,8 +73,10 @@ export default async function AccommodationPage({ searchParams }) {
         initialCategory={type}
         initialMinPrice={minPrice}
         initialMaxPrice={maxPrice}
+        initialSort={sort}
         categoryParamName="type"
         categories={ACCOMMODATION_TYPES}
+        sortOptions={ACCOMMODATION_SORT_OPTIONS}
         showPriceRange
         searchPlaceholder="Search by area (82 Bus Stop, Ndoro, Ahiaeke, Umudike)…"
       />

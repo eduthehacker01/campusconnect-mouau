@@ -23,6 +23,13 @@ const MARKETPLACE_CATEGORIES = [
   "Beauty",
 ];
 
+const MARKETPLACE_SORT_OPTIONS = [
+  { value: "newest", label: "Newest First" },
+  { value: "featured", label: "Featured First" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
+];
+
 export default async function MarketplacePage({ searchParams }) {
   const sp = (await searchParams) || {};
   const q = typeof sp.q === "string" ? sp.q : "";
@@ -30,6 +37,7 @@ export default async function MarketplacePage({ searchParams }) {
   const location = typeof sp.location === "string" ? sp.location : "All Locations";
   const minPrice = typeof sp.minPrice === "string" ? sp.minPrice : "";
   const maxPrice = typeof sp.maxPrice === "string" ? sp.maxPrice : "";
+  const sort = typeof sp.sort === "string" ? sp.sort : "newest";
 
   const products = await getMarketplaceListings({
     q,
@@ -37,6 +45,7 @@ export default async function MarketplacePage({ searchParams }) {
     location,
     minPrice,
     maxPrice,
+    sort,
   });
 
   return (
@@ -59,10 +68,17 @@ export default async function MarketplacePage({ searchParams }) {
         initialCategory={category}
         initialMinPrice={minPrice}
         initialMaxPrice={maxPrice}
+        initialSort={sort}
         categories={MARKETPLACE_CATEGORIES}
+        sortOptions={MARKETPLACE_SORT_OPTIONS}
         showPriceRange
         searchPlaceholder="Search laptops, fans, mattresses, books, fashion…"
       />
+
+      <p className="text-xs text-slate-400">
+        Showing <strong className="text-slate-200">{products.length}</strong>{" "}
+        {products.length === 1 ? "product" : "products"}
+      </p>
 
       {products.length === 0 ? (
         <EmptyState

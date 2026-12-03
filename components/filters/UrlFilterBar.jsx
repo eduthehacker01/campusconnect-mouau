@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { LOCATIONS } from "@/lib/constants/locations";
 import { INPUT_CLASS } from "@/lib/utils/format";
@@ -11,8 +11,10 @@ export function UrlFilterBar({
   initialCategory = "All",
   initialMinPrice = "",
   initialMaxPrice = "",
+  initialSort = "",
   categoryParamName = "category",
   categories = [],
+  sortOptions = [],
   showLocation = true,
   showPriceRange = false,
   searchPlaceholder = "Search listings…",
@@ -23,6 +25,28 @@ export function UrlFilterBar({
   const [location, setLocation] = useState(initialLocation);
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
+  const [sort, setSort] = useState(initialSort);
+
+  // Keep local form inputs synced when URL searchParams change (Reset, Back/Forward, Navbar search)
+  useEffect(() => {
+    setQ(initialQ);
+  }, [initialQ]);
+
+  useEffect(() => {
+    setLocation(initialLocation);
+  }, [initialLocation]);
+
+  useEffect(() => {
+    setMinPrice(initialMinPrice);
+  }, [initialMinPrice]);
+
+  useEffect(() => {
+    setMaxPrice(initialMaxPrice);
+  }, [initialMaxPrice]);
+
+  useEffect(() => {
+    setSort(initialSort);
+  }, [initialSort]);
 
   const pushParams = (overrides = {}) => {
     const params = new URLSearchParams();
@@ -34,6 +58,7 @@ export function UrlFilterBar({
       overrides.minPrice !== undefined ? overrides.minPrice : minPrice;
     const nextMax =
       overrides.maxPrice !== undefined ? overrides.maxPrice : maxPrice;
+    const nextSort = overrides.sort !== undefined ? overrides.sort : sort;
 
     if (nextQ && nextQ.trim()) params.set("q", nextQ.trim());
     if (showLocation && nextLoc && nextLoc !== "All Locations") {
@@ -44,6 +69,9 @@ export function UrlFilterBar({
     }
     if (showPriceRange && nextMin !== "") params.set("minPrice", nextMin);
     if (showPriceRange && nextMax !== "") params.set("maxPrice", nextMax);
+    if (sortOptions.length > 0 && nextSort && nextSort !== sortOptions[0]?.value) {
+      params.set("sort", nextSort);
+    }
 
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
@@ -59,7 +87,10 @@ export function UrlFilterBar({
     (showLocation && initialLocation !== "All Locations") ||
     initialCategory !== "All" ||
     Boolean(initialMinPrice) ||
-    Boolean(initialMaxPrice);
+    Boolean(initialMaxPrice) ||
+    (sortOptions.length > 0 &&
+      Boolean(initialSort) &&
+      initialSort !== sortOptions[0]?.value);
 
   return (
     <div className="space-y-3.5">
@@ -117,6 +148,7 @@ export function UrlFilterBar({
                   setLocation("All Locations");
                   setMinPrice("");
                   setMaxPrice("");
+                  setSort(sortOptions[0]?.value || "");
                   router.push(pathname);
                 }}
                 className="btn-secondary px-3"
@@ -127,44 +159,74 @@ export function UrlFilterBar({
           </div>
         </div>
 
-        {showPriceRange && (
+        {(showPriceRange || sortOptions.length > 0) && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label
-                htmlFor="filter-min-price"
-                className="mb-1 block text-[11px] font-medium text-slate-400"
-              >
-                Min Price (₦)
-              </label>
-              <input
-                id="filter-min-price"
-                type="number"
-                min="0"
-                step="500"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                placeholder="e.g. 5000"
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="filter-max-price"
-                className="mb-1 block text-[11px] font-medium text-slate-400"
-              >
-                Max Price (₦)
-              </label>
-              <input
-                id="filter-max-price"
-                type="number"
-                min="0"
-                step="500"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                placeholder="e.g. 250000"
-                className={INPUT_CLASS}
-              />
-            </div>
+            {showPriceRange && (
+              <>
+                <div>
+                  <label
+                    htmlFor="filter-min-price"
+                    className="mb-1 block text-[11px] font-medium text-slate-400"
+                  >
+                    Min Price (₦)
+                  </label>
+                  <input
+                    id="filter-min-price"
+                    type="number"
+                    min="0"
+                    step="500"
+                    value={minPrice}
+                    onChange={(e) => setMinPrice(e.target.value)}
+                    placeholder="e.g. 5000"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="filter-max-price"
+                    className="mb-1 block text-[11px] font-medium text-slate-400"
+                  >
+                    Max Price (₦)
+                  </label>
+                  <input
+                    id="filter-max-price"
+                    type="number"
+                    min="0"
+                    step="500"
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    placeholder="e.g. 250000"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </>
+            )}
+
+            {sortOptions.length > 0 && (
+              <div>
+                <label
+                  htmlFor="filter-sort"
+                  className="mb-1 block text-[11px] font-medium text-slate-400"
+                >
+                  Sort By
+                </label>
+                <select
+                  id="filter-sort"
+                  value={sort || sortOptions[0].value}
+                  onChange={(e) => {
+                    setSort(e.target.value);
+                    pushParams({ sort: e.target.value });
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  {sortOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         )}
       </form>

@@ -3,11 +3,16 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
 import { getMarketplaceBySlug } from "@/lib/data/publicQueries";
 import { formatNaira, initials } from "@/lib/utils/format";
-import { CheckCircleIcon, MapPinIcon } from "@/components/ui/Icons";
+import {
+  CheckCircleIcon,
+  MapPinIcon,
+  ShoppingBagIcon,
+} from "@/components/ui/Icons";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -43,15 +48,27 @@ export default async function ProductDetailPage({ params }) {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Product Information */}
         <article className="surface-panel space-y-6 overflow-hidden p-6 sm:p-8 lg:col-span-8">
-          {mainImage && (
-            <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950">
+          <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70">
+            {mainImage ? (
               <img
                 src={mainImage}
                 alt={item.title}
                 className="max-h-[380px] w-full object-cover"
               />
-            </div>
-          )}
+            ) : (
+              <div className="flex h-48 flex-col items-center justify-center gap-2.5 px-4 text-center sm:h-56">
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/15 text-brand-300">
+                  <ShoppingBagIcon className="h-6 w-6" />
+                </span>
+                <p className="text-xs font-medium text-slate-300">
+                  {item.category} · {item.condition}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Product photos appear here when uploaded by the seller
+                </p>
+              </div>
+            )}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{item.category}</Badge>
@@ -124,6 +141,15 @@ export default async function ProductDetailPage({ params }) {
             )}
 
             <ProductDetailActions item={item} />
+
+            <div className="mt-2.5">
+              <ReportListingButton
+                targetType="marketplace"
+                targetId={item.slug}
+                targetTitle={item.title}
+                label="Quick Safety Report (Guest)"
+              />
+            </div>
           </div>
         </aside>
       </div>

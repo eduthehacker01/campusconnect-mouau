@@ -11,13 +11,14 @@ import {
   ClockIcon,
   MapPinIcon,
   PlusIcon,
+  ShoppingBagIcon,
   StarIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
-  const thumb =
+  const coverImage =
     Array.isArray(item.image_urls) && item.image_urls.length > 0
       ? item.image_urls[0]
       : null;
@@ -25,18 +26,32 @@ export function ProductCard({ item }) {
   return (
     <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
-        {thumb && (
-          <Link
-            href={`/marketplace/${item.slug}`}
-            className="block overflow-hidden border-b border-white/[0.06] bg-forest-950"
-          >
+        <Link
+          href={`/marketplace/${item.slug}`}
+          className="group relative block h-40 overflow-hidden border-b border-white/[0.06] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70"
+        >
+          {coverImage ? (
             <img
-              src={thumb}
+              src={coverImage}
               alt={item.title}
-              className="h-44 w-full object-cover transition duration-300 hover:scale-[1.03]"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
             />
-          </Link>
-        )}
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-600/15 text-brand-300 transition group-hover:bg-brand-600 group-hover:text-white">
+                <ShoppingBagIcon className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">
+                {item.category} · {item.condition}
+              </span>
+            </div>
+          )}
+          {item.is_featured && (
+            <span className="absolute right-3 top-3">
+              <Badge variant="goldSubtle">Featured</Badge>
+            </span>
+          )}
+        </Link>
 
         <div className="p-5 pb-0">
           <div className="flex items-center justify-between gap-2">
