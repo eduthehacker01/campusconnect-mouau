@@ -108,7 +108,7 @@ export function NotificationBell() {
         <div
           role="menu"
           aria-label="Notifications"
-          className="pop-in absolute right-0 top-11 z-50 w-80 max-w-[90vw] rounded-xl border border-white/[0.1] bg-forest-900/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-xl"
+          className="pop-in absolute right-0 top-11 z-50 w-80 max-w-[90vw] overscroll-contain rounded-xl border border-white/[0.1] bg-forest-900/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-xl"
         >
           <div className="flex items-center justify-between border-b border-white/[0.06] px-2.5 pb-2 pt-1">
             <span className="text-xs font-semibold text-white">
@@ -142,7 +142,7 @@ export function NotificationBell() {
             </Link>
           )}
 
-          <div className="mt-1.5 max-h-72 space-y-1 overflow-y-auto">
+          <div className="mt-1.5 max-h-72 space-y-1 overflow-y-auto overscroll-contain">
             {items.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 You&apos;re all caught up. New messages, replies, and followers

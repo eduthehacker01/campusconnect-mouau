@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import {
+  BriefcaseIcon,
+  CalendarIcon,
+  HomeIcon,
+  MessageSquareIcon,
+  ShoppingBagIcon,
+} from "@/components/ui/Icons";
+
+const MOBILE_TABS = [
+  { href: "/", label: "Home", Icon: HomeIcon, exact: true },
+  { href: "/marketplace", label: "Market", Icon: ShoppingBagIcon },
+  { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon },
+  { href: "/events", label: "Events", Icon: CalendarIcon },
+  { href: "/dashboard/messages", label: "Chat", Icon: MessageSquareIcon, authRequired: true },
+];
+
+export function MobileBottomNav() {
+  const pathname = usePathname();
+  const { isAuthenticated, requireAuth } = useAuthGate();
+
+  return (
+    <nav
+      aria-label="Mobile Quick Navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-forest-950/95 backdrop-blur-xl md:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div className="mx-auto grid max-w-md grid-cols-5">
+        {MOBILE_TABS.map(({ href, label, Icon, exact, authRequired }) => {
+          const active = exact
+            ? pathname === href
+            : pathname?.startsWith(href);
+
+          if (authRequired && !isAuthenticated) {
+            return (
+              <button
+                key={href}
+                type="button"
+                onClick={() =>
+                  requireAuth({
+                    title: "Sign in to chat with MOUAU members",
+                    description:
+                      "Log in or create a free account to send and read direct messages.",
+                    nextUrl: href,
+                  })
+                }
+                className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium text-slate-400 transition active:scale-95"
+              >
+                <Icon className="h-5 w-5 text-slate-400" />
+                <span>{label}</span>
+              </button>
+            );
+          }
+
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium transition active:scale-95 ${
+                active ? "text-brand-400" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
+                  active ? "bg-brand-600/20" : ""
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 ${
+                    active ? "text-brand-400" : "text-slate-400"
+                  }`}
+                />
+              </span>
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
