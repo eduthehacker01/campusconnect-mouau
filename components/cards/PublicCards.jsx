@@ -39,8 +39,11 @@ export function ProductCard({ item }) {
         )}
 
         <div className="p-5 pb-0">
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant="brand">{item.category}</Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Badge variant="brand">{item.category}</Badge>
+              {item.is_sample && <Badge variant="subtle">Sample</Badge>}
+            </div>
             <Badge variant="subtle">{item.condition}</Badge>
           </div>
 
@@ -106,10 +109,15 @@ export function JobCard({ job }) {
       }`}
     >
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="brand">{job.job_type}</Badge>
-            {job.is_featured && <Badge variant="goldSubtle">Featured</Badge>}
+            {job.is_expired ? (
+              <Badge variant="danger">Expired</Badge>
+            ) : (
+              job.is_featured && <Badge variant="goldSubtle">Featured</Badge>
+            )}
+            {job.is_sample && <Badge variant="subtle">Sample</Badge>}
           </div>
           <span className="text-[11px] font-medium text-slate-400">
             Deadline: <span className="text-slate-200">{job.deadline}</span>
@@ -158,13 +166,19 @@ export function JobCard({ job }) {
         <Link href={`/jobs/${job.slug}`} className="btn-primary flex-1">
           View Details
         </Link>
-        <ProtectedActionButton
-          promptTitle="Apply for this job"
-          promptMessage="Create a free MOUAU Connect account to apply for jobs directly through the platform."
-          className="btn-secondary px-4"
-        >
-          Apply
-        </ProtectedActionButton>
+        {job.is_expired ? (
+          <span className="inline-flex items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 text-xs font-medium text-slate-500">
+            Closed
+          </span>
+        ) : (
+          <ProtectedActionButton
+            promptTitle="Apply for this job"
+            promptMessage="Create a free MOUAU Connect account to apply for jobs directly through the platform."
+            className="btn-secondary px-4"
+          >
+            Apply
+          </ProtectedActionButton>
+        )}
       </div>
     </article>
   );
@@ -184,8 +198,12 @@ export function EventCard({ event }) {
           </Link>
         )}
         <div className="p-5">
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant="brand">{event.category}</Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Badge variant="brand">{event.category}</Badge>
+              {event.is_past && <Badge variant="subtle">Past Event</Badge>}
+              {event.is_sample && <Badge variant="subtle">Sample</Badge>}
+            </div>
             <span className="text-xs font-semibold text-brand-300">
               {event.entry_fee}
             </span>
@@ -220,14 +238,18 @@ export function EventCard({ event }) {
         <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
           Event Details
         </Link>
-        <ProtectedActionButton
-          promptTitle="RSVP to this event"
-          promptMessage="Join MOUAU Connect to mark yourself as Interested or Going and receive event reminders."
-          className="btn-secondary px-3.5"
-        >
-          <BellIcon className="h-3.5 w-3.5 text-brand-400" />
-          <span>RSVP ({event.going_count})</span>
-        </ProtectedActionButton>
+        {!event.is_past && (
+          <ProtectedActionButton
+            promptTitle="RSVP to this event"
+            promptMessage="Join MOUAU Connect to mark yourself as Interested or Going and receive event reminders."
+            className="btn-secondary px-3.5"
+          >
+            <BellIcon className="h-3.5 w-3.5 text-brand-400" />
+            <span>
+              {event.is_sample ? "RSVP" : `RSVP (${event.going_count || 0})`}
+            </span>
+          </ProtectedActionButton>
+        )}
       </div>
     </article>
   );
@@ -237,13 +259,18 @@ export function ServiceCard({ service }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="brand">{service.category}</Badge>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
-            <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-            <span className="tabular-nums">{service.rating_avg}</span>
-            <span className="text-slate-400">({service.review_count})</span>
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Badge variant="brand">{service.category}</Badge>
+            {service.is_sample && <Badge variant="subtle">Sample</Badge>}
+          </div>
+          {!service.is_sample && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+              <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              <span className="tabular-nums">{service.rating_avg}</span>
+              <span className="text-slate-400">({service.review_count})</span>
+            </span>
+          )}
         </div>
 
         <Link href={`/services/${service.slug}`} className="group mt-3.5 block">
@@ -401,14 +428,19 @@ export function CommunityCard({ community }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="subtle">{community.category}</Badge>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <UsersIcon className="h-3.5 w-3.5 text-brand-400" />
-            <span className="tabular-nums">
-              {Number(community.member_count).toLocaleString()} members
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Badge variant="subtle">{community.category}</Badge>
+            {community.is_sample && <Badge variant="subtle">Sample</Badge>}
+          </div>
+          {!community.is_sample && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+              <UsersIcon className="h-3.5 w-3.5 text-brand-400" />
+              <span className="tabular-nums">
+                {Number(community.member_count).toLocaleString()} members
+              </span>
             </span>
-          </span>
+          )}
         </div>
 
         <Link
@@ -595,8 +627,12 @@ export function OpportunityCard({ item }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <Badge variant="verified">{item.opportunity_type}</Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Badge variant="verified">{item.opportunity_type}</Badge>
+            {item.is_expired && <Badge variant="danger">Expired</Badge>}
+            {item.is_sample && <Badge variant="subtle">Sample</Badge>}
+          </div>
           <Badge variant="subtle">
             <ClockIcon className="h-3 w-3" />
             {item.deadline}

@@ -87,8 +87,8 @@ export default async function HomePage() {
   ]);
 
   const featuredProducts = products.slice(0, 3);
-  const latestJobs = jobs.slice(0, 2);
-  const upcomingEvents = events.slice(0, 3);
+  const latestJobs = jobs.filter((j) => !j.is_expired).slice(0, 2);
+  const upcomingEvents = events.filter((e) => !e.is_past).slice(0, 3);
   const popularServices = services.slice(0, 3);
   const latestArticles = articles.slice(0, 3);
   const featuredBusinesses = businesses.slice(0, 3);
