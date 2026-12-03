@@ -19,6 +19,7 @@ export function ResetPasswordForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [ready, setReady] = useState(false);
   const [hasRecoverySession, setHasRecoverySession] = useState(false);
+  const [tokenError, setTokenError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -35,9 +36,23 @@ export function ResetPasswordForm() {
     let mounted = true;
     const init = async () => {
       const params = new URLSearchParams(window.location.search);
+      const urlErr = params.get("error_description") || params.get("error");
+      if (urlErr) {
+        if (!mounted) return;
+        setTokenError(decodeURIComponent(urlErr));
+        setHasRecoverySession(false);
+        setReady(true);
+        return;
+      }
+
       const code = params.get("code");
       if (code) {
-        await supabase.auth.exchangeCodeForSession(code);
+        const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeErr && mounted) {
+          setTokenError(
+            exchangeErr.message || "This recovery link is invalid or has expired."
+          );
+        }
       }
       const { data } = await supabase.auth.getSession();
       if (!mounted) return;
@@ -140,8 +155,8 @@ export function ResetPasswordForm() {
           Recovery Link Expired or Invalid
         </h1>
         <p className="text-xs leading-relaxed text-slate-400">
-          This password reset link is no longer valid or has already been used.
-          Request a fresh recovery link below.
+          {tokenError ||
+            "This password reset link is no longer valid or has already been used. Request a fresh recovery link below."}
         </p>
         <Link href="/forgot-password" className="btn-primary inline-flex">
           Request New Recovery Link

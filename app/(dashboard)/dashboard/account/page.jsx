@@ -5,10 +5,18 @@ import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { evaluatePasswordStrength, formatMemberSince } from "@/lib/utils/auth";
-import { logAccountActivity } from "@/lib/data/profileClient";
+import {
+  logAccountActivity,
+  VERIFICATION_CATEGORIES,
+  fetchVerificationRequests,
+  submitVerificationRequest,
+  fetchPendingDeletionRequest,
+  submitDeletionRequest,
+  cancelDeletionRequest,
+} from "@/lib/data/profileClient";
 import { Badge } from "@/components/ui/Badge";
 import { INPUT_CLASS } from "@/lib/utils/format";
-import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
+import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
 
 function ToggleRow({ id, label, description, checked, onChange }) {
   return (
@@ -59,6 +67,42 @@ export default function DashboardAccountPage() {
   });
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsError, setPrefsError] = useState("");
+
+  // Email update state
+  const [newEmail, setNewEmail] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
+
+  // User Verification Foundation state
+  const [verifRequests, setVerifRequests] = useState([]);
+  const [verifCategory, setVerifCategory] = useState(VERIFICATION_CATEGORIES[0]);
+  const [verifInfo, setVerifInfo] = useState("");
+  const [verifLoading, setVerifLoading] = useState(false);
+  const [verifError, setVerifError] = useState("");
+
+  // Account Deletion Request state
+  const [pendingDeletion, setPendingDeletion] = useState(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    if (!user?.id) return;
+    Promise.all([
+      fetchVerificationRequests(user.id),
+      fetchPendingDeletionRequest(user.id),
+    ]).then(([vReqs, delReq]) => {
+      if (!mounted) return;
+      setVerifRequests(vReqs);
+      setPendingDeletion(delReq);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!profile) return;
@@ -172,6 +216,98 @@ export default function DashboardAccountPage() {
     router.push("/");
   };
 
+  const handleEmailUpdate = async (e) => {
+    e.preventDefault();
+    setEmailError("");
+    setEmailSent(false);
+    const clean = newEmail.trim().toLowerCase();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      return setEmailError("Please enter a valid new email address.");
+    }
+    if (clean === (user?.email || "").toLowerCase()) {
+      return setEmailError("That is already your current email address.");
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return setEmailError("Authentication service is not configured.");
+
+    setEmailLoading(true);
+    const { error } = await supabase.auth.updateUser({ email: clean });
+    setEmailLoading(false);
+
+    if (error) return setEmailError(error.message);
+
+    setEmailSent(true);
+    setNewEmail("");
+    if (user?.id) {
+      await logAccountActivity(
+        user.id,
+        "email_change_requested",
+        `Requested email address update to ${clean}`
+      );
+    }
+    showToast("Confirmation sent to verify your new email address.");
+  };
+
+  const handleSubmitVerification = async (e) => {
+    e.preventDefault();
+    setVerifError("");
+    if (!user?.id) return;
+
+    setVerifLoading(true);
+    const { data, error } = await submitVerificationRequest({
+      userId: user.id,
+      category: verifCategory,
+      supportingInfo: verifInfo,
+    });
+    setVerifLoading(false);
+
+    if (error) return setVerifError(error);
+    if (data) {
+      setVerifRequests((prev) => [data, ...prev]);
+      setVerifInfo("");
+      showToast("Verification request submitted for manual review.");
+    }
+  };
+
+  const handleRequestDeletion = async (e) => {
+    e.preventDefault();
+    setDeleteError("");
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") {
+      return setDeleteError('Please type "DELETE" to confirm your request.');
+    }
+    if (!user?.id) return;
+
+    setDeleteLoading(true);
+    const { data, error } = await submitDeletionRequest({
+      userId: user.id,
+      reason: deleteReason,
+    });
+    setDeleteLoading(false);
+
+    if (error) return setDeleteError(error);
+    setPendingDeletion(data);
+    setDeleteConfirmText("");
+    setDeleteReason("");
+    showToast("Account deletion request submitted.");
+  };
+
+  const handleCancelDeletion = async () => {
+    if (!user?.id || !pendingDeletion?.id) return;
+    setDeleteLoading(true);
+    const { error } = await cancelDeletionRequest({
+      userId: user.id,
+      requestId: pendingDeletion.id,
+    });
+    setDeleteLoading(false);
+    if (error) {
+      setDeleteError(error);
+      return;
+    }
+    setPendingDeletion(null);
+    showToast("Pending account deletion request cancelled.");
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -233,6 +369,69 @@ export default function DashboardAccountPage() {
           </div>
         )}
       </section>
+
+      {/* Update Email Address */}
+      <form
+        onSubmit={handleEmailUpdate}
+        className="surface-panel space-y-4 p-6"
+        noValidate
+      >
+        <div>
+          <h2 className="text-sm font-semibold text-white">
+            Update Email Address
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Change your login email. Supabase will send a confirmation link
+            before the new address takes effect.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex-1">
+            <label htmlFor="acc-new-email" className="sr-only">
+              New Email Address
+            </label>
+            <input
+              id="acc-new-email"
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="Enter new email address…"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={emailLoading}
+            className="btn-secondary shrink-0"
+          >
+            {emailLoading ? "Sending…" : "Update Email"}
+          </button>
+        </div>
+
+        {emailError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+          >
+            <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{emailError}</span>
+          </div>
+        )}
+
+        {emailSent && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-brand-500/30 bg-brand-600/15 px-3.5 py-2.5 text-xs font-medium text-brand-300"
+          >
+            <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Verification link sent. Confirm the change from your email inbox
+              to finish updating your address.
+            </span>
+          </div>
+        )}
+      </form>
 
       {/* Change Password */}
       <form
@@ -417,6 +616,236 @@ export default function DashboardAccountPage() {
             {savingPrefs ? "Saving…" : "Save Preferences"}
           </button>
         </div>
+      </section>
+
+      {/* User Verification Foundation */}
+      <section className="surface-panel space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldIcon className="h-4 w-4 text-brand-400" />
+            <h2 className="text-sm font-semibold text-white">
+              Community Verification
+            </h2>
+          </div>
+          <Badge
+            variant={
+              profile?.kyc_status === "approved"
+                ? "verified"
+                : verifRequests.some((r) => r.status === "pending" || r.status === "under_review")
+                ? "gold"
+                : "subtle"
+            }
+          >
+            {profile?.kyc_status === "approved"
+              ? "Verified Member"
+              : verifRequests.some((r) => r.status === "pending" || r.status === "under_review")
+              ? "Pending Manual Review"
+              : "Unverified"}
+          </Badge>
+        </div>
+
+        <p className="text-xs leading-relaxed text-slate-400">
+          Verification badges are never awarded automatically. Submit your
+          community category and supporting details below for manual review by
+          the MOUAU Connect moderation team.
+        </p>
+
+        {profile?.kyc_status !== "approved" && (
+          <form onSubmit={handleSubmitVerification} className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="verif-category"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Verification Category
+              </label>
+              <select
+                id="verif-category"
+                value={verifCategory}
+                onChange={(e) => setVerifCategory(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                {VERIFICATION_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="verif-info"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Supporting Details
+              </label>
+              <textarea
+                id="verif-info"
+                rows={3}
+                value={verifInfo}
+                onChange={(e) => setVerifInfo(e.target.value)}
+                placeholder="e.g. MOUAU Matric Number & Department, Graduation Year, Business Name & Umudike Address, or Service Portfolio…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            {verifError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+              >
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{verifError}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={verifLoading}
+                className="btn-secondary"
+              >
+                {verifLoading ? "Submitting…" : "Submit Verification Request"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {verifRequests.length > 0 && (
+          <div className="border-t border-white/[0.06] pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Recent Verification Requests
+            </p>
+            <ul className="mt-2 space-y-2">
+              {verifRequests.map((req) => (
+                <li
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-forest-950/60 px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-medium text-white">{req.category}</p>
+                    <p className="text-[11px] text-slate-400">
+                      Submitted{" "}
+                      {new Date(req.created_at).toLocaleDateString("en-NG", {
+                        dateStyle: "medium",
+                      })}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      req.status === "approved"
+                        ? "verified"
+                        : req.status === "rejected"
+                        ? "danger"
+                        : "gold"
+                    }
+                  >
+                    {req.status}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* Account Deletion Request */}
+      <section className="surface-panel space-y-4 border-rose-500/20 p-6">
+        <div>
+          <h2 className="text-sm font-semibold text-rose-300">
+            Account Deletion Request
+          </h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+            Request permanent removal of your MOUAU Connect account and
+            associated personal data. Requests are reviewed and processed
+            securely; you can cancel a pending request at any time before
+            completion.
+          </p>
+        </div>
+
+        {pendingDeletion ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4">
+            <div className="text-xs text-slate-200">
+              <p className="font-semibold text-amber-300">
+                Deletion Request Pending
+              </p>
+              <p className="mt-0.5 text-slate-400">
+                Submitted on{" "}
+                {new Date(pendingDeletion.requested_at).toLocaleDateString(
+                  "en-NG",
+                  { dateStyle: "medium" }
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCancelDeletion}
+              disabled={deleteLoading}
+              className="btn-secondary py-1.5"
+            >
+              {deleteLoading ? "Cancelling…" : "Cancel Request"}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleRequestDeletion} className="space-y-3">
+            <div>
+              <label
+                htmlFor="delete-reason"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Reason (optional)
+              </label>
+              <input
+                id="delete-reason"
+                type="text"
+                maxLength={500}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="Tell us briefly why you are leaving (optional)"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="delete-confirm"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Type <strong className="text-rose-300">DELETE</strong> to
+                confirm
+              </label>
+              <input
+                id="delete-confirm"
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            {deleteError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+              >
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={deleteLoading}
+                className="btn-danger"
+              >
+                {deleteLoading ? "Submitting…" : "Request Account Deletion"}
+              </button>
+            </div>
+          </form>
+        )}
       </section>
 
       {/* Session / Sign Out */}
