@@ -451,56 +451,85 @@ export function CommunityCard({ community }) {
 
 export function PersonCard({ person }) {
   return (
-    <article className="surface-card flex flex-col justify-between p-5">
+    <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
-            {initials(person.full_name)}
-          </div>
-          <div className="min-w-0">
-            <Link
-              href={`/people/${person.username}`}
-              className="group flex items-center gap-1.5"
-            >
-              <h3 className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300">
-                {person.full_name}
-              </h3>
-              {person.is_verified && (
-                <CheckCircleIcon
-                  className="h-3.5 w-3.5 shrink-0 text-brand-400"
-                  title="Verified Member"
+        {person.cover_url && (
+          <Link
+            href={`/people/${person.username}`}
+            className="block h-20 overflow-hidden border-b border-white/[0.06] bg-forest-950"
+          >
+            <img
+              src={person.cover_url}
+              alt={`${person.full_name} cover`}
+              className="h-full w-full object-cover"
+            />
+          </Link>
+        )}
+
+        <div className="p-5 pb-0">
+          <div className="flex items-center gap-3">
+            <Link href={`/people/${person.username}`} className="shrink-0">
+              {person.avatar_url ? (
+                <img
+                  src={person.avatar_url}
+                  alt={person.full_name}
+                  className="h-12 w-12 rounded-xl border border-white/15 object-cover"
                 />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
+                  {initials(person.full_name)}
+                </div>
               )}
             </Link>
-            <p className="truncate text-xs text-slate-400">
-              {person.department} {person.level ? `· ${person.level}` : ""}
-            </p>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
-              <MapPinIcon className="h-3 w-3 text-slate-500" />
-              <span>{person.campus_location}</span>
-            </p>
-          </div>
-        </div>
-
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          {person.bio}
-        </p>
-
-        {Array.isArray(person.interests) && person.interests.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {person.interests.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300"
+            <div className="min-w-0">
+              <Link
+                href={`/people/${person.username}`}
+                className="group flex items-center gap-1.5"
               >
-                #{tag}
-              </span>
-            ))}
+                <h3 className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300">
+                  {person.full_name}
+                </h3>
+                {person.is_verified && (
+                  <CheckCircleIcon
+                    className="h-3.5 w-3.5 shrink-0 text-brand-400"
+                    title="Verified Member"
+                  />
+                )}
+              </Link>
+              <p className="truncate text-xs text-slate-400">
+                {person.department} {person.level ? `· ${person.level}` : ""}
+              </p>
+              {person.campus_location && (
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+                  <MapPinIcon className="h-3 w-3 text-slate-500" />
+                  <span>{person.campus_location}</span>
+                </p>
+              )}
+            </div>
           </div>
-        )}
+
+          {person.bio && (
+            <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-400">
+              {person.bio}
+            </p>
+          )}
+
+          {Array.isArray(person.interests) && person.interests.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {person.interests.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex gap-2 px-5 pb-5">
         <Link
           href={`/people/${person.username}`}
           className="btn-secondary flex-1 py-2"
