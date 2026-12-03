@@ -45,35 +45,35 @@ export default async function PersonDetailPage({ params }) {
       />
 
       <section className="surface-panel overflow-hidden">
-        {/* Cover Image Banner */}
-        <div className="relative h-36 bg-gradient-to-r from-brand-950 via-forest-800 to-forest-900 sm:h-48">
+        {/* Compact Cover Image Banner */}
+        <div className="relative h-24 bg-gradient-to-r from-brand-950 via-forest-800 to-forest-900 sm:h-32">
           {person.cover_url && (
             <img
               src={person.cover_url}
               alt={`${person.full_name} cover`}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-center"
             />
           )}
         </div>
 
-        <div className="p-6 sm:p-8">
-          <div className="-mt-14 flex flex-col gap-5 sm:-mt-16 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+        <div className="px-6 pb-6 pt-0 sm:px-8 sm:pb-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
               {person.avatar_url ? (
                 <img
                   src={person.avatar_url}
                   alt={person.full_name}
-                  className="h-24 w-24 shrink-0 rounded-2xl border-4 border-forest-900 object-cover shadow-lg"
+                  className="relative z-10 -mt-10 h-20 w-20 shrink-0 rounded-2xl border-4 border-forest-900 bg-forest-900 object-cover shadow-lg sm:-mt-12 sm:h-24 sm:w-24"
                 />
               ) : (
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border-4 border-forest-900 bg-brand-600/25 text-2xl font-bold text-brand-300 shadow-lg">
+                <div className="relative z-10 -mt-10 flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-4 border-forest-900 bg-brand-600/25 text-xl font-bold text-brand-300 shadow-lg sm:-mt-12 sm:h-24 sm:w-24 sm:text-2xl">
                   {initials(person.full_name)}
                 </div>
               )}
 
-              <div className="pb-1">
+              <div className="pt-1 sm:pt-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-white">
+                  <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
                     {person.full_name}
                   </h1>
                   {person.is_verified && (
@@ -115,7 +115,9 @@ export default async function PersonDetailPage({ params }) {
               </div>
             </div>
 
-            <PublicProfileActions person={person} />
+            <div className="pt-1 sm:pt-3">
+              <PublicProfileActions person={person} />
+            </div>
           </div>
 
           {person.bio && (

@@ -247,15 +247,15 @@ export default function DashboardProfilePage() {
 
       {/* Cover Image & Avatar Editor */}
       <section className="surface-panel overflow-hidden">
-        <div className="relative h-36 bg-gradient-to-r from-brand-950 via-forest-800 to-forest-900 sm:h-44">
+        <div className="relative h-24 bg-gradient-to-r from-brand-950 via-forest-800 to-forest-900 sm:h-32">
           {coverUrl && (
             <img
               src={coverUrl}
               alt="Profile cover"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-center"
             />
           )}
-          <label className="btn-secondary absolute bottom-3 right-3 cursor-pointer bg-forest-950/85 backdrop-blur-sm">
+          <label className="btn-secondary absolute bottom-2.5 right-3 cursor-pointer bg-forest-950/85 py-1.5 backdrop-blur-sm">
             <UploadIcon className="h-3.5 w-3.5" />
             <span>{uploadingCover ? "Uploading…" : "Change Cover"}</span>
             <input
@@ -268,14 +268,14 @@ export default function DashboardProfilePage() {
           </label>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-4 px-6 pb-5">
-          <div className="-mt-10 flex items-end gap-4">
-            <div className="relative">
+        <div className="flex flex-wrap items-end justify-between gap-4 px-6 pb-5 pt-0">
+          <div className="flex items-end gap-4">
+            <div className="relative z-10 -mt-9">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={form.full_name || "Profile avatar"}
-                  className="h-20 w-20 rounded-2xl border-4 border-forest-900 object-cover"
+                  className="h-20 w-20 rounded-2xl border-4 border-forest-900 bg-forest-900 object-cover"
                 />
               ) : (
                 <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-forest-900 bg-brand-600/25 text-xl font-bold text-brand-300">
@@ -283,7 +283,7 @@ export default function DashboardProfilePage() {
                 </div>
               )}
             </div>
-            <div className="pb-1">
+            <div className="pt-2.5">
               <p className="text-base font-semibold text-white">
                 {form.full_name || "Your Name"}
               </p>
