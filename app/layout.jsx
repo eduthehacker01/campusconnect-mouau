@@ -10,6 +10,7 @@ export const viewport = {
 };
 
 export const metadata = {
+  metadataBase: new URL("https://campusconnect-mouau.vercel.app"),
   title: {
     default:
       "MOUAU Connect — Connecting People. Creating Opportunities. Building Communities.",
@@ -18,6 +19,21 @@ export const metadata = {
   description:
     "Explore the community-driven digital platform connecting students, graduates, young people, local businesses, and residents around MOUAU and Umudike.",
   applicationName: "MOUAU Connect",
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    url: "https://campusconnect-mouau.vercel.app",
+    siteName: "MOUAU Connect",
+    title: "MOUAU Connect — MOUAU & Umudike Community Platform",
+    description:
+      "Discover marketplace products, jobs, campus events, lodges, student services, scholarships, bloggers, and communities around MOUAU and Umudike.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MOUAU Connect — MOUAU & Umudike Community Platform",
+    description:
+      "Connecting People. Creating Opportunities. Building Communities around MOUAU and Umudike.",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
