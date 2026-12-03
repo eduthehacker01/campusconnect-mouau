@@ -102,7 +102,7 @@ export default async function HomePage() {
           <AdminBlockWatermark opacity="opacity-[0.1]" />
 
           <div className="relative z-10 grid items-center gap-4 sm:gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/25 bg-brand-600/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-300 sm:px-3 sm:py-1 sm:text-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
                 <span>MOUAU · Umudike · Umuahia</span>
@@ -137,7 +137,7 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <CampusSlideVideoPlayer />
             </div>
           </div>
@@ -181,7 +181,7 @@ export default async function HomePage() {
             href="/marketplace"
             linkLabel="See all"
           />
-          <div className="no-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {featuredProducts.map((item) => (
               <div
                 key={item.id}
@@ -216,7 +216,7 @@ export default async function HomePage() {
             href="/events"
             linkLabel="See all"
           />
-          <div className="no-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {upcomingEvents.map((event) => (
               <div
                 key={event.id}
@@ -236,7 +236,7 @@ export default async function HomePage() {
             href="/services"
             linkLabel="Explore"
           />
-          <div className="no-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {popularServices.map((service) => (
               <div
                 key={service.id}
@@ -256,7 +256,7 @@ export default async function HomePage() {
             href="/bloggers"
             linkLabel="Read all"
           />
-          <div className="no-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {latestArticles.map((article) => (
               <div
                 key={article.id}
@@ -276,7 +276,7 @@ export default async function HomePage() {
             href="/food-and-businesses"
             linkLabel="Explore"
           />
-          <div className="no-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {featuredBusinesses.map((biz) => (
               <div
                 key={biz.id}

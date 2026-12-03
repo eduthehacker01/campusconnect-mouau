@@ -112,7 +112,7 @@ export function DashboardShell({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col pb-16 md:pb-0">
+    <div className="flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0">
       <PublicNavbar />
 
       {/* Compact Mobile Dashboard Strip (replaces tall vertical sidebar on phones) */}

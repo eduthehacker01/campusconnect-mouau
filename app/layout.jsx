@@ -4,7 +4,7 @@ import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 
 export const viewport = {
-  themeColor: "#1D9D21",
+  themeColor: "#060c07",
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
