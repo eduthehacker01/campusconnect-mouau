@@ -7,6 +7,7 @@ import { Logo } from "@/components/ui/Logo";
 import { ExploreDropdown } from "@/components/layout/ExploreDropdown";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { SearchIcon, MenuIcon } from "@/components/ui/Icons";
@@ -74,7 +75,10 @@ export function PublicNavbar() {
             </form>
 
             {isAuthenticated ? (
-              <UserMenuDropdown />
+              <div className="flex items-center gap-2">
+                <NotificationBell />
+                <UserMenuDropdown />
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <Link href="/login" className="btn-ghost px-3 py-1.5">
@@ -88,6 +92,7 @@ export function PublicNavbar() {
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
+            {isAuthenticated && <NotificationBell />}
             <Link
               href="/search"
               aria-label="Search"

@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { LostFoundCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getLostFoundItems } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -28,13 +28,12 @@ export default async function LostAndFoundPage({ searchParams }) {
         title="Lost & Found"
         description="Search reported lost or found items around campus and surrounding areas, and view public contact instructions."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=lost-found"
+            label="Report Lost / Found"
             promptTitle="Report a Lost or Found Item"
             promptMessage="Join MOUAU Connect to post a lost or found item alert for the campus community."
-            className="rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-extrabold text-forest-950 shadow-md transition hover:bg-gold-400"
-          >
-            + Report Lost / Found
-          </ProtectedActionButton>
+          />
         }
       />
 

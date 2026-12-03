@@ -21,6 +21,7 @@ import {
   HomeIcon,
   MessageSquareIcon,
   PenLineIcon,
+  PlusIcon,
   ShieldIcon,
   ShoppingBagIcon,
   UserIcon,
@@ -33,6 +34,8 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
       return <HomeIcon className={className} />;
     case "profile":
       return <UserIcon className={className} />;
+    case "publish":
+      return <PlusIcon className={className} />;
     case "products":
       return <ShoppingBagIcon className={className} />;
     case "saved":

@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { ServiceCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getServices } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -35,13 +35,12 @@ export default async function ServicesPage({ searchParams }) {
         title="Services Directory"
         description="Browse trusted student and local service providers around MOUAU, Umudike, and Umuahia."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=service"
+            label="Advertise a Service"
             promptTitle="Advertise a Service"
-            promptMessage="Create a free MOUAU Connect account to list your skills and advertise your services to the community."
-            className="btn-primary"
-          >
-            + Advertise a Service
-          </ProtectedActionButton>
+            promptMessage="Create a free MOUAU Connect account to list your skills and advertise your services."
+          />
         }
       />
 

@@ -3,7 +3,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { AccommodationCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getAccommodations } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -44,13 +44,12 @@ export default async function AccommodationPage({ searchParams }) {
         title="Accommodation"
         description="Find available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, Umudike, 82 Bus Stop, Ndoro, and Ahiaeke."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=accommodation"
+            label="Post Listing"
             promptTitle="Post an Accommodation Listing"
             promptMessage="Join MOUAU Connect to list available rooms, lodges, or find a compatible roommate."
-            className="btn-primary"
-          >
-            + Post Listing
-          </ProtectedActionButton>
+          />
         }
       />
 

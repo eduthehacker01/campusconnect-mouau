@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { EventCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getEvents } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -34,13 +34,12 @@ export default async function EventsPage({ searchParams }) {
         title="Upcoming Events"
         description="Explore upcoming conferences, social nights, fellowships, workshops, and departmental programmes around MOUAU, Umudike, and Umuahia."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=event"
+            label="Create Event"
             promptTitle="Create an Event"
-            promptMessage="Join MOUAU Connect to publish campus events, upload flyers, and track RSVPs."
-            className="btn-primary"
-          >
-            + Create Event
-          </ProtectedActionButton>
+            promptMessage="Join MOUAU Connect to publish campus events and track RSVPs."
+          />
         }
       />
 
