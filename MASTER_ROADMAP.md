@@ -12,7 +12,7 @@
 - Public homepage, Global Search (`/search`), and 11 public directories (`Marketplace`, `Jobs`, `Events`, `People`, `Communities`, `Services`, `Accommodation`, `Opportunities`, `Bloggers`, `Lost & Found`, `Food & Businesses`) with public detail pages.
 - URL-synced filters, Marketplace & Accommodation sorting, product previews, loading skeletons, error boundary, and spam-protected guest listing reporting (`/api/reports`).
 - Guest authentication prompts (`AuthGateProvider`, `AuthPromptModal`, `ProtectedActionButton`).
-- Supabase schema, RLS policies, and seed catalog (`001`–`004`, `005_allow_guest_reports.sql`).
+- Supabase schema, RLS policies, and seed catalog (`001`–`004`, `013_allow_guest_reports.sql`).
 
 ## Phase 2: Authentication & User Management — **COMPLETED**
 - Inclusive 7-category user registration, unique username validation, password strength enforcement, PKCE email verification (`/auth/callback`), login, password recovery (`/forgot-password`, `/reset-password`), persistent sessions, and logout.

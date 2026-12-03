@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { JobCard } from "@/components/cards/PublicCards";
 import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
@@ -122,15 +121,6 @@ export default async function JobDetailPage({ params }) {
             </p>
 
             <JobDetailActions job={job} />
-
-            <div className="mt-2.5">
-              <ReportListingButton
-                targetType="job"
-                targetId={job.slug}
-                targetTitle={job.title}
-                label="Quick Safety Report (Guest)"
-              />
-            </div>
           </div>
         </aside>
       </div>

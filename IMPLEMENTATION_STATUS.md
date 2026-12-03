@@ -12,7 +12,7 @@
 - [x] URL-based filtering, price ranges, and Marketplace/Accommodation sorting (`UrlFilterBar`)
 - [x] Loading skeletons (`app/loading.jsx`, `app/(public)/loading.jsx`) & Error Boundary (`app/error.jsx`)
 - [x] Guest Authentication Prompts (`AuthGateProvider`, `AuthPromptModal`, `ProtectedActionButton`)
-- [x] Lightweight spam-protected guest listing reporting (`/api/reports`, `ReportListingButton`, `005_allow_guest_reports.sql`)
+- [x] Lightweight spam-protected guest listing reporting (`/api/reports`, `ReportListingButton`, `013_allow_guest_reports.sql`)
 - [x] Supabase Public Schema & RLS (`001`–`004`) + Exclusive MOUAU & Umudike Scope
 
 ## Phase 2: Authentication & User Management — **COMPLETE**

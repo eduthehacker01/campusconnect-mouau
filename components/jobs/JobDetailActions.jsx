@@ -10,6 +10,7 @@ import {
 import { submitSafetyReport } from "@/lib/data/marketplaceClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS } from "@/lib/utils/format";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import {
   AlertIcon,
   BriefcaseIcon,
@@ -209,15 +210,24 @@ export function JobDetailActions({ job }) {
         </form>
       )}
 
-      <button
-        type="button"
-        onClick={handleReport}
-        disabled={reporting}
-        className="btn-danger w-full"
-      >
-        <FlagIcon className="h-3.5 w-3.5" />
-        <span>{reporting ? "Reporting…" : "Report Listing"}</span>
-      </button>
+      {isAuthenticated ? (
+        <button
+          type="button"
+          onClick={handleReport}
+          disabled={reporting}
+          className="btn-danger w-full"
+        >
+          <FlagIcon className="h-3.5 w-3.5" />
+          <span>{reporting ? "Reporting…" : "Report Listing"}</span>
+        </button>
+      ) : (
+        <ReportListingButton
+          targetType="job"
+          targetId={job.slug || job.id}
+          targetTitle={job.title}
+          label="Report Listing"
+        />
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "@/lib/data/marketplaceClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import {
   BookmarkIcon,
   FlagIcon,
@@ -162,14 +163,23 @@ export function ProductDetailActions({ item }) {
         <span>{saved ? "Saved in Wishlist" : "Save Product"}</span>
       </button>
 
-      <button
-        type="button"
-        onClick={handleReportClick}
-        className="btn-danger w-full"
-      >
-        <FlagIcon className="h-3.5 w-3.5" />
-        <span>Report Listing</span>
-      </button>
+      {isAuthenticated ? (
+        <button
+          type="button"
+          onClick={handleReportClick}
+          className="btn-danger w-full"
+        >
+          <FlagIcon className="h-3.5 w-3.5" />
+          <span>Report Listing</span>
+        </button>
+      ) : (
+        <ReportListingButton
+          targetType="marketplace"
+          targetId={item.slug || item.id}
+          targetTitle={item.title}
+          label="Report Listing"
+        />
+      )}
 
       {reportOpen && (
         <form

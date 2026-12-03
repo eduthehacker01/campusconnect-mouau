@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
 import { getMarketplaceBySlug } from "@/lib/data/publicQueries";
@@ -141,15 +140,6 @@ export default async function ProductDetailPage({ params }) {
             )}
 
             <ProductDetailActions item={item} />
-
-            <div className="mt-2.5">
-              <ReportListingButton
-                targetType="marketplace"
-                targetId={item.slug}
-                targetTitle={item.title}
-                label="Quick Safety Report (Guest)"
-              />
-            </div>
           </div>
         </aside>
       </div>

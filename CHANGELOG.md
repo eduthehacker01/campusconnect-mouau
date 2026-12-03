@@ -2,7 +2,7 @@
 
 ## Phase 2 & Phase 1 Integration (2026-12-03)
 - Integrated `phase-1-guest-finalisation` (`ce49e4e`) into `phase-2-auth-user-management` (`e3022d1`), combining both implementations:
-  - Preserved Phase 1 loading skeletons (`app/loading.jsx`, `app/(public)/loading.jsx`), error boundary (`app/error.jsx`), spam-protected guest reporting (`/api/reports`, `ReportListingButton`, `005_allow_guest_reports.sql`), Marketplace & Accommodation sorting, product preview frames, `UrlFilterBar` state sync, and `overflow-x-clip` mobile guard.
+  - Preserved Phase 1 loading skeletons (`app/loading.jsx`, `app/(public)/loading.jsx`), error boundary (`app/error.jsx`), spam-protected guest reporting (`/api/reports`, `ReportListingButton`, `013_allow_guest_reports.sql`), Marketplace & Accommodation sorting, product preview frames, `UrlFilterBar` state sync, and `overflow-x-clip` mobile guard.
   - Preserved Phase 2 authentication, profile management, dashboard overview cards (Saved Items, My Listings, Notifications & Quick Actions), Account Settings (Update Email, Community Verification Foundation, Account Deletion Request), `011_phase2_verification_and_deletion.sql`, and `docs/` documentation suite.
 
 ---
@@ -22,5 +22,5 @@
 - Inclusive 7-category signup, login, PKCE `/auth/callback`, `/forgot-password`, `/reset-password`, `/dashboard`, `/dashboard/profile`, `/dashboard/account`, `/dashboard/activity`, and `docs/SECURITY.md`.
 
 ## Phase 1 — Explore-First Public Experience & Finalisation (2026-11-26 → 2026-12-02)
-- Implemented public homepage, Global Search, 11 public directories + detail pages, guest auth prompts, and initial Supabase migrations (`001`–`004`, `005_allow_guest_reports.sql`).
+- Implemented public homepage, Global Search, 11 public directories + detail pages, guest auth prompts, and initial Supabase migrations (`001`–`004`, `013_allow_guest_reports.sql`).
 - Added loading skeletons, error boundary, spam-protected guest reporting, Marketplace & Accommodation sorting, product previews, and exclusive MOUAU & Umudike scope.
