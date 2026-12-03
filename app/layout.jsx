@@ -1,6 +1,13 @@
 import "./globals.css";
 import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
+import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
+
+export const viewport = {
+  themeColor: "#1D9D21",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata = {
   title: {
@@ -10,6 +17,21 @@ export const metadata = {
   },
   description:
     "Explore the community-driven digital platform connecting students, graduates, young people, local businesses, and residents around MOUAU and Umudike.",
+  applicationName: "MOUAU Connect",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "MOUAU Connect",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export default function RootLayout({ children }) {
@@ -35,6 +57,7 @@ export default function RootLayout({ children }) {
         <AuthGateProvider>
           {children}
           <AuthPromptModal />
+          <PwaInstallPrompt />
         </AuthGateProvider>
       </body>
     </html>
