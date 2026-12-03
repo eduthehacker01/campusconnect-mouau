@@ -12,6 +12,11 @@
 - [x] Guest Authentication Prompts (`AuthGateProvider`, `AuthPromptModal`, `ProtectedActionButton`)
 - [x] Supabase Public Schema & RLS (`001`–`004`)
 - [x] Exclusive MOUAU & Umudike Scope
+- [x] Phase 1 Public QA & Content Moderation (`phase-1-public-qa`):
+  - [x] Automatic expired-vacancy detection & archived section on `/jobs` (excluded from homepage "Latest Jobs")
+  - [x] Automatic past-event detection & archived "Past Events" section on `/events` (excluded from homepage "Upcoming Events")
+  - [x] Explicit `Sample` labeling on fallback catalog items + suppression of unverified sample engagement counts
+  - [x] Defensive public text filtering & forward cleanup migration `012_public_content_moderation_cleanup.sql`
 
 ## Phase 2: Authentication & User Management
 - [x] Inclusive 7-category registration (`/signup`) with conditional academic fields (no forced student ID for non-students)

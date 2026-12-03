@@ -1,5 +1,15 @@
 # Changelog — MOUAU Connect
 
+## Phase 1 Public QA & Content Moderation (`phase-1-public-qa`) (2026-12-03)
+### Improved
+- Added `lib/utils/contentStatus.js` (`isDeadlineExpired`, `isEventPast`, `tagSampleItems`, `isCleanPublicText`) to prevent expired jobs, past events, and test/inappropriate text from appearing as active public content.
+- Updated `lib/data/publicQueries.js` to tag fallback catalog items with `is_sample: true`, filter out test/inappropriate public text, and sort active/upcoming listings ahead of expired/past ones.
+- Updated `app/page.jsx`, `app/(public)/jobs/page.jsx`, and `app/(public)/events/page.jsx` so expired vacancies and past events are archived in dedicated sections and never presented as active/upcoming on the homepage.
+- Updated `components/cards/PublicCards.jsx` to show transparent `Sample`, `Expired`, and `Past Event` badges and suppress unverified sample engagement numbers.
+- Added forward moderation cleanup migration `supabase/migrations/012_public_content_moderation_cleanup.sql`.
+
+---
+
 ## Phase 5 — Jobs, Events & Opportunities Workflows (2026-12-02)
 ### Added
 - Forward SQL migration `supabase/migrations/008_phase5_jobs_and_events.sql`:

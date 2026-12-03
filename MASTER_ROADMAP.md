@@ -8,9 +8,10 @@
 
 ---
 
-## Phase 1: Explore-First Public Experience — **COMPLETED**
+## Phase 1: Explore-First Public Experience — **COMPLETED & QA VERIFIED**
 - Public homepage, Global Search (`/search`), and 11 public directories (`Marketplace`, `Jobs`, `Events`, `People`, `Communities`, `Services`, `Accommodation`, `Opportunities`, `Bloggers`, `Lost & Found`, `Food & Businesses`) with public detail pages.
 - Guest authentication prompts (`AuthGateProvider`, `AuthPromptModal`, `ProtectedActionButton`).
+- Expired-job & past-event archiving, transparent `Sample` data labeling, and public content moderation (`phase-1-public-qa`, migration `012`).
 - Initial Supabase schema, RLS policies, and seed catalog (`001`–`004`).
 
 ## Phase 2: Authentication & User Management — **COMPLETED**
