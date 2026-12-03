@@ -18,6 +18,21 @@ import {
   SearchIcon,
 } from "@/components/ui/Icons";
 
+const QUICK_EMOJIS = [
+  "👍",
+  "❤️",
+  "😂",
+  "🔥",
+  "🙏",
+  "🎉",
+  "😍",
+  "😎",
+  "💯",
+  "🤝",
+  "👋",
+  "✅",
+];
+
 function formatShortTime(iso) {
   if (!iso) return "";
   const d = new Date(iso);
@@ -82,8 +97,9 @@ function MessagesContent() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [chatFilter, setChatFilter] = useState("all"); // all | unread
 
-  // Active conversation partner (normalized username)
+  // Active conversation partner
   const [activePeer, setActivePeer] = useState(() => {
     const to = normalizeUsername(searchParams.get("to") || "");
     if (!to) return null;
@@ -93,19 +109,20 @@ function MessagesContent() {
     };
   });
 
-  // New chat inline drawer
+  // New chat inline bar
   const [showNewChat, setShowNewChat] = useState(false);
   const [newChatUsername, setNewChatUsername] = useState("");
   const [newChatError, setNewChatError] = useState("");
 
   // Composer state
   const [draft, setDraft] = useState("");
+  const [showEmojis, setShowEmojis] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
 
   const threadEndRef = useRef(null);
+  const inputRef = useRef(null);
 
-  // Sync URL ?to=...&name=...
   useEffect(() => {
     const to = normalizeUsername(searchParams.get("to") || "");
     const name = searchParams.get("name") || "";
@@ -114,7 +131,7 @@ function MessagesContent() {
     }
   }, [searchParams]);
 
-  // Initial load + gentle 12s auto-refresh for live chat feel
+  // Initial load + 12s background refresh
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
@@ -138,7 +155,6 @@ function MessagesContent() {
   const conversations = useMemo(() => {
     const map = new Map();
 
-    // messages come newest-first from fetchDirectMessages
     for (const msg of messages) {
       const key = getPeerKey(msg, user?.id);
       const isMe = msg.sender_id === user?.id;
@@ -161,7 +177,6 @@ function MessagesContent() {
       }
 
       const conv = map.get(key);
-      // Prefer a real display name over @username
       if (conv.name.startsWith("@") && peerName && !peerName.startsWith("@")) {
         conv.name = peerName;
       }
@@ -171,7 +186,6 @@ function MessagesContent() {
       conv.messages.push(msg);
     }
 
-    // Ensure activePeer appears in list even if no messages sent yet
     if (activePeer?.username && !map.has(activePeer.username)) {
       map.set(activePeer.username, {
         key: activePeer.username,
@@ -183,7 +197,6 @@ function MessagesContent() {
       });
     }
 
-    // Sort messages oldest -> newest inside each thread, and conversations newest -> oldest
     const list = Array.from(map.values()).map((c) => ({
       ...c,
       messages: [...c.messages].sort(
@@ -192,8 +205,12 @@ function MessagesContent() {
     }));
 
     list.sort((a, b) => {
-      const tA = a.lastMessage ? new Date(a.lastMessage.created_at).getTime() : Date.now();
-      const tB = b.lastMessage ? new Date(b.lastMessage.created_at).getTime() : Date.now();
+      const tA = a.lastMessage
+        ? new Date(a.lastMessage.created_at).getTime()
+        : Date.now();
+      const tB = b.lastMessage
+        ? new Date(b.lastMessage.created_at).getTime()
+        : Date.now();
       return tB - tA;
     });
 
@@ -202,14 +219,16 @@ function MessagesContent() {
 
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter(
-      (c) =>
+    return conversations.filter((c) => {
+      if (chatFilter === "unread" && c.unreadCount === 0) return false;
+      if (!q) return true;
+      return (
         c.name.toLowerCase().includes(q) ||
         c.username.toLowerCase().includes(q) ||
         c.lastMessage?.body?.toLowerCase().includes(q)
-    );
-  }, [conversations, searchTerm]);
+      );
+    });
+  }, [conversations, searchTerm, chatFilter]);
 
   const currentConversation = useMemo(() => {
     if (!activePeer?.username) return null;
@@ -240,7 +259,7 @@ function MessagesContent() {
     );
   }, [currentConversation, user?.id]);
 
-  // Auto-scroll to bottom of thread when active chat or message count changes
+  // Auto-scroll to latest message
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [currentConversation?.username, currentConversation?.messages.length]);
@@ -274,6 +293,7 @@ function MessagesContent() {
     }
 
     setSending(true);
+    setShowEmojis(false);
     const { message, error } = await sendDirectMessage({
       senderId: user.id,
       senderName:
@@ -292,7 +312,12 @@ function MessagesContent() {
 
     setMessages((prev) => [message, ...prev]);
     setDraft("");
-    showToast(`Sent to @${cleanTo}`);
+    inputRef.current?.focus();
+  };
+
+  const handleInsertEmoji = (emoji) => {
+    setDraft((prev) => `${prev}${emoji}`);
+    inputRef.current?.focus();
   };
 
   const handleKeyDown = (e) => {
@@ -305,9 +330,13 @@ function MessagesContent() {
   const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   return (
-    <div className="space-y-4">
-      {/* Compact Header */}
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Header (hidden on mobile when inside an active chat so composer fits cleanly) */}
+      <div
+        className={`flex items-center justify-between gap-3 ${
+          activePeer ? "hidden lg:flex" : "flex"
+        }`}
+      >
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
             MOUAU Messenger
@@ -373,29 +402,53 @@ function MessagesContent() {
         </form>
       )}
 
-      {/* WhatsApp / Facebook Messenger Two-Pane Shell */}
+      {/* WhatsApp / Messenger Two-Pane Shell */}
       <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:h-[620px] lg:grid-cols-12">
-        {/* LEFT PANE: Conversation List (hidden on mobile when a chat is open) */}
+        {/* LEFT PANE: Chat History List */}
         <aside
-          className={`flex flex-col border-white/[0.08] bg-forest-950/75 lg:col-span-4 lg:border-r ${
+          className={`flex flex-col border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:border-r ${
             activePeer ? "hidden lg:flex" : "flex min-h-[480px]"
           }`}
         >
-          {/* Search Chats */}
-          <div className="border-b border-white/[0.08] p-3">
+          {/* Search & History Filters */}
+          <div className="space-y-2.5 border-b border-white/[0.08] p-3">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search chats or @username…"
+                placeholder="Search chats or messages…"
                 className="w-full rounded-full border border-white/[0.08] bg-forest-900/90 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-400 focus:border-brand-500/60 focus:outline-none"
               />
             </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setChatFilter("all")}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                  chatFilter === "all"
+                    ? "bg-brand-600/25 text-brand-300 ring-1 ring-inset ring-brand-500/35"
+                    : "bg-white/[0.04] text-slate-400 hover:text-white"
+                }`}
+              >
+                All ({conversations.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setChatFilter("unread")}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                  chatFilter === "unread"
+                    ? "bg-brand-600/25 text-brand-300 ring-1 ring-inset ring-brand-500/35"
+                    : "bg-white/[0.04] text-slate-400 hover:text-white"
+                }`}
+              >
+                Unread ({totalUnread})
+              </button>
+            </div>
           </div>
 
-          {/* Chat List */}
+          {/* Conversations List */}
           <div className="flex-1 overflow-y-auto overscroll-contain">
             {loading ? (
               <div className="space-y-3 p-4">
@@ -418,19 +471,23 @@ function MessagesContent() {
                   <MessageSquareIcon className="h-6 w-6" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-white">
-                  No chats yet
+                  {chatFilter === "unread"
+                    ? "No unread chats"
+                    : "No chat history yet"}
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
                   Tap <strong>New Chat</strong> or visit any MOUAU member&apos;s
                   profile to start messaging.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowNewChat(true)}
-                  className="btn-primary mt-4 px-4 py-2"
-                >
-                  Start a Conversation
-                </button>
+                {chatFilter !== "unread" && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewChat(true)}
+                    className="btn-primary mt-4 px-4 py-2"
+                  >
+                    Start a Conversation
+                  </button>
+                )}
               </div>
             ) : (
               <ul className="divide-y divide-white/[0.04]">
@@ -453,13 +510,10 @@ function MessagesContent() {
                             : "hover:bg-white/[0.04]"
                         }`}
                       >
-                        {/* Avatar */}
-                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30">
                           {initials(conv.name.replace(/^@/, ""))}
-                          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-forest-950" />
                         </div>
 
-                        {/* Name & Preview */}
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <p className="truncate text-sm font-semibold text-white">
@@ -483,9 +537,18 @@ function MessagesContent() {
                                   : "text-slate-400"
                               }`}
                             >
-                              {conv.lastMessage
-                                ? `${lastIsMe ? "You: " : ""}${conv.lastMessage.body}`
-                                : `Tap to message @${conv.username}`}
+                              {conv.lastMessage ? (
+                                <>
+                                  {lastIsMe && (
+                                    <span className="mr-1 text-[10px] text-brand-400">
+                                      ✓✓
+                                    </span>
+                                  )}
+                                  {conv.lastMessage.body}
+                                </>
+                              ) : (
+                                `Tap to message @${conv.username}`
+                              )}
                             </p>
                             {conv.unreadCount > 0 && (
                               <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-white">
@@ -503,22 +566,24 @@ function MessagesContent() {
           </div>
         </aside>
 
-        {/* RIGHT PANE: Active WhatsApp / Messenger Chat Thread */}
+        {/* RIGHT PANE: Active WhatsApp / Messenger Chat */}
         <section
-          className={`flex flex-col bg-[#071008] lg:col-span-8 ${
-            activePeer ? "flex h-[72dvh] min-h-[480px] lg:h-full" : "hidden lg:flex"
+          className={`flex flex-col bg-[#060f08] lg:col-span-8 ${
+            activePeer
+              ? "flex h-[calc(100dvh-13.5rem)] min-h-[440px] lg:h-full"
+              : "hidden lg:flex"
           }`}
         >
           {currentConversation ? (
             <>
-              {/* Chat Top Bar */}
-              <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-forest-900/95 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+              {/* WhatsApp-Style Chat Header with Call, Video & Profile Icons */}
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-forest-900/95 px-3 py-2.5 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActivePeer(null)}
-                    aria-label="Back to chats"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
+                    aria-label="Back to chat list"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -547,36 +612,89 @@ function MessagesContent() {
                       href={`/people/${currentConversation.username}`}
                       className="block truncate text-[11px] text-brand-400 hover:underline"
                     >
-                      @{currentConversation.username} · View profile
+                      @{currentConversation.username}
                     </Link>
                   </div>
                 </div>
 
-                <Link
-                  href={`/people/${currentConversation.username}`}
-                  className="btn-secondary hidden px-3 py-1.5 text-[11px] sm:inline-flex"
-                >
-                  Profile
-                </Link>
+                {/* WhatsApp/Messenger Action Icons */}
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      showToast("Voice calls are coming soon — send a chat message!")
+                    }
+                    aria-label="Voice call"
+                    title="Voice call"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      showToast("Video calls are coming soon — send a chat message!")
+                    }
+                    aria-label="Video call"
+                    title="Video call"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polygon points="23 7 16 12 23 17 23 7" />
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                    </svg>
+                  </button>
+                  <Link
+                    href={`/people/${currentConversation.username}`}
+                    aria-label="View profile"
+                    title="View profile"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="16" x2="12" y2="12" />
+                      <line x1="12" y1="8" x2="12.01" y2="8" />
+                    </svg>
+                  </Link>
+                </div>
               </div>
 
-              {/* Chat Wallpaper & Bubbles */}
-              <div
-                className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(rgba(29, 157, 33, 0.06) 1px, transparent 1px)",
-                  backgroundSize: "18px 18px",
-                }}
-              >
+              {/* Clean Message History Thread */}
+              <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
                 {currentConversation.messages.length === 0 ? (
                   <div className="mx-auto my-10 max-w-xs rounded-2xl border border-white/[0.08] bg-forest-900/90 p-5 text-center">
                     <p className="text-xs font-semibold text-white">
                       Say hello to {currentConversation.name}
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                      Messages sent here appear in a private chat thread between
-                      you and @{currentConversation.username}.
+                      Your chat history with @{currentConversation.username} will
+                      appear here.
                     </p>
                   </div>
                 ) : (
@@ -652,38 +770,159 @@ function MessagesContent() {
                 </div>
               )}
 
-              {/* Sticky Bottom WhatsApp/Messenger Composer */}
+              {/* Quick Emoji Picker Tray */}
+              {showEmojis && (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.08] bg-forest-900/95 px-3 py-2">
+                  {QUICK_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => handleInsertEmoji(emoji)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base transition hover:bg-white/[0.08] active:scale-95"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* WhatsApp / Messenger Composer Bar with Emoji, Attach, Camera & Mic/Send Icons */}
               <form
                 onSubmit={handleSend}
-                className="flex items-end gap-2 border-t border-white/[0.08] bg-forest-900/95 px-3 py-2.5 sm:px-4"
+                className="flex items-end gap-1.5 border-t border-white/[0.08] bg-forest-900/95 px-2.5 py-2.5 sm:gap-2 sm:px-3.5"
               >
-                <textarea
-                  rows={1}
-                  maxLength={1000}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder={`Message ${currentConversation.name}…`}
-                  className="max-h-28 min-h-[40px] flex-1 resize-none rounded-2xl border border-white/[0.1] bg-forest-950 px-4 py-2.5 text-xs text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none sm:text-sm"
-                />
+                {/* Emoji Button */}
                 <button
-                  type="submit"
-                  disabled={sending || !draft.trim()}
-                  aria-label="Send message"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-500 active:scale-95 disabled:opacity-40"
+                  type="button"
+                  onClick={() => setShowEmojis((v) => !v)}
+                  aria-label="Insert emoji"
+                  title="Emoji"
+                  className={`flex h-10 w-9 shrink-0 items-center justify-center rounded-full transition ${
+                    showEmojis
+                      ? "bg-brand-600/20 text-brand-300"
+                      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                  }`}
                 >
                   <svg
                     viewBox="0 0 24 24"
-                    className="h-5 w-5 translate-x-[1px]"
-                    fill="currentColor"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   >
-                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                    <line x1="9" y1="9" x2="9.01" y2="9" />
+                    <line x1="15" y1="9" x2="15.01" y2="9" />
                   </svg>
                 </button>
+
+                {/* Rounded Pill Input with Attach & Camera icons inside */}
+                <div className="flex min-w-0 flex-1 items-end rounded-2xl border border-white/[0.1] bg-forest-950 px-3 py-1.5 focus-within:border-brand-500">
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    maxLength={1000}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Message"
+                    className="max-h-24 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-xs text-white placeholder-slate-400 focus:outline-none sm:text-sm"
+                  />
+                  <div className="ml-1 flex shrink-0 items-center gap-0.5 pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        showToast("File attachments coming soon — paste links in chat!")
+                      }
+                      aria-label="Attach file"
+                      title="Attach"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        showToast("Photo sharing in chat coming soon!")
+                      }
+                      aria-label="Camera"
+                      title="Camera"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Send / Mic Button */}
+                {draft.trim() ? (
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    aria-label="Send message"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-500 active:scale-95 disabled:opacity-40"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5 translate-x-[1px]"
+                      fill="currentColor"
+                    >
+                      <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      showToast("Voice notes coming soon — type a message to send!")
+                    }
+                    aria-label="Voice note"
+                    title="Voice note"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-500 active:scale-95"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="23" />
+                      <line x1="8" y1="23" x2="16" y2="23" />
+                    </svg>
+                  </button>
+                )}
               </form>
             </>
           ) : (
-            /* Empty Desktop Right Pane */
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600/15 text-brand-400 ring-1 ring-brand-500/25">
                 <MessageSquareIcon className="h-7 w-7" />

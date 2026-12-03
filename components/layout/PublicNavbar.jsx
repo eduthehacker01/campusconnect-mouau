@@ -96,17 +96,17 @@ export function PublicNavbar() {
             <Link
               href="/search"
               aria-label="Search"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300 transition hover:border-white/20 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.05] text-slate-200 transition hover:border-white/20 hover:text-white"
             >
-              <SearchIcon className="h-4 w-4" />
+              <SearchIcon className="h-5 w-5" />
             </Link>
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-200 transition hover:border-white/20 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.05] text-slate-100 transition hover:border-white/20 hover:text-white"
             >
-              <MenuIcon className="h-4 w-4" />
+              <MenuIcon className="h-5 w-5" />
             </button>
           </div>
         </div>
