@@ -7,26 +7,41 @@ import {
   calculateProfileCompletion,
   formatMemberSince,
 } from "@/lib/utils/auth";
-import { fetchAccountActivities } from "@/lib/data/profileClient";
+import {
+  fetchAccountActivities,
+  fetchDashboardSummaryCounts,
+} from "@/lib/data/profileClient";
 import { Badge } from "@/components/ui/Badge";
 import {
   AlertIcon,
   ArrowRightIcon,
+  BellIcon,
+  BookmarkIcon,
   CheckCircleIcon,
   ClockIcon,
+  ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
 export default function DashboardOverviewPage() {
   const { user, profile, isEmailVerified } = useAuthGate();
   const [activities, setActivities] = useState([]);
   const [loadingActivities, setLoadingActivities] = useState(true);
+  const [summary, setSummary] = useState({
+    savedCount: 0,
+    listingsCount: 0,
+    unreadNotifications: 0,
+  });
 
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
-    fetchAccountActivities(user.id, 5).then((rows) => {
+    Promise.all([
+      fetchAccountActivities(user.id, 5),
+      fetchDashboardSummaryCounts(user.id),
+    ]).then(([rows, counts]) => {
       if (!mounted) return;
       setActivities(rows);
+      setSummary(counts);
       setLoadingActivities(false);
     });
     return () => {
@@ -262,13 +277,95 @@ export default function DashboardOverviewPage() {
           </div>
 
           <div className="mt-5 border-t border-white/[0.06] pt-4">
-            <p className="text-[11px] text-slate-400">
-              Future phases will surface your listings, job applications, events,
-              and communities right here.
-            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/dashboard/profile" className="btn-secondary py-1.5">
+                Edit Profile
+              </Link>
+              <Link href="/dashboard/account" className="btn-secondary py-1.5">
+                Account &amp; Security
+              </Link>
+            </div>
           </div>
         </section>
       </div>
+
+      {/* Saved Items, My Listings, Notifications & Quick Actions Overview */}
+      <section className="grid gap-4 md:grid-cols-3">
+        <Link
+          href="/dashboard/saved"
+          className="surface-card flex flex-col justify-between p-5"
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand-500/25 bg-brand-600/15 text-brand-400">
+                <BookmarkIcon className="h-4 w-4" />
+              </span>
+              <span className="text-xl font-bold tabular-nums text-white">
+                {summary.savedCount}
+              </span>
+            </div>
+            <h2 className="mt-3 text-sm font-semibold text-white">
+              Saved Items
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              View products, jobs, and opportunities you bookmarked.
+            </p>
+          </div>
+          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-400">
+            Open Saved Items <ArrowRightIcon className="h-3 w-3" />
+          </span>
+        </Link>
+
+        <Link
+          href="/dashboard/products"
+          className="surface-card flex flex-col justify-between p-5"
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand-500/25 bg-brand-600/15 text-brand-400">
+                <ShoppingBagIcon className="h-4 w-4" />
+              </span>
+              <span className="text-xl font-bold tabular-nums text-white">
+                {summary.listingsCount}
+              </span>
+            </div>
+            <h2 className="mt-3 text-sm font-semibold text-white">
+              My Listings
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Manage your published marketplace items and community listings.
+            </p>
+          </div>
+          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-400">
+            Manage Listings <ArrowRightIcon className="h-3 w-3" />
+          </span>
+        </Link>
+
+        <Link
+          href="/dashboard/activity"
+          className="surface-card flex flex-col justify-between p-5"
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand-500/25 bg-brand-600/15 text-brand-400">
+                <BellIcon className="h-4 w-4" />
+              </span>
+              <span className="text-xl font-bold tabular-nums text-white">
+                {summary.unreadNotifications}
+              </span>
+            </div>
+            <h2 className="mt-3 text-sm font-semibold text-white">
+              Notifications &amp; Activity
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Unread alerts and recent security or account activity.
+            </p>
+          </div>
+          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-400">
+            View Activity <ArrowRightIcon className="h-3 w-3" />
+          </span>
+        </Link>
+      </section>
     </div>
   );
 }

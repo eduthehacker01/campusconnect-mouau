@@ -111,7 +111,7 @@ export default async function JobDetailPage({ params }) {
         <aside className="space-y-4 lg:col-span-4">
           <div className="surface-panel p-6">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-              Employer & Application
+              Employer &amp; Application
             </h2>
             <p className="mt-3 text-base font-semibold text-white">
               {job.employer_name}
