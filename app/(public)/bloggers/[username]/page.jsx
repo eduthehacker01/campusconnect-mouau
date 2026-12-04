@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
 import { ArticleCard } from "@/components/cards/PublicCards";
 import { getPersonByUsername, getArticles } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
@@ -60,13 +60,13 @@ export default async function BloggerProfilePage({ params }) {
             </div>
           </div>
 
-          <ProtectedActionButton
-            promptTitle={`Follow ${blogger.full_name}`}
+          <BloggerFollowButton
+            username={blogger.username}
+            displayName={blogger.full_name}
+            nextPath={`/bloggers/${blogger.username}`}
+            followLabel="Follow Blogger"
             promptMessage="Join MOUAU Connect to follow bloggers and get notified whenever new articles are published."
-            className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-500"
-          >
-            + Follow Blogger
-          </ProtectedActionButton>
+          />
         </div>
       </section>
 

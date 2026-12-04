@@ -9,10 +9,11 @@ import {
   sendDirectMessage,
   markMessageRead,
 } from "@/lib/data/socialClient";
-import { normalizeUsername } from "@/lib/utils/auth";
+import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
 import {
   AlertIcon,
+  CloseIcon,
   MessageSquareIcon,
   PlusIcon,
   SearchIcon,
@@ -96,6 +97,7 @@ function MessagesContent() {
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [chatFilter, setChatFilter] = useState("all"); // all | unread
 
@@ -107,6 +109,17 @@ function MessagesContent() {
       username: to,
       name: searchParams.get("name") || `@${to}`,
     };
+  });
+
+  // Incoming listing/service enquiry context from URL parameters
+  const [enquiryContext, setEnquiryContext] = useState(() => {
+    const itemTitle = (searchParams.get("itemTitle") || "").trim();
+    const rawUrl = (searchParams.get("itemUrl") || "").trim();
+    const itemUrl = rawUrl ? sanitizeNextUrl(rawUrl, "") : "";
+    const recipientName = (searchParams.get("name") || "").trim();
+    const recipientTo = normalizeUsername(searchParams.get("to") || "");
+    if (!itemTitle) return null;
+    return { itemTitle, itemUrl, recipientName, recipientTo };
   });
 
   // New chat inline bar
@@ -122,25 +135,72 @@ function MessagesContent() {
 
   const threadEndRef = useRef(null);
   const inputRef = useRef(null);
+  const appliedContextKeyRef = useRef("");
 
+  // Sync incoming URL parameters (to, name, itemTitle, itemUrl) and prefill starter draft once
   useEffect(() => {
     const to = normalizeUsername(searchParams.get("to") || "");
-    const name = searchParams.get("name") || "";
+    const name = (searchParams.get("name") || "").trim();
+    const itemTitle = (searchParams.get("itemTitle") || "").trim();
+    const rawUrl = (searchParams.get("itemUrl") || "").trim();
+    const itemUrl = rawUrl ? sanitizeNextUrl(rawUrl, "") : "";
+
     if (to) {
       setActivePeer({ username: to, name: name || `@${to}` });
     }
+
+    if (itemTitle) {
+      setEnquiryContext({
+        itemTitle,
+        itemUrl,
+        recipientName: name,
+        recipientTo: to,
+      });
+
+      const contextKey = `${to}|${name}|${itemTitle}|${itemUrl}`;
+      if (appliedContextKeyRef.current !== contextKey) {
+        appliedContextKeyRef.current = contextKey;
+        const greetingTarget = name || (to ? `@${to}` : "there");
+        const starter = `Hi ${greetingTarget}, I'm enquiring about "${itemTitle}" on MOUAU Connect. Is it still available?`;
+        setDraft((prev) => (prev.trim() ? prev : starter));
+      }
+
+      if (!to) {
+        setShowNewChat(true);
+      }
+    }
   }, [searchParams]);
 
-  // Initial load + 12s background refresh
+  // Initial load + 12s background polling (stable; Realtime deferred until DB setup)
+  const loadMessages = async () => {
+    if (!user?.id) return;
+    try {
+      const rows = await fetchDirectMessages(user.id);
+      setMessages(rows);
+      setLoadError("");
+    } catch {
+      setLoadError("Unable to load messages right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
 
     const load = async () => {
-      const rows = await fetchDirectMessages(user.id);
-      if (!mounted) return;
-      setMessages(rows);
-      setLoading(false);
+      try {
+        const rows = await fetchDirectMessages(user.id);
+        if (!mounted) return;
+        setMessages(rows);
+        setLoadError("");
+      } catch {
+        if (!mounted) return;
+        setLoadError("Unable to refresh messages right now.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
     };
 
     load();
@@ -294,6 +354,26 @@ function MessagesContent() {
 
     setSending(true);
     setShowEmojis(false);
+
+    const tempId = `optimistic-${Date.now()}`;
+    const optimisticMsg = {
+      id: tempId,
+      sender_id: user.id,
+      sender_name:
+        profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member",
+      sender_username: profile?.username || user?.user_metadata?.username || null,
+      recipient_id: null,
+      recipient_username: cleanTo,
+      recipient_name: currentConversation.name || cleanTo,
+      body: cleanBody,
+      is_read: false,
+      created_at: new Date().toISOString(),
+      _optimistic: true,
+    };
+
+    setMessages((prev) => [optimisticMsg, ...prev]);
+    setDraft("");
+
     const { message, error } = await sendDirectMessage({
       senderId: user.id,
       senderName:
@@ -306,12 +386,15 @@ function MessagesContent() {
     setSending(false);
 
     if (error) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDraft(cleanBody);
       setSendError(error);
       return;
     }
 
-    setMessages((prev) => [message, ...prev]);
-    setDraft("");
+    setMessages((prev) =>
+      prev.map((m) => (m.id === tempId ? message : m))
+    );
     inputRef.current?.focus();
   };
 
@@ -359,6 +442,61 @@ function MessagesContent() {
           <span>New Chat</span>
         </button>
       </div>
+
+      {/* Load Error Banner */}
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertIcon className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={loadMessages}
+            className="rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-500/25"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Pending Listing Enquiry Banner when no recipient username was supplied */}
+      {enquiryContext && !activePeer && (
+        <div className="surface-panel flex flex-wrap items-start justify-between gap-3 border-brand-500/30 bg-brand-600/10 p-3.5 text-xs">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              Listing Enquiry Ready
+            </p>
+            <p className="mt-0.5 font-semibold text-white">
+              {enquiryContext.itemTitle}
+            </p>
+            <p className="mt-1 text-slate-300">
+              {enquiryContext.recipientName
+                ? `Enter ${enquiryContext.recipientName}'s @username below or pick a chat to send your prefilled enquiry.`
+                : "Enter the member's @username below or pick a chat to send your prefilled enquiry."}
+            </p>
+            {enquiryContext.itemUrl && (
+              <Link
+                href={enquiryContext.itemUrl}
+                className="mt-1.5 inline-block font-semibold text-brand-300 hover:underline"
+              >
+                View listing →
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setEnquiryContext(null)}
+            aria-label="Dismiss enquiry banner"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Inline New Chat Bar */}
       {showNewChat && (
@@ -471,15 +609,36 @@ function MessagesContent() {
                   <MessageSquareIcon className="h-6 w-6" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-white">
-                  {chatFilter === "unread"
+                  {searchTerm.trim()
+                    ? `No chats matching "${searchTerm.trim()}"`
+                    : chatFilter === "unread"
                     ? "No unread chats"
                     : "No chat history yet"}
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Tap <strong>New Chat</strong> or visit any MOUAU member&apos;s
-                  profile to start messaging.
+                  {searchTerm.trim()
+                    ? "Try a different name, @username, or keyword."
+                    : chatFilter === "unread"
+                    ? "You're all caught up on your messages."
+                    : "Tap New Chat or visit any MOUAU member's profile to start messaging."}
                 </p>
-                {chatFilter !== "unread" && (
+                {searchTerm.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm("")}
+                    className="btn-secondary mt-4 px-4 py-2"
+                  >
+                    Clear Search
+                  </button>
+                ) : chatFilter === "unread" ? (
+                  <button
+                    type="button"
+                    onClick={() => setChatFilter("all")}
+                    className="btn-secondary mt-4 px-4 py-2"
+                  >
+                    View All Chats
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => setShowNewChat(true)}
@@ -685,6 +844,38 @@ function MessagesContent() {
                 </div>
               </div>
 
+              {/* Contextual Listing / Service Enquiry Card */}
+              {enquiryContext && (
+                <div className="flex items-center justify-between gap-3 border-b border-brand-500/25 bg-brand-600/10 px-3.5 py-2.5 text-xs sm:px-4">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+                      Enquiring About
+                    </p>
+                    <p className="truncate font-semibold text-white">
+                      {enquiryContext.itemTitle}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {enquiryContext.itemUrl && (
+                      <Link
+                        href={enquiryContext.itemUrl}
+                        className="rounded-lg border border-brand-500/35 bg-forest-950/70 px-2.5 py-1 text-[11px] font-semibold text-brand-300 transition hover:bg-brand-600/20 hover:text-white"
+                      >
+                        View Listing
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEnquiryContext(null)}
+                      aria-label="Dismiss listing context"
+                      className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Clean Message History Thread */}
               <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
                 {currentConversation.messages.length === 0 ? (
@@ -736,8 +927,12 @@ function MessagesContent() {
                                 isMe ? "text-white/75" : "text-slate-400"
                               }`}
                             >
-                              <span>{formatBubbleTime(msg.created_at)}</span>
-                              {isMe && (
+                              <span>
+                                {msg._optimistic
+                                  ? "Sending…"
+                                  : formatBubbleTime(msg.created_at)}
+                              </span>
+                              {isMe && !msg._optimistic && (
                                 <span
                                   aria-label={msg.is_read ? "Read" : "Sent"}
                                   className={

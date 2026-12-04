@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
 import { ArticleCard } from "@/components/cards/PublicCards";
 import { getArticleBySlug } from "@/lib/data/publicQueries";
 import { formatDateShort } from "@/lib/utils/format";
@@ -67,13 +68,14 @@ export default async function BlogArticleDetailPage({ params }) {
               Published {formatDateShort(article.published_at)}
             </p>
           </div>
-          <ProtectedActionButton
-            promptTitle={`Follow ${article.author_name}`}
+          <BloggerFollowButton
+            username={article.author_username}
+            displayName={article.author_name}
+            nextPath={`/bloggers/articles/${article.slug}`}
+            followLabel="Follow Author"
             promptMessage="Join MOUAU Connect to follow campus bloggers and never miss an article."
-            className="btn-primary py-2"
-          >
-            + Follow Author
-          </ProtectedActionButton>
+            showCount={false}
+          />
         </div>
 
         <div className="space-y-4 text-sm sm:text-base leading-relaxed text-slate-300">

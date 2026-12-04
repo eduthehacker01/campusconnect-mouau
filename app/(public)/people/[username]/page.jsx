@@ -1,9 +1,14 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ArticleCard } from "@/components/cards/PublicCards";
 import { PublicProfileActions } from "@/components/profile/PublicProfileActions";
-import { getPersonByUsername, getArticles } from "@/lib/data/publicQueries";
+import { PublicProfileTabs } from "@/components/profile/PublicProfileTabs";
+import {
+  getPersonByUsername,
+  getArticles,
+  getMarketplaceListings,
+  getServices,
+} from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
 import { formatMemberSince } from "@/lib/utils/auth";
 import {
@@ -28,11 +33,42 @@ export default async function PersonDetailPage({ params }) {
   const person = await getPersonByUsername(username);
   if (!person) notFound();
 
-  const articles = await getArticles({ authorUsername: person.username });
+  const [articles, allMarketplace, allServices] = await Promise.all([
+    getArticles({ authorUsername: person.username }),
+    getMarketplaceListings(),
+    getServices(),
+  ]);
+
+  const lowerUsername = String(person.username || "").toLowerCase();
+  const marketplaceListings = allMarketplace.filter(
+    (item) =>
+      (item.seller_username &&
+        item.seller_username.toLowerCase() === lowerUsername) ||
+      (person.id && item.seller_id && item.seller_id === person.id)
+  );
+  const services = allServices.filter(
+    (sv) =>
+      (sv.provider_username &&
+        sv.provider_username.toLowerCase() === lowerUsername) ||
+      (person.id && sv.provider_id && sv.provider_id === person.id)
+  );
+
   const category = person.account_category || person.role || "Community Member";
   const affiliation = [person.faculty || person.college, person.department]
     .filter(Boolean)
     .join(" · ");
+  const memberSince = formatMemberSince(person.created_at);
+
+  // Strip any non-public fields before passing to client tabs component
+  const publicPerson = {
+    id: person.id,
+    username: person.username,
+    full_name: person.full_name,
+    bio: person.bio || "",
+    campus_location: person.campus_location || "",
+    level: person.level || "",
+    interests: Array.isArray(person.interests) ? person.interests : [],
+  };
 
   return (
     <div className="space-y-8">
@@ -119,47 +155,18 @@ export default async function PersonDetailPage({ params }) {
               <PublicProfileActions person={person} />
             </div>
           </div>
-
-          {person.bio && (
-            <div className="mt-6 border-t border-white/[0.08] pt-5">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-                About
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-                {person.bio}
-              </p>
-            </div>
-          )}
-
-          {Array.isArray(person.interests) && person.interests.length > 0 && (
-            <div className="mt-5">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-                Interests
-              </h2>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {person.interests.map((tag) => (
-                  <Badge key={tag} variant="subtle">
-                    #{tag}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
-      {articles.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
-            Published Articles by {person.full_name}
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {articles.map((art) => (
-              <ArticleCard key={art.id} article={art} />
-            ))}
-          </div>
-        </section>
-      )}
+      <PublicProfileTabs
+        person={publicPerson}
+        category={category}
+        affiliation={affiliation}
+        memberSince={memberSince}
+        marketplaceListings={marketplaceListings}
+        services={services}
+        articles={articles}
+      />
     </div>
   );
 }
