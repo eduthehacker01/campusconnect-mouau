@@ -62,6 +62,7 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
 
 export function DashboardShell({ children }) {
   const pathname = usePathname();
+  const isMessagesPage = pathname?.startsWith("/dashboard/messages");
   const router = useRouter();
   const {
     user,
@@ -181,7 +182,11 @@ export function DashboardShell({ children }) {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:py-7 lg:px-6">
+      <div
+        className={`mx-auto w-full max-w-7xl flex-1 px-4 sm:py-7 lg:px-6 ${
+          isMessagesPage ? "py-0" : "py-5"
+        }`}
+      >
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Desktop Sidebar Navigation */}
           <aside className="hidden space-y-4 lg:col-span-3 lg:block">
@@ -307,7 +312,13 @@ export function DashboardShell({ children }) {
         </div>
       </div>
 
-      <PublicFooter />
+      {isMessagesPage ? (
+        <div className="hidden lg:block">
+          <PublicFooter />
+        </div>
+      ) : (
+        <PublicFooter />
+      )}
       <MobileBottomNav />
     </div>
   );
