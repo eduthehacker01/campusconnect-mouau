@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getOpportunityBySlug } from "@/lib/data/publicQueries";
 
 export async function generateMetadata({ params }) {
@@ -73,13 +73,19 @@ export default async function OpportunityDetailPage({ params }) {
           >
             Visit Official Application Portal ↗
           </a>
-          <ProtectedActionButton
-            promptTitle="Save Opportunity & Get Deadline Alerts"
-            promptMessage="Join MOUAU Connect to bookmark scholarships, SIWES, and grants and get reminded before deadlines close."
-            className="rounded-xl border border-white/[0.12] bg-forest-950/80 px-5 py-3 text-xs font-bold text-brand-100 transition hover:border-white/25 hover:text-white"
-          >
-            Save Opportunity
-          </ProtectedActionButton>
+          <ListingDetailActions
+            itemType="opportunity"
+            itemSlug={item.slug}
+            itemTitle={item.title}
+            itemPriceText={item.benefit_text || item.deadline || ""}
+            itemHref={`/opportunities/${item.slug}`}
+            showContact={false}
+            saveLabel="Save Opportunity"
+            savedLabel="Saved Opportunity"
+            savePromptTitle="Save Opportunity"
+            savePromptMessage="Join MOUAU Connect to bookmark scholarships, SIWES, and grants in your Saved Items."
+            layout="inline"
+          />
         </div>
       </article>
     </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   publishProductListing,
+  updateProductListing,
   fetchOwnProducts,
   updateProductStatus,
   deleteProductListing,
@@ -34,6 +35,7 @@ function ProductsManagerContent() {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(searchParams.get("new") === "1");
+  const [editingListing, setEditingListing] = useState(null);
 
   const [form, setForm] = useState({
     title: "",
@@ -47,6 +49,55 @@ function ProductsManagerContent() {
   const [imagePreview, setImagePreview] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
+
+  const resetFormState = () => {
+    setForm({
+      title: "",
+      category: CATEGORIES[0],
+      condition: CONDITIONS[1],
+      priceNgn: "",
+      campusLocation: USER_LOCATIONS[0],
+      description: "",
+    });
+    setEditingListing(null);
+    setImageFile(null);
+    setImagePreview(null);
+    setError("");
+  };
+
+  const handleStartNew = () => {
+    if (showForm && !editingListing) {
+      setShowForm(false);
+      return;
+    }
+    resetFormState();
+    setShowForm(true);
+  };
+
+  const handleStartEdit = (item) => {
+    setEditingListing(item);
+    setForm({
+      title: item.title || "",
+      category: CATEGORIES.includes(item.category) ? item.category : CATEGORIES[0],
+      condition: CONDITIONS.includes(item.condition) ? item.condition : CONDITIONS[1],
+      priceNgn: item.price_ngn !== undefined && item.price_ngn !== null ? String(item.price_ngn) : "",
+      campusLocation: USER_LOCATIONS.includes(item.campus_location)
+        ? item.campus_location
+        : USER_LOCATIONS[0],
+      description: item.description || "",
+    });
+    const existingThumb =
+      Array.isArray(item.image_urls) && item.image_urls.length > 0
+        ? item.image_urls[0]
+        : null;
+    setImageFile(null);
+    setImagePreview(existingThumb);
+    setError("");
+    setShowForm(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   useEffect(() => {
     if (searchParams.get("new") === "1") setShowForm(true);
@@ -91,6 +142,36 @@ function ProductsManagerContent() {
     if (!user?.id) return;
 
     setPublishing(true);
+
+    if (editingListing) {
+      const { item, error: updErr } = await updateProductListing({
+        listingId: editingListing.id,
+        userId: user.id,
+        title: form.title,
+        category: form.category,
+        condition: form.condition,
+        priceNgn: form.priceNgn,
+        campusLocation: form.campusLocation,
+        description: form.description,
+        imageFile,
+        existingImageUrls: editingListing.image_urls || [],
+      });
+      setPublishing(false);
+
+      if (updErr) {
+        setError(updErr);
+        return;
+      }
+
+      setListings((prev) =>
+        prev.map((l) => (l.id === editingListing.id ? item : l))
+      );
+      resetFormState();
+      setShowForm(false);
+      showToast("Product listing updated.");
+      return;
+    }
+
     const { item, error: pubErr } = await publishProductListing({
       userId: user.id,
       sellerName:
@@ -113,16 +194,7 @@ function ProductsManagerContent() {
     }
 
     setListings((prev) => [item, ...prev]);
-    setForm({
-      title: "",
-      category: CATEGORIES[0],
-      condition: CONDITIONS[1],
-      priceNgn: "",
-      campusLocation: USER_LOCATIONS[0],
-      description: "",
-    });
-    setImageFile(null);
-    setImagePreview(null);
+    resetFormState();
     setShowForm(false);
     showToast("Product published to MOUAU Connect Marketplace!");
   };
@@ -151,6 +223,10 @@ function ProductsManagerContent() {
       return;
     }
     setListings((prev) => prev.filter((l) => l.id !== itemId));
+    if (editingListing?.id === itemId) {
+      resetFormState();
+      setShowForm(false);
+    }
     showToast("Listing deleted.");
   };
 
@@ -167,24 +243,33 @@ function ProductsManagerContent() {
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((s) => !s)}
+          onClick={handleStartNew}
           className="btn-primary"
         >
           <PlusIcon className="h-3.5 w-3.5" />
-          <span>{showForm ? "Close Form" : "Publish New Product"}</span>
+          <span>
+            {showForm && !editingListing ? "Close Form" : "Publish New Product"}
+          </span>
         </button>
       </div>
 
-      {/* Publish New Product Form */}
+      {/* Publish / Edit Product Form */}
       {showForm && (
         <form
           onSubmit={handlePublish}
           className="surface-panel space-y-4 p-6"
           noValidate
         >
-          <h2 className="text-sm font-semibold text-white">
-            Publish a Marketplace Listing
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-white">
+              {editingListing
+                ? `Edit Listing: ${editingListing.title}`
+                : "Publish a Marketplace Listing"}
+            </h2>
+            {editingListing && (
+              <Badge variant="gold">Editing</Badge>
+            )}
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -363,7 +448,10 @@ function ProductsManagerContent() {
           <div className="flex justify-end gap-2 border-t border-white/[0.06] pt-4">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                resetFormState();
+                setShowForm(false);
+              }}
               className="btn-secondary"
             >
               Cancel
@@ -373,7 +461,13 @@ function ProductsManagerContent() {
               disabled={publishing}
               className="btn-primary px-6"
             >
-              {publishing ? "Publishing…" : "Publish Product"}
+              {publishing
+                ? editingListing
+                  ? "Saving…"
+                  : "Publishing…"
+                : editingListing
+                ? "Save Changes"
+                : "Publish Product"}
             </button>
           </div>
         </form>
@@ -449,6 +543,13 @@ function ProductsManagerContent() {
                     View Live
                   </Link>
                 )}
+                <button
+                  type="button"
+                  onClick={() => handleStartEdit(item)}
+                  className="btn-secondary px-3 py-1.5"
+                >
+                  Edit
+                </button>
                 <button
                   type="button"
                   onClick={() => handleStatusToggle(item)}

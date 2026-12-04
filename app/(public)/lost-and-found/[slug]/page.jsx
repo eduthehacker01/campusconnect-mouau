@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getLostFoundBySlug } from "@/lib/data/publicQueries";
 
 export async function generateMetadata({ params }) {
@@ -64,13 +64,25 @@ export default async function LostFoundDetailPage({ params }) {
           </p>
         </div>
 
-        <ProtectedActionButton
-          promptTitle="Contact Owner or Finder"
-          promptMessage="Join MOUAU Connect to message the owner or finder directly and arrange a safe handover."
-          className="w-full sm:w-auto rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-500"
-        >
-          Contact Owner / Finder
-        </ProtectedActionButton>
+        <ListingDetailActions
+          itemType="lost-and-found"
+          itemSlug={item.slug || item.id}
+          itemTitle={item.title}
+          itemPriceText={`${item.item_status} · ${item.area_detail}`}
+          itemHref={`/lost-and-found/${item.slug || item.id}`}
+          contactLabel="Contact Owner / Finder"
+          contactPromptTitle="Contact Owner or Finder"
+          contactPromptMessage="Join MOUAU Connect to message the owner or finder directly and arrange a safe handover."
+          recipientUsername={item.reporter_username || ""}
+          recipientName={item.reporter_name || "MOUAU Member"}
+          saveLabel="Save Alert"
+          savedLabel="Saved Alert"
+          savePromptTitle="Save Lost & Found Alert"
+          savePromptMessage="Join MOUAU Connect to bookmark this Lost & Found alert in your Saved Items."
+          reportTargetType="lost-and-found"
+          reportTargetId={item.slug || item.id}
+          layout="inline"
+        />
       </article>
     </div>
   );
