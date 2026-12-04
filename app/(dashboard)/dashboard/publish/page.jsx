@@ -58,6 +58,7 @@ function PublishHubContent() {
   const [eventForm, setEventForm] = useState({
     title: "",
     category: EVENT_CATS[0],
+    startsAt: "",
     dateLabel: "",
     venue: "",
     campusLocation: USER_LOCATIONS[0],
@@ -154,7 +155,14 @@ function PublishHubContent() {
     showToast("Published live on MOUAU Connect!");
 
     if (activeTab === "event") {
-      setEventForm((p) => ({ ...p, title: "", dateLabel: "", venue: "", description: "" }));
+      setEventForm((p) => ({
+        ...p,
+        title: "",
+        startsAt: "",
+        dateLabel: "",
+        venue: "",
+        description: "",
+      }));
     } else if (activeTab === "service") {
       setServiceForm((p) => ({ ...p, title: "", priceText: "", description: "" }));
     } else if (activeTab === "accommodation") {
@@ -243,18 +251,47 @@ function PublishHubContent() {
                 </select>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Date & Time
+                <label
+                  htmlFor="event-starts-at"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Start Date &amp; Time <span className="text-rose-400">*</span>
                 </label>
                 <input
+                  id="event-starts-at"
+                  type="datetime-local"
+                  required
+                  value={eventForm.startsAt}
+                  onChange={(e) =>
+                    setEventForm((p) => ({ ...p, startsAt: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Used to keep upcoming events active and archive them after they pass.
+                </p>
+              </div>
+              <div>
+                <label
+                  htmlFor="event-date-label"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Display Label (Optional)
+                </label>
+                <input
+                  id="event-date-label"
                   value={eventForm.dateLabel}
-                  onChange={(e) => setEventForm((p) => ({ ...p, dateLabel: e.target.value }))}
-                  placeholder="e.g. Sat, 14 Dec · 2:00 PM"
+                  onChange={(e) =>
+                    setEventForm((p) => ({ ...p, dateLabel: e.target.value }))
+                  }
+                  placeholder="Auto-formatted if left blank"
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
                   Venue <span className="text-rose-400">*</span>

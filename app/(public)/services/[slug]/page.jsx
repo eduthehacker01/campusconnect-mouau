@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getServiceBySlug } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
 
@@ -90,15 +90,24 @@ export default async function ServiceDetailPage({ params }) {
               </Link>
             )}
 
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle="Contact Service Provider"
-                promptMessage="Join MOUAU Connect to message service providers, discuss requirements, and book services."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                Contact Provider
-              </ProtectedActionButton>
-            </div>
+            <ListingDetailActions
+              itemType="service"
+              itemSlug={service.slug}
+              itemTitle={service.title}
+              itemPriceText={service.price_text || ""}
+              itemHref={`/services/${service.slug}`}
+              contactLabel="Contact Provider"
+              contactPromptTitle="Contact Service Provider"
+              contactPromptMessage="Join MOUAU Connect to message service providers, discuss requirements, and book services."
+              recipientUsername={service.provider_username || ""}
+              recipientName={service.provider_name || ""}
+              saveLabel="Save Service"
+              savedLabel="Saved Service"
+              savePromptTitle="Save Service"
+              savePromptMessage="Join MOUAU Connect to bookmark trusted campus service providers in your Saved Items."
+              reportTargetType="service"
+              reportTargetId={service.slug}
+            />
           </div>
         </aside>
       </div>

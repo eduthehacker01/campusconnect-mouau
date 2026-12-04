@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
-import { ReportListingButton } from "@/components/ui/ReportListingButton";
+import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getAccommodationBySlug } from "@/lib/data/publicQueries";
 import { formatNaira } from "@/lib/utils/format";
 
@@ -104,20 +103,24 @@ export default async function AccommodationDetailPage({ params }) {
               {item.area} • {item.campus_location}
             </p>
 
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle="Contact Caretaker / Roommate"
-                promptMessage="Join MOUAU Connect to message the caretaker or prospective roommate and arrange an inspection."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                Contact Lister
-              </ProtectedActionButton>
-              <ReportListingButton
-                targetType="accommodation"
-                targetId={item.slug}
-                targetTitle={item.title}
-              />
-            </div>
+            <ListingDetailActions
+              itemType="accommodation"
+              itemSlug={item.slug}
+              itemTitle={item.title}
+              itemPriceText={`${formatNaira(item.price_ngn)} / ${item.price_period}`}
+              itemHref={`/accommodation/${item.slug}`}
+              contactLabel="Contact Lister"
+              contactPromptTitle="Contact Caretaker / Roommate"
+              contactPromptMessage="Join MOUAU Connect to message the caretaker or prospective roommate and arrange an inspection."
+              recipientUsername={item.lister_username || ""}
+              recipientName={item.lister_name || ""}
+              saveLabel="Save Accommodation"
+              savedLabel="Saved Accommodation"
+              savePromptTitle="Save Accommodation"
+              savePromptMessage="Join MOUAU Connect to bookmark hostels, rooms, and roommate listings in your Saved Items."
+              reportTargetType="accommodation"
+              reportTargetId={item.slug}
+            />
           </div>
         </aside>
       </div>

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getBusinessBySlug } from "@/lib/data/publicQueries";
 import { formatNaira } from "@/lib/utils/format";
 
@@ -97,15 +97,24 @@ export default async function BusinessDetailPage({ params }) {
             <p className="mt-2 text-xs leading-relaxed text-slate-400">
               Specialties: {business.specialty}
             </p>
-            <div className="mt-5 space-y-2.5">
-              <ProtectedActionButton
-                promptTitle={`Message ${business.name}`}
-                promptMessage="Join MOUAU Connect to message local businesses, place inquiries, and save your favourite spots."
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                Contact Business
-              </ProtectedActionButton>
-            </div>
+            <ListingDetailActions
+              itemType="business"
+              itemSlug={business.slug}
+              itemTitle={business.name}
+              itemPriceText={business.price_range || business.business_type || ""}
+              itemHref={`/food-and-businesses/${business.slug}`}
+              contactLabel="Contact Business"
+              contactPromptTitle={`Message ${business.name}`}
+              contactPromptMessage="Join MOUAU Connect to message local businesses, place inquiries, and save your favourite spots."
+              recipientUsername={business.owner_username || ""}
+              recipientName={business.name || ""}
+              saveLabel="Save Business"
+              savedLabel="Saved Business"
+              savePromptTitle={`Save ${business.name}`}
+              savePromptMessage="Join MOUAU Connect to bookmark your favourite MOUAU & Umudike food spots and businesses."
+              reportTargetType="business"
+              reportTargetId={business.slug}
+            />
           </div>
         </aside>
       </div>
