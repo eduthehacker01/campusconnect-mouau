@@ -36,21 +36,21 @@ import {
 
 function SectionHeading({ eyebrow, title, href, linkLabel = "View all" }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-      <div>
+    <div className="mb-3.5 flex items-end justify-between gap-2 sm:mb-5">
+      <div className="min-w-0">
         {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400 sm:text-[11px]">
             {eyebrow}
           </p>
         )}
-        <h2 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
+        <h2 className="mt-0.5 text-lg font-bold tracking-tight text-white sm:mt-1 sm:text-2xl">
           {title}
         </h2>
       </div>
       {href && (
         <Link
           href={href}
-          className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 transition hover:text-brand-300"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-brand-500/40 hover:text-brand-300 sm:border-0 sm:bg-transparent sm:p-0 sm:text-xs"
         >
           <span>{linkLabel}</span>
           <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -87,8 +87,8 @@ export default async function HomePage() {
   ]);
 
   const featuredProducts = products.slice(0, 3);
-  const latestJobs = jobs.slice(0, 2);
-  const upcomingEvents = events.slice(0, 3);
+  const latestJobs = jobs.filter((j) => !j.is_expired).slice(0, 2);
+  const upcomingEvents = events.filter((e) => !e.is_past).slice(0, 3);
   const popularServices = services.slice(0, 3);
   const latestArticles = articles.slice(0, 3);
   const featuredBusinesses = businesses.slice(0, 3);
@@ -96,25 +96,25 @@ export default async function HomePage() {
 
   return (
     <PublicShell>
-      <div className="space-y-9 sm:space-y-14">
+      <div className="space-y-7 sm:space-y-14">
         {/* 1. Hero Introduction & Global Search */}
-        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-4 sm:p-9 lg:p-10">
+        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-3.5 sm:p-9 lg:p-10">
           <AdminBlockWatermark opacity="opacity-[0.1]" />
 
-          <div className="relative z-10 grid items-center gap-5 sm:gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+          <div className="relative z-10 grid items-center gap-4 sm:gap-8 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/25 bg-brand-600/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-300 sm:px-3 sm:py-1 sm:text-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
                 <span>MOUAU · Umudike · Umuahia</span>
               </div>
 
-              <h1 className="mt-3 text-2xl font-bold leading-[1.18] tracking-tight text-white sm:mt-4 sm:text-4xl lg:text-[42px]">
+              <h1 className="mt-2.5 text-[22px] font-bold leading-[1.18] tracking-tight text-white sm:mt-4 sm:text-4xl lg:text-[42px]">
                 Connecting People.{" "}
                 <span className="text-brand-400">Creating Opportunities.</span>{" "}
                 Building Communities.
               </h1>
 
-              <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3.5 sm:text-[15px]">
+              <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3.5 sm:text-[15px]">
                 Discover products, part-time & remote jobs, campus events,
                 student services, lodges, scholarships, bloggers, and local
                 businesses around Michael Okpara University of Agriculture,
@@ -137,35 +137,35 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <CampusSlideVideoPlayer />
             </div>
           </div>
         </section>
 
-        {/* 2. Explore Categories */}
+        {/* 2. Explore Categories (Compact 2-col app tiles on mobile, 4-col grid on desktop) */}
         <section>
           <SectionHeading
             eyebrow="Explore Freely"
             title="Explore Categories"
           />
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             {EXPLORE_NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="surface-card group flex flex-col p-4"
+                className="surface-card group flex flex-col p-3 sm:p-4"
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-brand-400 transition group-hover:border-brand-500/40 group-hover:bg-brand-600/15 group-hover:text-brand-300"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-brand-400 transition group-hover:border-brand-500/40 group-hover:bg-brand-600/15 group-hover:text-brand-300 sm:h-9 sm:w-9"
                 >
                   <CategoryIcon iconKey={item.iconKey} className="h-4 w-4" />
                 </span>
-                <h3 className="mt-3.5 text-sm font-semibold text-white transition group-hover:text-brand-300">
+                <h3 className="mt-2.5 text-xs font-semibold text-white transition group-hover:text-brand-300 sm:mt-3.5 sm:text-sm">
                   {item.label}
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
                   {item.description}
                 </p>
               </Link>
@@ -173,17 +173,22 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 3. Featured Marketplace Products */}
+        {/* 3. Featured Marketplace Products (Horizontal swipe strip on mobile, grid on tablet/desktop) */}
         <section>
           <SectionHeading
             eyebrow="Campus Commerce"
-            title="Featured Marketplace Products"
+            title="Featured Marketplace"
             href="/marketplace"
-            linkLabel="Browse all products"
+            linkLabel="See all"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {featuredProducts.map((item) => (
-              <ProductCard key={item.id} item={item} />
+              <div
+                key={item.id}
+                className="w-[80vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <ProductCard item={item} />
+              </div>
             ))}
           </div>
         </section>
@@ -192,11 +197,11 @@ export default async function HomePage() {
         <section>
           <SectionHeading
             eyebrow="Work & Internships"
-            title="Latest Job Opportunities"
+            title="Latest Jobs"
             href="/jobs"
-            linkLabel="Browse all jobs"
+            linkLabel="See all"
           />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
             {latestJobs.map((job) => (
               <JobCard key={job.id} job={job} />
             ))}
@@ -209,11 +214,16 @@ export default async function HomePage() {
             eyebrow="Happening Around Campus"
             title="Upcoming Events"
             href="/events"
-            linkLabel="See all events"
+            linkLabel="See all"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {upcomingEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
+              <div
+                key={event.id}
+                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <EventCard event={event} />
+              </div>
             ))}
           </div>
         </section>
@@ -224,11 +234,16 @@ export default async function HomePage() {
             eyebrow="Skills & Local Talent"
             title="Popular Services"
             href="/services"
-            linkLabel="Explore services"
+            linkLabel="Explore"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {popularServices.map((service) => (
-              <ServiceCard key={service.id} service={service} />
+              <div
+                key={service.id}
+                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <ServiceCard service={service} />
+              </div>
             ))}
           </div>
         </section>
@@ -237,13 +252,18 @@ export default async function HomePage() {
         <section>
           <SectionHeading
             eyebrow="Campus Journalism & Guides"
-            title="Latest Blogger Articles"
+            title="Latest Articles"
             href="/bloggers"
-            linkLabel="Read all articles"
+            linkLabel="Read all"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {latestArticles.map((article) => (
-              <ArticleCard key={article.id} article={article} />
+              <div
+                key={article.id}
+                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <ArticleCard article={article} />
+              </div>
             ))}
           </div>
         </section>
@@ -252,13 +272,18 @@ export default async function HomePage() {
         <section>
           <SectionHeading
             eyebrow="Dining & Local Brands"
-            title="Featured Food & Businesses"
+            title="Food & Businesses"
             href="/food-and-businesses"
-            linkLabel="Explore businesses"
+            linkLabel="Explore"
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
             {featuredBusinesses.map((biz) => (
-              <BusinessCard key={biz.id} business={biz} />
+              <div
+                key={biz.id}
+                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <BusinessCard business={biz} />
+              </div>
             ))}
           </div>
         </section>
@@ -269,9 +294,9 @@ export default async function HomePage() {
             eyebrow="Interest Hubs"
             title="Discover Communities"
             href="/communities"
-            linkLabel="Explore all communities"
+            linkLabel="See all"
           />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
             {featuredCommunities.map((community) => (
               <CommunityCard key={community.id} community={community} />
             ))}

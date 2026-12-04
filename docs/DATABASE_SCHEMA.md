@@ -12,6 +12,6 @@ All SQL migrations reside in `supabase/migrations/` and are applied strictly in 
 8. `008_phase5_jobs_and_events.sql` — Job applications & event RSVPs.
 9. `009_phase5_job_posting.sql` — Job posting workflow.
 10. `010_phase6_publishing_and_notifications.sql` — Publishing & notifications.
-11. `011_phase2_verification_and_deletion.sql` — **Phase 2 addition:** `public.verification_requests` (5 categories, strict `status = 'pending'` insert RLS preventing self-approval) and `public.account_deletion_requests` (owner-only pending/cancel workflow).
-12. *(Prefix `012` reserved for `origin/phase-1-public-qa` moderation cleanup migration.)*
-13. `013_allow_guest_reports.sql` — **Phase 1 guest reporting addition** (renamed from `005_allow_guest_reports.sql` to eliminate duplicate `005_` prefix): adds `target_title`, `is_guest_report`, and constrained `anon` `INSERT` RLS policy on `public.reports`.
+11. `011_allow_guest_reports.sql` — **Phase 1 guest reporting addition:** ensures `public.reports` exists with `target_title`, `is_guest_report`, constrained `anon` `INSERT` RLS policy, and explicit grants.
+12. `012_public_content_moderation_cleanup.sql` — **Phase 1 Public QA addition:** forward moderation cleanup for public listings.
+13. `013_phase2_verification_and_deletion.sql` — **Phase 2 addition:** `public.verification_requests` (5 categories, strict `status = 'pending'` insert RLS preventing self-approval) and `public.account_deletion_requests` (owner-only pending/cancel workflow).

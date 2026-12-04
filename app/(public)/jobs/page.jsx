@@ -55,16 +55,41 @@ export default async function JobsPage({ searchParams }) {
 
       {jobs.length === 0 ? (
         <EmptyState
-          icon="💼"
           title="No jobs match your filters"
           description="Try selecting a different job type or clearing your location and keyword filters."
           resetHref="/jobs"
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
-          {jobs.map((job) => (
-            <JobCard key={job.id} job={job} />
-          ))}
+        <div className="space-y-10">
+          {jobs.some((j) => !j.is_expired) && (
+            <div className="grid gap-5 md:grid-cols-2">
+              {jobs
+                .filter((j) => !j.is_expired)
+                .map((job) => (
+                  <JobCard key={job.id} job={job} />
+                ))}
+            </div>
+          )}
+
+          {jobs.some((j) => j.is_expired) && (
+            <section className="space-y-4 border-t border-white/[0.08] pt-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Archived Vacancies
+                </p>
+                <h2 className="mt-1 text-lg font-bold tracking-tight text-slate-200">
+                  Expired / Closed Jobs
+                </h2>
+              </div>
+              <div className="grid gap-5 opacity-80 md:grid-cols-2">
+                {jobs
+                  .filter((j) => j.is_expired)
+                  .map((job) => (
+                    <JobCard key={job.id} job={job} />
+                  ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

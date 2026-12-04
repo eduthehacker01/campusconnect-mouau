@@ -34,11 +34,17 @@ export function UserMenuDropdown() {
     const onKey = (e) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const onScroll = (e) => {
+      if (containerRef.current && containerRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onOutside);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [open]);
 
@@ -93,7 +99,7 @@ export function UserMenuDropdown() {
         <div
           role="menu"
           aria-label="User account menu"
-          className="pop-in absolute right-0 top-11 z-50 w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-white/[0.14] bg-forest-900 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
+          className="pop-in absolute right-0 top-11 z-50 max-h-[calc(100dvh-5rem)] w-60 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/[0.14] bg-forest-900 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
         >
           <div className="border-b border-white/[0.06] px-3 py-2.5">
             <p className="truncate text-xs font-semibold text-white">

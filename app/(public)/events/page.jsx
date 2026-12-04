@@ -53,16 +53,46 @@ export default async function EventsPage({ searchParams }) {
 
       {events.length === 0 ? (
         <EmptyState
-          icon="🎉"
-          title="No upcoming events match your filters"
-          description="Try clearing your category or location filter to browse all campus events."
+          title="No events match your filters"
+          description="Try clearing your category or location filter to browse campus events."
           resetHref="/events"
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
+        <div className="space-y-10">
+          {events.some((e) => !e.is_past) ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {events
+                .filter((e) => !e.is_past)
+                .map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="No upcoming events right now"
+              description="Check past campus events below or publish a new upcoming event."
+            />
+          )}
+
+          {events.some((e) => e.is_past) && (
+            <section className="space-y-4 border-t border-white/[0.08] pt-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Archive
+                </p>
+                <h2 className="mt-1 text-lg font-bold tracking-tight text-slate-200">
+                  Past Events
+                </h2>
+              </div>
+              <div className="grid gap-5 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
+                {events
+                  .filter((e) => e.is_past)
+                  .map((event) => (
+                    <EventCard key={event.id} event={event} />
+                  ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

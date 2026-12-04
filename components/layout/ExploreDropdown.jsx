@@ -29,11 +29,17 @@ export function ExploreDropdown() {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const handleWindowScroll = (e) => {
+      if (containerRef.current && containerRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleWindowScroll, { passive: true });
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleWindowScroll);
     };
   }, [open]);
 
@@ -60,7 +66,7 @@ export function ExploreDropdown() {
         <div
           role="menu"
           aria-label="Explore MOUAU Connect"
-          className="pop-in absolute left-0 top-11 z-50 w-[450px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/[0.14] bg-forest-900 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
+          className="pop-in absolute left-0 top-11 z-50 max-h-[calc(100dvh-5rem)] w-[450px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/[0.14] bg-forest-900 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
         >
           <div className="grid grid-cols-2 gap-1">
             {EXPLORE_NAV_LINKS.map((item) => {

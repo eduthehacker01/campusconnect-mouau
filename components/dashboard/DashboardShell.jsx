@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PublicNavbar } from "@/components/layout/PublicNavbar";
 import { PublicFooter } from "@/components/layout/PublicFooter";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   DASHBOARD_NAV_ITEMS,
@@ -111,7 +112,7 @@ export function DashboardShell({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0">
       <PublicNavbar />
 
       {/* Compact Mobile Dashboard Strip (replaces tall vertical sidebar on phones) */}
@@ -307,6 +308,7 @@ export function DashboardShell({ children }) {
       </div>
 
       <PublicFooter />
+      <MobileBottomNav />
     </div>
   );
 }

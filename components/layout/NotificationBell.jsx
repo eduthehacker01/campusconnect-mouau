@@ -149,62 +149,62 @@ export function NotificationBell() {
               </div>
             </div>
 
-          {unreadMessages > 0 && (
-            <Link
-              href="/dashboard/messages"
-              onClick={() => setOpen(false)}
-              className="mt-1.5 flex items-center justify-between rounded-lg border border-brand-500/30 bg-brand-600/15 px-3 py-2 text-xs font-medium text-brand-300 transition hover:bg-brand-600/25"
-            >
-              <span className="inline-flex items-center gap-2">
-                <MessageSquareIcon className="h-3.5 w-3.5" />
-                <span>
-                  {unreadMessages} unread direct{" "}
-                  {unreadMessages === 1 ? "message" : "messages"}
-                </span>
-              </span>
-              <span>Open →</span>
-            </Link>
-          )}
-
-          <div className="mt-1.5 max-h-[min(60vh,18rem)] space-y-1 overflow-y-auto">
-            {items.length === 0 ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                You&apos;re all caught up. New messages, replies, and followers
-                will appear here.
-              </p>
-            ) : (
-              items.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href || "/dashboard"}
-                  onClick={() => handleMarkOne(item)}
-                  className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${item.is_read
-                    ? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-                    : "bg-brand-600/10 text-white hover:bg-brand-600/20"
-                    }`}
-                >
-                  <span className="mt-0.5 shrink-0 text-brand-400">
-                    {item.type === "follow" ? (
-                      <UsersIcon className="h-3.5 w-3.5" />
-                    ) : (
-                      <MessageSquareIcon className="h-3.5 w-3.5" />
-                    )}
+            {unreadMessages > 0 && (
+              <Link
+                href="/dashboard/messages"
+                onClick={() => setOpen(false)}
+                className="mt-1.5 flex items-center justify-between rounded-lg border border-brand-500/30 bg-brand-600/15 px-3 py-2 text-xs font-medium text-brand-300 transition hover:bg-brand-600/25"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <MessageSquareIcon className="h-3.5 w-3.5" />
+                  <span>
+                    {unreadMessages} unread direct{" "}
+                    {unreadMessages === 1 ? "message" : "messages"}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium leading-snug">{item.title}</p>
-                    {item.body && (
-                      <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
-                        {item.body}
-                      </p>
-                    )}
-                  </div>
-                  {!item.is_read && (
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
-                  )}
-                </Link>
-              ))
+                </span>
+                <span>Open →</span>
+              </Link>
             )}
-          </div>
+
+            <div className="mt-1.5 max-h-[min(60vh,18rem)] space-y-1 overflow-y-auto">
+              {items.length === 0 ? (
+                <p className="px-3 py-6 text-center text-xs text-slate-400">
+                  You&apos;re all caught up. New messages, replies, and followers
+                  will appear here.
+                </p>
+              ) : (
+                items.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href || "/dashboard"}
+                    onClick={() => handleMarkOne(item)}
+                    className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${item.is_read
+                      ? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                      : "bg-brand-600/10 text-white hover:bg-brand-600/20"
+                      }`}
+                  >
+                    <span className="mt-0.5 shrink-0 text-brand-400">
+                      {item.type === "follow" ? (
+                        <UsersIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <MessageSquareIcon className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium leading-snug">{item.title}</p>
+                      {item.body && (
+                        <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
+                          {item.body}
+                        </p>
+                      )}
+                    </div>
+                    {!item.is_read && (
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
+                    )}
+                  </Link>
+                ))
+              )}
+            </div>
           </div>
         </>
       )}

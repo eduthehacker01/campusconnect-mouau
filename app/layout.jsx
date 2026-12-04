@@ -1,8 +1,19 @@
 import "./globals.css";
 import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
+import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
+
+export const viewport = {
+  themeColor: "#060c07",
+  width: "device-width",
+  initialScale: 1,
+  minimumScale: 1,
+  maximumScale: 5,
+  userScalable: true,
+};
 
 export const metadata = {
+  metadataBase: new URL("https://campusconnect-mouau.vercel.app"),
   title: {
     default:
       "MOUAU Connect — Connecting People. Creating Opportunities. Building Communities.",
@@ -10,6 +21,36 @@ export const metadata = {
   },
   description:
     "Explore the community-driven digital platform connecting students, graduates, young people, local businesses, and residents around MOUAU and Umudike.",
+  applicationName: "MOUAU Connect",
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    url: "https://campusconnect-mouau.vercel.app",
+    siteName: "MOUAU Connect",
+    title: "MOUAU Connect — MOUAU & Umudike Community Platform",
+    description:
+      "Discover marketplace products, jobs, campus events, lodges, student services, scholarships, bloggers, and communities around MOUAU and Umudike.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MOUAU Connect — MOUAU & Umudike Community Platform",
+    description:
+      "Connecting People. Creating Opportunities. Building Communities around MOUAU and Umudike.",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "MOUAU Connect",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export default function RootLayout({ children }) {
@@ -35,6 +76,7 @@ export default function RootLayout({ children }) {
         <AuthGateProvider>
           {children}
           <AuthPromptModal />
+          <PwaInstallPrompt />
         </AuthGateProvider>
       </body>
     </html>

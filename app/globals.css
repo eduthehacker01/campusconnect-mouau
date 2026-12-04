@@ -6,6 +6,12 @@
   color-scheme: dark;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 @layer components {
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white ring-1 ring-inset ring-white/15 transition duration-150 hover:bg-brand-500 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50;
