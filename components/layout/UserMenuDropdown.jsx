@@ -84,9 +84,8 @@ export function UserMenuDropdown() {
         )}
         <span className="max-w-[110px] truncate">{displayName.split(" ")[0]}</span>
         <ChevronDownIcon
-          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
+          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""
+            }`}
         />
       </button>
 
@@ -94,7 +93,7 @@ export function UserMenuDropdown() {
         <div
           role="menu"
           aria-label="User account menu"
-          className="pop-in absolute right-0 top-11 z-50 w-60 rounded-xl border border-white/[0.1] bg-forest-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+          className="pop-in absolute right-0 top-11 z-50 w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-white/[0.14] bg-forest-900 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
         >
           <div className="border-b border-white/[0.06] px-3 py-2.5">
             <p className="truncate text-xs font-semibold text-white">

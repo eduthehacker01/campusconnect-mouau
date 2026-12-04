@@ -44,17 +44,15 @@ export function ExploreDropdown() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-          isExploreActive || open
-            ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
-            : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
-        }`}
+        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${isExploreActive || open
+          ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+          : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+          }`}
       >
         <span>Explore</span>
         <ChevronDownIcon
-          className={`h-3.5 w-3.5 transition-transform duration-150 ${
-            open ? "rotate-180" : ""
-          }`}
+          className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""
+            }`}
         />
       </button>
 
@@ -62,7 +60,7 @@ export function ExploreDropdown() {
         <div
           role="menu"
           aria-label="Explore MOUAU Connect"
-          className="pop-in absolute left-0 top-11 z-50 w-[450px] rounded-xl border border-white/[0.1] bg-forest-900/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl"
+          className="pop-in absolute left-0 top-11 z-50 w-[450px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/[0.14] bg-forest-900 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
         >
           <div className="grid grid-cols-2 gap-1">
             {EXPLORE_NAV_LINKS.map((item) => {
@@ -73,19 +71,17 @@ export function ExploreDropdown() {
                   href={item.href}
                   role="menuitem"
                   onClick={() => setOpen(false)}
-                  className={`group flex items-start gap-2.5 rounded-lg p-2.5 transition ${
-                    active
-                      ? "bg-brand-600/15 ring-1 ring-inset ring-brand-500/30"
-                      : "hover:bg-white/[0.05]"
-                  }`}
+                  className={`group flex items-start gap-2.5 rounded-lg p-2.5 transition ${active
+                    ? "bg-brand-600/15 ring-1 ring-inset ring-brand-500/30"
+                    : "hover:bg-white/[0.05]"
+                    }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
-                      active
-                        ? "border-brand-500/40 bg-brand-600/20 text-brand-300"
-                        : "border-white/[0.08] bg-white/[0.03] text-slate-300 group-hover:border-brand-500/40 group-hover:text-brand-300"
-                    }`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${active
+                      ? "border-brand-500/40 bg-brand-600/20 text-brand-300"
+                      : "border-white/[0.08] bg-white/[0.03] text-slate-300 group-hover:border-brand-500/40 group-hover:text-brand-300"
+                      }`}
                   >
                     <CategoryIcon iconKey={item.iconKey} className="h-4 w-4" />
                   </span>

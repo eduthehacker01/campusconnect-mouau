@@ -9,7 +9,12 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from "@/lib/data/publishingClient";
-import { BellIcon, MessageSquareIcon, UsersIcon } from "@/components/ui/Icons";
+import {
+  BellIcon,
+  CloseIcon,
+  MessageSquareIcon,
+  UsersIcon,
+} from "@/components/ui/Icons";
 
 export function NotificationBell() {
   const pathname = usePathname();
@@ -105,25 +110,44 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div
-          role="menu"
-          aria-label="Notifications"
-          className="pop-in absolute right-0 top-11 z-50 w-80 max-w-[90vw] rounded-xl border border-white/[0.1] bg-forest-900/95 p-2 shadow-2xl shadow-black/70 backdrop-blur-xl"
-        >
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-2.5 pb-2 pt-1">
-            <span className="text-xs font-semibold text-white">
-              Notifications
-            </span>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAll}
-                className="text-[11px] font-medium text-brand-400 hover:text-brand-300"
-              >
-                Mark all read
-              </button>
-            )}
-          </div>
+        <>
+          {/* Subtle mobile dark overlay behind the panel to separate from page content */}
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="fixed left-0 top-[61px] z-40 h-[calc(100dvh-61px)] w-screen bg-black/60 sm:hidden"
+          />
+
+          <div
+            role="menu"
+            aria-label="Notifications"
+            style={{ backgroundColor: "#0b140c" }}
+            className="pop-in fixed inset-x-3 top-[64px] z-50 w-auto rounded-xl border border-white/[0.14] bg-forest-900 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-2 pb-2 pt-0.5">
+              <span className="text-xs font-semibold text-white">
+                Notifications
+              </span>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAll}
+                    className="text-[11px] font-medium text-brand-400 hover:text-brand-300"
+                  >
+                    Mark all read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close notifications"
+                  className="rounded-md p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
 
           {unreadMessages > 0 && (
             <Link
@@ -142,7 +166,7 @@ export function NotificationBell() {
             </Link>
           )}
 
-          <div className="mt-1.5 max-h-72 space-y-1 overflow-y-auto">
+          <div className="mt-1.5 max-h-[min(60vh,18rem)] space-y-1 overflow-y-auto">
             {items.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 You&apos;re all caught up. New messages, replies, and followers
@@ -154,11 +178,10 @@ export function NotificationBell() {
                   key={item.id}
                   href={item.href || "/dashboard"}
                   onClick={() => handleMarkOne(item)}
-                  className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${
-                    item.is_read
-                      ? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-                      : "bg-brand-600/10 text-white hover:bg-brand-600/20"
-                  }`}
+                  className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${item.is_read
+                    ? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                    : "bg-brand-600/10 text-white hover:bg-brand-600/20"
+                    }`}
                 >
                   <span className="mt-0.5 shrink-0 text-brand-400">
                     {item.type === "follow" ? (
@@ -182,7 +205,8 @@ export function NotificationBell() {
               ))
             )}
           </div>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
