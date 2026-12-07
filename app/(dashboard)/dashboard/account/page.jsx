@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
+import { PushNotificationSettings } from "@/components/account/PushNotificationSettings";
 
 function ToggleRow({ id, label, description, checked, onChange }) {
   return (
@@ -565,6 +566,9 @@ export default function DashboardAccountPage() {
           <h2 className="text-sm font-semibold text-white">
             Notification Preferences
           </h2>
+          <div className="mt-3">
+            <PushNotificationSettings />
+          </div>
           <div className="mt-3 space-y-2.5">
             <ToggleRow
               id="notif-security"

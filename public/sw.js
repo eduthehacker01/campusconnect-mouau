@@ -29,6 +29,47 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Display server-sent Web Push alerts even when no app page is open.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data?.json() || {};
+  } catch {
+    payload = { title: "MOUAU Connect", body: event.data?.text() || "You have a new notification." };
+  }
+
+  const title = payload.title || "MOUAU Connect";
+  const href = typeof payload.href === "string" && payload.href.startsWith("/") && !payload.href.startsWith("//")
+    ? payload.href
+    : "/dashboard";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || "You have a new notification.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: payload.id ? `mouau-${payload.id}` : undefined,
+      data: { href },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawHref = event.notification.data?.href || "/dashboard";
+  const href = rawHref.startsWith("/") && !rawHref.startsWith("//") ? rawHref : "/dashboard";
+  const destination = new URL(href, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+      if (existing) {
+        existing.navigate(destination);
+        return existing.focus();
+      }
+      return self.clients.openWindow(destination);
+    })
+  );
+});
+
 // Network-first strategy so users always get fresh listings, messages & auth state
 self.addEventListener("fetch", (event) => {
   const { request } = event;

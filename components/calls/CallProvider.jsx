@@ -136,6 +136,19 @@ const VideoSvg = ({ off }) => (
     {off && <line x1="3" y1="3" x2="21" y2="21" />}
   </svg>
 );
+const SpeakerSvg = ({ on }) => (
+  <svg {...iconProps}>
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+    {on ? (
+      <>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </>
+    ) : (
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" opacity="0.45" />
+    )}
+  </svg>
+);
 
 /* ------------------------------ call overlay ------------------------------ */
 function CallOverlay({
@@ -144,6 +157,7 @@ function CallOverlay({
   withVideo,
   muted,
   camOff,
+  speakerOn,
   seconds,
   localStream,
   remoteStream,
@@ -152,16 +166,105 @@ function CallOverlay({
   onEnd,
   onToggleMute,
   onToggleCam,
+  onToggleSpeaker,
 }) {
   const remoteRef = useRef(null);
   const localRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const gainNodeRef = useRef(null);
+  const boostActiveRef = useRef(false);
 
   useEffect(() => {
     if (remoteRef.current) {
       remoteRef.current.srcObject = remoteStream || null;
+      remoteRef.current.volume = 1;
       remoteRef.current.play?.().catch(() => {});
     }
   }, [remoteStream, phase]);
+
+  // Apply Speaker boost (Web Audio GainNode + DynamicsCompressor + sink routing where supported)
+  useEffect(() => {
+    const videoEl = remoteRef.current;
+    if (!videoEl || !remoteStream) return;
+
+    const cleanupBoost = () => {
+      boostActiveRef.current = false;
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+        gainNodeRef.current = null;
+      }
+      if (videoEl) {
+        videoEl.muted = false;
+        videoEl.volume = 1;
+      }
+    };
+
+    if (!speakerOn) {
+      if (gainNodeRef.current && audioCtxRef.current) {
+        gainNodeRef.current.gain.value = 1.0;
+      }
+      cleanupBoost();
+      return;
+    }
+
+    // Attempt to route to speaker output device when browser supports setSinkId
+    if (typeof videoEl.setSinkId === "function" && navigator.mediaDevices?.enumerateDevices) {
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) => {
+          const outputs = devices.filter((d) => d.kind === "audiooutput");
+          const speakerDev = outputs.find((d) =>
+            /speaker|communications|default/i.test(d.label || "")
+          );
+          if (speakerDev?.deviceId) {
+            videoEl.setSinkId(speakerDev.deviceId).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Boost remote voice clarity & loudness with Web Audio API
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || remoteStream.getAudioTracks().length === 0) return;
+
+    try {
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(remoteStream);
+      const gain = ctx.createGain();
+      gain.gain.value = 2.2; // noticeably louder speaker output
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.15;
+
+      source.connect(gain);
+      gain.connect(compressor);
+      compressor.connect(ctx.destination);
+
+      audioCtxRef.current = ctx;
+      gainNodeRef.current = gain;
+
+      ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === "running" && videoEl) {
+            boostActiveRef.current = true;
+            // Mute the raw video element audio only after Web Audio is actively playing to prevent echo
+            videoEl.muted = true;
+          }
+        })
+        .catch(() => {
+          cleanupBoost();
+        });
+    } catch {
+      cleanupBoost();
+    }
+
+    return cleanupBoost;
+  }, [speakerOn, remoteStream]);
 
   useEffect(() => {
     if (localRef.current) localRef.current.srcObject = localStream || null;
@@ -200,11 +303,18 @@ function CallOverlay({
 
       {/* Header / identity */}
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
-        {!showRemoteVideo && (
-          <div className="flex h-28 w-28 items-center justify-center rounded-full bg-brand-600/25 text-3xl font-bold text-brand-200 ring-4 ring-brand-500/20">
-            {initials((peer?.name || "?").replace(/^@/, ""))}
-          </div>
-        )}
+        {!showRemoteVideo &&
+          (peer?.avatar_url ? (
+            <img
+              src={peer.avatar_url}
+              alt={peer?.name || "Caller"}
+              className="h-28 w-28 rounded-full object-cover ring-4 ring-brand-500/30 shadow-xl"
+            />
+          ) : (
+            <div className="flex h-28 w-28 items-center justify-center rounded-full bg-brand-600/25 text-3xl font-bold text-brand-200 ring-4 ring-brand-500/20">
+              {initials((peer?.name || "?").replace(/^@/, ""))}
+            </div>
+          ))}
         <h2 className="mt-5 text-xl font-semibold text-white drop-shadow">
           {peer?.name || "MOUAU member"}
         </h2>
@@ -257,17 +367,33 @@ function CallOverlay({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? "Unmute microphone" : "Mute microphone"}
-              className={`flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95 ${
+              title={muted ? "Unmute" : "Mute"}
+              className={`flex h-14 w-14 flex-col items-center justify-center rounded-full transition active:scale-95 ${
                 muted ? "bg-white text-forest-950" : "bg-white/15 text-white"
               }`}
             >
               <MicSvg off={muted} />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSpeaker}
+              aria-label={speakerOn ? "Turn speaker off" : "Turn speaker on"}
+              aria-pressed={speakerOn}
+              title={speakerOn ? "Speaker On" : "Speaker"}
+              className={`flex h-14 w-14 flex-col items-center justify-center rounded-full transition active:scale-95 ${
+                speakerOn
+                  ? "bg-white text-forest-950 ring-2 ring-brand-400"
+                  : "bg-white/15 text-white"
+              }`}
+            >
+              <SpeakerSvg on={speakerOn} />
             </button>
             {withVideo && (
               <button
                 type="button"
                 onClick={onToggleCam}
                 aria-label={camOff ? "Turn camera on" : "Turn camera off"}
+                title={camOff ? "Camera Off" : "Camera"}
                 className={`flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95 ${
                   camOff ? "bg-white text-forest-950" : "bg-white/15 text-white"
                 }`}
@@ -301,6 +427,7 @@ export function CallProvider({ children }) {
   const [withVideo, setWithVideo] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -328,6 +455,7 @@ export function CallProvider({ children }) {
     id: user?.id,
     name: profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member",
     username: profile?.username || user?.user_metadata?.username || null,
+    avatar_url: profile?.avatar_url || null,
   };
 
   const setPhase = useCallback((p) => {
@@ -420,6 +548,7 @@ export function CallProvider({ children }) {
       setPeer(null);
       setMuted(false);
       setCamOff(false);
+      setSpeakerOn(false);
       setSeconds(0);
       setPhase("idle");
       if (notice) showToast(notice);
@@ -589,6 +718,7 @@ export function CallProvider({ children }) {
             id: meRef.current.id,
             name: meRef.current.name,
             username: meRef.current.username,
+            avatar_url: meRef.current.avatar_url || null,
           },
           video,
           offer: { type: bundledOffer.type, sdp: bundledOffer.sdp },
@@ -668,6 +798,14 @@ export function CallProvider({ children }) {
     localRef.current?.getVideoTracks().forEach((t) => (t.enabled = !next));
     setCamOff(next);
   }, [camOff]);
+
+  const toggleSpeaker = useCallback(() => {
+    setSpeakerOn((prev) => {
+      const next = !prev;
+      showToast(next ? "Speaker on (boosted audio)" : "Speaker off");
+      return next;
+    });
+  }, [showToast]);
 
   /* ---- signal handlers (kept in a ref so the subscription never goes stale) ---- */
   handlersRef.current = {
@@ -782,6 +920,7 @@ export function CallProvider({ children }) {
           withVideo={withVideo}
           muted={muted}
           camOff={camOff}
+          speakerOn={speakerOn}
           seconds={seconds}
           localStream={localStream}
           remoteStream={remoteStream}
@@ -790,6 +929,7 @@ export function CallProvider({ children }) {
           onEnd={endCall}
           onToggleMute={toggleMute}
           onToggleCam={toggleCam}
+          onToggleSpeaker={toggleSpeaker}
         />
       )}
     </CallContext.Provider>
