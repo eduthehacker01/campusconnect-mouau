@@ -16,6 +16,7 @@ import {
 } from "@/lib/data/datingClient";
 import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
 import { DatingChat } from "@/components/dating/DatingChat";
+import { DatingAreaMap } from "@/components/dating/DatingAreaMap";
 import {
   DatingDiscover,
   DatingLikedYou,
@@ -378,6 +379,7 @@ export function DatingExperience() {
 
   const tabs = [
     { id: "discover", label: "Discover" },
+    { id: "map", label: "Map" },
     {
       id: "liked-you",
       label:
@@ -447,6 +449,28 @@ export function DatingExperience() {
 
       {tab === "discover" && (
         <DatingDiscover
+          me={state.profile}
+          userId={user.id}
+          isPremium={isPremium}
+          likesLeft={likesLeft}
+          showToast={showToast}
+          onLikeSent={() =>
+            setState((s) =>
+              s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
+            )
+          }
+          onMatch={(matchData) => {
+            setNewMatch(matchData);
+            setRefreshKey((k) => k + 1);
+          }}
+          onOpenUpgrade={(reason) =>
+            setUpgradeModal({ open: true, reason: reason || "" })
+          }
+        />
+      )}
+
+      {tab === "map" && (
+        <DatingAreaMap
           me={state.profile}
           userId={user.id}
           isPremium={isPremium}
