@@ -26,9 +26,17 @@ export function useCall() {
 
 function buildIceServers() {
   const servers = [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+    {
+      urls: [
+        "stun:stun.l.google.com:19302",
+        "stun:stun1.l.google.com:19302",
+        "stun:stun2.l.google.com:19302",
+        "stun:stun.relay.metered.ca:80",
+      ],
+    },
   ];
-  // Optional TURN relay (recommended for mobile networks). See docs/CALLS.md.
+
+  // Custom TURN relay from env (recommended for production scale)
   const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
   if (turnUrl) {
     servers.push({
@@ -36,6 +44,25 @@ function buildIceServers() {
       username: process.env.NEXT_PUBLIC_TURN_USERNAME,
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
     });
+  } else {
+    // Public OpenRelay TURN fallback so calls traverse mobile carrier NAT (MTN/Airtel/Glo/Wi-Fi)
+    servers.push(
+      {
+        urls: "turn:openrelay.metered.ca:80",
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443",
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443?transport=tcp",
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      }
+    );
   }
   return servers;
 }
@@ -264,8 +291,11 @@ export function CallProvider({ children }) {
   const roleRef = useRef(null); // caller | callee
   const pcRef = useRef(null);
   const localRef = useRef(null);
+  const remoteMediaRef = useRef(null);
   const offerRef = useRef(null);
   const pendingIceRef = useRef([]);
+  const localIceRef = useRef([]);
+  const inviteSentRef = useRef(false);
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
   const connectedRef = useRef(false);
@@ -339,7 +369,10 @@ export function CallProvider({ children }) {
       }
       localRef.current?.getTracks().forEach((t) => t.stop());
       localRef.current = null;
+      remoteMediaRef.current = null;
       pendingIceRef.current = [];
+      localIceRef.current = [];
+      inviteSentRef.current = false;
       offerRef.current = null;
       connectedRef.current = false;
       roleRef.current = null;
@@ -386,23 +419,60 @@ export function CallProvider({ children }) {
   /* ---- peer connection ---- */
   const createPeerConnection = useCallback(
     (peerId) => {
-      const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
+      const pc = new RTCPeerConnection({
+        iceServers: buildIceServers(),
+        iceCandidatePoolSize: 10,
+      });
+
+      const markConnected = () => {
+        if (connectedRef.current) return;
+        connectedRef.current = true;
+        clearTimeout(ringTimerRef.current);
+        setPhase("active");
+        if (!tickRef.current) {
+          tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+        }
+      };
 
       pc.onicecandidate = (e) => {
-        if (e.candidate) signal(peerId, "ice", { candidate: e.candidate.toJSON() });
+        if (!e.candidate) return;
+        const candidateJson = e.candidate.toJSON();
+        localIceRef.current.push(candidateJson);
+        // Only send immediately once invite has been dispatched (or if we are the callee)
+        if (roleRef.current === "callee" || inviteSentRef.current) {
+          signal(peerId, "ice", { candidate: candidateJson });
+        }
       };
+
       pc.ontrack = (e) => {
-        if (e.streams?.[0]) setRemoteStream(e.streams[0]);
+        if (e.streams?.[0]) {
+          remoteMediaRef.current = e.streams[0];
+          setRemoteStream(e.streams[0]);
+        } else if (e.track) {
+          if (!remoteMediaRef.current) {
+            remoteMediaRef.current = new MediaStream();
+          }
+          remoteMediaRef.current.addTrack(e.track);
+          setRemoteStream(new MediaStream(remoteMediaRef.current.getTracks()));
+        }
       };
+
+      pc.oniceconnectionstatechange = () => {
+        const s = pc.iceConnectionState;
+        if (s === "connected" || s === "completed") {
+          markConnected();
+        } else if (s === "failed") {
+          finishRef.current(
+            "The call could not connect. Check your network and try again.",
+            { notify: true }
+          );
+        }
+      };
+
       pc.onconnectionstatechange = () => {
         const state = pc.connectionState;
         if (state === "connected") {
-          connectedRef.current = true;
-          clearTimeout(ringTimerRef.current);
-          setPhase("active");
-          if (!tickRef.current) {
-            tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-          }
+          markConnected();
         } else if (state === "failed") {
           finishRef.current(
             "The call could not connect. Check your network and try again.",
@@ -482,6 +552,12 @@ export function CallProvider({ children }) {
           offer: { type: offer.type, sdp: offer.sdp },
         });
         if (!ok) throw new Error("signal-failed");
+        inviteSentRef.current = true;
+
+        // Flush any ICE candidates already gathered before invite completed
+        for (const c of localIceRef.current) {
+          signal(target.id, "ice", { candidate: c });
+        }
 
         ringTimerRef.current = setTimeout(
           () => finishRef.current("No answer.", { missed: true }),
@@ -585,6 +661,10 @@ export function CallProvider({ children }) {
         clearTimeout(ringTimerRef.current);
         setPhase("connecting");
         await flushPendingIce();
+        // Replay gathered caller ICE candidates so the callee never misses early ones
+        for (const c of localIceRef.current) {
+          signal(peerRef.current.id, "ice", { candidate: c });
+        }
       } catch {
         finishRef.current("The call could not connect.", { notify: true });
       }

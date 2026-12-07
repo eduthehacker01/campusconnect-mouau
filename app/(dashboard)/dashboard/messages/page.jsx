@@ -8,6 +8,7 @@ import {
   fetchDirectMessages,
   sendDirectMessage,
   markMessageRead,
+  markViewOnceOpened,
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
@@ -132,6 +133,7 @@ function MessagesContent() {
   const fileInputRef = useRef(null);
   const photoInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -442,7 +444,15 @@ function MessagesContent() {
   };
 
   /* ---------- photos, files and voice notes ---------- */
-  const sendAttachment = async ({ blob, name, kind, duration = null, fallbackExt }) => {
+  const sendAttachment = async ({
+    blob,
+    name,
+    kind,
+    duration = null,
+    viewOnce = false,
+    caption = "",
+    fallbackExt,
+  }) => {
     if (!currentConversation || uploading) return;
     setSendError("");
 
@@ -451,8 +461,13 @@ function MessagesContent() {
       return setSendError("You cannot message yourself.");
     }
 
-    const label =
-      kind === "file" ? `📎 ${name}` : ATTACHMENT_LABELS[kind];
+    const defaultLabel =
+      kind === "file"
+        ? `📎 ${name}`
+        : kind === "image" && viewOnce
+        ? ATTACHMENT_LABELS.view_once_image
+        : ATTACHMENT_LABELS[kind];
+    const label = caption.trim() || defaultLabel;
     const senderName =
       profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
     const senderUsername = profile?.username || user?.user_metadata?.username || null;
@@ -474,6 +489,8 @@ function MessagesContent() {
         attachment_type: kind,
         attachment_name: name,
         attachment_duration: duration,
+        is_view_once: Boolean(viewOnce),
+        view_once_opened: false,
         is_read: false,
         created_at: new Date().toISOString(),
         _optimistic: true,
@@ -498,32 +515,67 @@ function MessagesContent() {
       recipientUsername: cleanTo,
       recipientName: currentConversation.name || cleanTo,
       body: label,
-      attachment: { url, type: kind, name, duration },
+      attachment: { url, type: kind, name, duration, viewOnce },
     });
     setUploading(false);
 
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       return setSendError(
-        /attachment_/.test(error)
-          ? "Sharing media is not switched on yet. Run the chat media SQL (015) in Supabase."
+        /attachment_|is_view_once/.test(error)
+          ? "Please run the latest chat SQL migration in Supabase to enable this feature."
           : error
       );
     }
     setMessages((prev) => prev.map((m) => (m.id === tempId ? message : m)));
   };
 
-  const handlePickedFile = (e, preferImage) => {
+  const handlePickedFile = (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     const isImage = file.type.startsWith("image/");
+    if (isImage) {
+      // Open preview tray so user can tap "View once" before sending
+      setPendingPhoto({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        viewOnce: false,
+      });
+      return;
+    }
     sendAttachment({
       blob: file,
-      name: file.name || (isImage ? "photo.jpg" : "file"),
-      kind: isImage ? "image" : "file",
-      fallbackExt: isImage ? "jpg" : "bin",
+      name: file.name || "file",
+      kind: "file",
+      fallbackExt: "bin",
     });
+  };
+
+  const handleSendPendingPhoto = async () => {
+    if (!pendingPhoto) return;
+    const { file, viewOnce } = pendingPhoto;
+    const caption = draft;
+    setPendingPhoto(null);
+    setDraft("");
+    await sendAttachment({
+      blob: file,
+      name: file.name || "photo.jpg",
+      kind: "image",
+      viewOnce,
+      caption,
+      fallbackExt: "jpg",
+    });
+  };
+
+  const handleViewOnceOpened = async (msg) => {
+    if (!user?.id || !msg?.id) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id ? { ...m, view_once_opened: true, is_read: true } : m
+      )
+    );
+    await markViewOnceOpened(msg.id, user.id);
   };
 
   const handleMicToggle = async () => {
@@ -1083,7 +1135,11 @@ function MessagesContent() {
                                 : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
                             }`}
                           >
-                            <MessageAttachment msg={msg} isMe={isMe} />
+                            <MessageAttachment
+                              msg={msg}
+                              isMe={isMe}
+                              onViewOnceOpened={handleViewOnceOpened}
+                            />
                             {!isPlaceholderBody(msg) && (
                               <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
                                 {msg.body}
@@ -1120,6 +1176,67 @@ function MessagesContent() {
                 >
                   <AlertIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>{sendError}</span>
+                </div>
+              )}
+
+              {/* Pending Photo Preview with WhatsApp-Style View Once Toggle */}
+              {pendingPhoto && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.08] bg-forest-900/95 px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={pendingPhoto.previewUrl}
+                      alt="Selected photo preview"
+                      className="h-12 w-12 shrink-0 rounded-lg border border-white/15 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {pendingPhoto.viewOnce ? "View once photo" : "Ready to send"}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {pendingPhoto.viewOnce
+                          ? "Disappears after recipient opens it once"
+                          : "Tap ① to make this a view-once photo"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingPhoto((p) =>
+                          p ? { ...p, viewOnce: !p.viewOnce } : null
+                        )
+                      }
+                      aria-pressed={pendingPhoto.viewOnce}
+                      title="Toggle View Once"
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                        pendingPhoto.viewOnce
+                          ? "bg-brand-600 text-white ring-1 ring-brand-400"
+                          : "border border-white/15 bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
+                      }`}
+                    >
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] font-bold">
+                        1
+                      </span>
+                      <span>View once</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingPhoto(null)}
+                      className="rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendPendingPhoto}
+                      disabled={uploading}
+                      className="btn-primary px-3.5 py-1.5"
+                    >
+                      {uploading ? "Sending…" : "Send"}
+                    </button>
+                  </div>
                 </div>
               )}
 

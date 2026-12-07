@@ -1,31 +1,333 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const ATTACHMENT_LABELS = {
   image: "📷 Photo",
+  view_once_image: "① Photo",
   audio: "🎤 Voice note",
 };
 
+const PLAYBACK_SPEEDS = [1, 1.5, 2, 0.5];
+
+// Deterministic waveform heights (looks like a real WhatsApp voice note)
+const WAVE_BARS = [
+  32, 58, 42, 78, 92, 60, 38, 72, 95, 52, 40, 84,
+  68, 46, 88, 74, 36, 64, 90, 56, 44, 70, 50, 34,
+];
+
 function formatDuration(sec) {
-  if (!sec && sec !== 0) return "";
-  const m = Math.floor(sec / 60);
-  const s = String(sec % 60).padStart(2, "0");
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const rounded = Math.floor(sec);
+  const m = Math.floor(rounded / 60);
+  const s = String(rounded % 60).padStart(2, "0");
   return `${m}:${s}`;
 }
 
 /** True when the message body is just an auto-generated label for an attachment. */
 export function isPlaceholderBody(msg) {
   if (!msg?.attachment_url) return false;
-  if (msg.attachment_type === "image") return msg.body === ATTACHMENT_LABELS.image;
+  if (msg.attachment_type === "image") {
+    return (
+      msg.body === ATTACHMENT_LABELS.image ||
+      msg.body === ATTACHMENT_LABELS.view_once_image
+    );
+  }
   if (msg.attachment_type === "audio") return msg.body === ATTACHMENT_LABELS.audio;
   return msg.body === `📎 ${msg.attachment_name}`;
 }
 
-export function MessageAttachment({ msg, isMe }) {
+/* ---------------- Custom WhatsApp-style Voice Note Player ---------------- */
+function VoiceNotePlayer({ src, initialDuration, isMe }) {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(
+    Number.isFinite(initialDuration) && initialDuration > 0 ? initialDuration : 0
+  );
+  const [speedIdx, setSpeedIdx] = useState(0);
+
+  const speed = PLAYBACK_SPEEDS[speedIdx];
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const onLoaded = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration);
+      }
+    };
+    const onTime = () => setCurrentTime(audio.currentTime || 0);
+    const onEnded = () => {
+      setPlaying(false);
+      setCurrentTime(0);
+    };
+    const onPause = () => setPlaying(false);
+    const onPlay = () => setPlaying(true);
+
+    audio.addEventListener("loadedmetadata", onLoaded);
+    audio.addEventListener("durationchange", onLoaded);
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("play", onPlay);
+    return () => {
+      audio.removeEventListener("loadedmetadata", onLoaded);
+      audio.removeEventListener("durationchange", onLoaded);
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("play", onPlay);
+    };
+  }, []);
+
+  const togglePlay = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+    } else {
+      audio.playbackRate = speed;
+      try {
+        await audio.play();
+      } catch {}
+    }
+  };
+
+  const cycleSpeed = () => {
+    const nextIdx = (speedIdx + 1) % PLAYBACK_SPEEDS.length;
+    setSpeedIdx(nextIdx);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = PLAYBACK_SPEEDS[nextIdx];
+    }
+  };
+
+  const handleSeek = (barIdx) => {
+    const audio = audioRef.current;
+    const total = duration || initialDuration || 0;
+    if (!audio || total <= 0) return;
+    const nextTime = ((barIdx + 0.5) / WAVE_BARS.length) * total;
+    audio.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
+
+  const totalSec = duration || initialDuration || 0;
+  const progress = totalSec > 0 ? Math.min(1, currentTime / totalSec) : 0;
+  const activeBars = Math.round(progress * WAVE_BARS.length);
+
+  return (
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="mb-1 flex min-w-[225px] max-w-[270px] select-none items-center gap-2.5 py-0.5"
+    >
+      {/* Hidden audio element — no browser controls, no volume bar, no download */}
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        controlsList="nodownload noplaybackrate"
+        className="hidden"
+      />
+
+      {/* Play / Pause Button */}
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={playing ? "Pause voice note" : "Play voice note"}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+          isMe
+            ? "bg-white/20 text-white hover:bg-white/30"
+            : "bg-brand-600 text-white hover:bg-brand-500"
+        }`}
+      >
+        {playing ? (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 translate-x-[1px]"
+            fill="currentColor"
+          >
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+        )}
+      </button>
+
+      {/* Waveform + Time */}
+      <div className="min-w-0 flex-1">
+        <div
+          className="flex h-7 items-center gap-[2.5px]"
+          role="slider"
+          aria-label="Voice note progress"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(totalSec)}
+          aria-valuenow={Math.round(currentTime)}
+        >
+          {WAVE_BARS.map((heightPct, idx) => {
+            const filled = idx < activeBars;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleSeek(idx)}
+                tabIndex={-1}
+                aria-label={`Seek to ${Math.round(((idx + 1) / WAVE_BARS.length) * 100)}%`}
+                className="flex h-full flex-1 items-center justify-center"
+              >
+                <span
+                  style={{ height: `${heightPct}%` }}
+                  className={`w-[2.5px] rounded-full transition-colors ${
+                    filled
+                      ? isMe
+                        ? "bg-white"
+                        : "bg-brand-400"
+                      : isMe
+                      ? "bg-white/35"
+                      : "bg-white/25"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-0.5 flex items-center justify-between">
+          <span
+            className={`text-[10px] font-medium tabular-nums ${
+              isMe ? "text-white/80" : "text-slate-400"
+            }`}
+          >
+            {playing || currentTime > 0
+              ? formatDuration(currentTime)
+              : formatDuration(totalSec)}
+          </span>
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            aria-label={`Playback speed ${speed}x. Tap to change.`}
+            title="Change playback speed"
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition active:scale-95 ${
+              isMe
+                ? "bg-black/20 text-white hover:bg-black/30"
+                : "bg-white/[0.08] text-brand-300 hover:bg-white/[0.15]"
+            }`}
+          >
+            {speed}x
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------- View Once Circle-1 Badge Icon --------------------- */
+function ViewOnceIcon({ opened = false, className = "h-4 w-4" }) {
+  if (opened) {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className={className}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeDasharray="3 3"
+      >
+        <circle cx="12" cy="12" r="9" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v8M10 10l2-2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/* -------------------------- Main Attachment View ------------------------- */
+export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   const [lightbox, setLightbox] = useState(false);
+  const [viewingOnce, setViewingOnce] = useState(false);
+
   if (!msg?.attachment_url) return null;
 
+  /* ---------- View Once Photo (WhatsApp style) ---------- */
+  if (msg.attachment_type === "image" && msg.is_view_once) {
+    const opened = Boolean(msg.view_once_opened);
+
+    const handleOpenOnce = () => {
+      if (isMe || opened) return;
+      setViewingOnce(true);
+      onViewOnceOpened?.(msg);
+    };
+
+    return (
+      <>
+        <button
+          type="button"
+          onClick={handleOpenOnce}
+          disabled={isMe || opened}
+          className={`mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition ${
+            opened
+              ? isMe
+                ? "cursor-default bg-black/15 text-white/65"
+                : "cursor-default bg-white/[0.04] text-slate-400"
+              : isMe
+              ? "cursor-default bg-black/20 text-white"
+              : "bg-brand-600/20 text-brand-200 ring-1 ring-inset ring-brand-500/35 hover:bg-brand-600/30 active:scale-[0.98]"
+          }`}
+        >
+          <ViewOnceIcon opened={opened} className="h-4 w-4 shrink-0" />
+          <span>
+            {opened
+              ? "Opened"
+              : isMe
+              ? "Photo (View once)"
+              : "Photo · Tap to view once"}
+          </span>
+        </button>
+
+        {viewingOnce && (
+          <div
+            role="dialog"
+            aria-label="View once photo"
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed inset-0 z-[98] flex flex-col items-center justify-center bg-black/95 p-4 select-none"
+          >
+            <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white">
+                <ViewOnceIcon className="h-3.5 w-3.5 text-brand-400" />
+                <span>View once photo</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewingOnce(false)}
+                aria-label="Close photo"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                ✕
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={msg.attachment_url}
+              alt="View once photo"
+              draggable={false}
+              className="max-h-[82dvh] max-w-full rounded-lg object-contain"
+            />
+            <p className="mt-4 text-[11px] text-slate-400">
+              This photo will disappear once you close it.
+            </p>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  /* ---------- Normal Photo ---------- */
   if (msg.attachment_type === "image") {
     return (
       <>
@@ -56,39 +358,32 @@ export function MessageAttachment({ msg, isMe }) {
               alt={msg.attachment_name || "Shared photo"}
               className="max-h-full max-w-full rounded-lg object-contain"
             />
-            <a
-              href={msg.attachment_url}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-6 rounded-full bg-white/15 px-4 py-2 text-xs font-medium text-white backdrop-blur"
+            <button
+              type="button"
+              onClick={() => setLightbox(false)}
+              aria-label="Close preview"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
             >
-              Open original
-            </a>
+              ✕
+            </button>
           </div>
         )}
       </>
     );
   }
 
+  /* ---------- Voice Note ---------- */
   if (msg.attachment_type === "audio") {
     return (
-      <div className="mb-1 flex min-w-[210px] items-center gap-2">
-        <audio
-          controls
-          preload="metadata"
-          src={msg.attachment_url}
-          className="h-9 w-full max-w-[240px]"
-        />
-        {msg.attachment_duration != null && (
-          <span className={`text-[10px] ${isMe ? "text-white/75" : "text-slate-400"}`}>
-            {formatDuration(msg.attachment_duration)}
-          </span>
-        )}
-      </div>
+      <VoiceNotePlayer
+        src={msg.attachment_url}
+        initialDuration={msg.attachment_duration}
+        isMe={isMe}
+      />
     );
   }
 
+  /* ---------- Document / File ---------- */
   return (
     <a
       href={msg.attachment_url}
@@ -104,7 +399,7 @@ export function MessageAttachment({ msg, isMe }) {
       </span>
       <span className="min-w-0">
         <span className="block truncate">{msg.attachment_name || "File"}</span>
-        <span className="block text-[10px] opacity-70">Tap to download</span>
+        <span className="block text-[10px] opacity-70">Tap to open</span>
       </span>
     </a>
   );
