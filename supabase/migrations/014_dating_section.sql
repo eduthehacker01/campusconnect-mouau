@@ -199,7 +199,9 @@ create policy "Delete own dating photos"
   using (bucket_id = 'dating-photos' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- 10. Explicit grants (required on this Supabase project alongside RLS)
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant all on public.dating_access to service_role;
+grant all on public.dating_payments to service_role;
 grant select on public.dating_access to authenticated;
 grant select on public.dating_payments to authenticated;
 grant select, insert, update, delete on public.dating_profiles to authenticated;
