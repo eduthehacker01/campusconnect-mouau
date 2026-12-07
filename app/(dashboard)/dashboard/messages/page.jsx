@@ -24,6 +24,7 @@ import {
   resolveUserIdByUsername,
   uploadChatMedia,
 } from "@/lib/data/chatMediaClient";
+import { EnablePushBanner } from "@/components/chat/EnablePushBanner";
 import {
   AlertIcon,
   CloseIcon,
@@ -724,6 +725,9 @@ function MessagesContent() {
           <span>New Chat</span>
         </button>
       </div>
+
+      {/* 1-tap Background Pop-up Notification Opt-in */}
+      <EnablePushBanner />
 
       {/* Load Error Banner */}
       {loadError && (
