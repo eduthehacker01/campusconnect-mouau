@@ -1310,18 +1310,18 @@ function MessagesContent() {
                           p ? { ...p, viewOnce: !p.viewOnce } : null
                         )
                       }
+                      aria-label="Toggle view once"
                       aria-pressed={pendingPhoto.viewOnce}
                       title="Toggle View Once"
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
                         pendingPhoto.viewOnce
                           ? "bg-brand-600 text-white ring-1 ring-brand-400"
                           : "border border-white/15 bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
                       }`}
                     >
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] font-bold">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[11px] font-bold">
                         1
                       </span>
-                      <span>View once</span>
                     </button>
                     <button
                       type="button"
