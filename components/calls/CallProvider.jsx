@@ -31,7 +31,7 @@ function buildIceServers() {
         "stun:stun.l.google.com:19302",
         "stun:stun1.l.google.com:19302",
         "stun:stun2.l.google.com:19302",
-        "stun:stun.relay.metered.ca:80",
+        "stun:stun.cloudflare.com:3478",
       ],
     },
   ];
@@ -45,7 +45,7 @@ function buildIceServers() {
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
     });
   } else {
-    // Public OpenRelay TURN fallback so calls traverse mobile carrier NAT (MTN/Airtel/Glo/Wi-Fi)
+    // Public OpenRelay TURN fallback for symmetric NAT / mobile carriers
     servers.push(
       {
         urls: "turn:openrelay.metered.ca:80",
@@ -65,6 +65,26 @@ function buildIceServers() {
     );
   }
   return servers;
+}
+
+/**
+ * Wait briefly (up to timeoutMs) for ICE gathering to finish so pc.localDescription.sdp
+ * already contains all STUN/TURN candidates in a single message (avoids Realtime rate limits).
+ */
+function waitForIceGathering(pc, timeoutMs = 2500) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      pc.removeEventListener("icegatheringstatechange", onState);
+      resolve();
+    };
+    const onState = () => {
+      if (pc.iceGatheringState === "complete") done();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    pc.addEventListener("icegatheringstatechange", onState);
+  });
 }
 
 function getMedia(video) {
@@ -320,12 +340,30 @@ export function CallProvider({ children }) {
     const supabase = getSupabaseBrowserClient();
     const key = `calls:${userId}`;
     const cached = channelsRef.current.get(key);
-    if (cached) return cached.ready;
-    const channel = supabase.channel(key);
+    if (cached && cached.channel?.state !== "closed" && cached.channel?.state !== "errored") {
+      return cached.ready;
+    }
+    if (cached?.channel) {
+      try {
+        supabase.removeChannel(cached.channel);
+      } catch {}
+      channelsRef.current.delete(key);
+    }
+    const channel = supabase.channel(key, {
+      config: { broadcast: { ack: false, self: false } },
+    });
     const ready = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        channelsRef.current.delete(key);
+        reject(new Error("TIMED_OUT"));
+      }, 8000);
       channel.subscribe((status) => {
-        if (status === "SUBSCRIBED") resolve(channel);
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timeout);
+          resolve(channel);
+        }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          clearTimeout(timeout);
           channelsRef.current.delete(key);
           reject(new Error(status));
         }
@@ -541,7 +579,11 @@ export function CallProvider({ children }) {
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
+        // Bundle all gathered STUN/TURN candidates into the offer SDP
+        await waitForIceGathering(pc, 2500);
+        if (phaseRef.current !== "calling") return;
 
+        const bundledOffer = pc.localDescription || offer;
         const ok = await signal(target.id, "invite", {
           caller: {
             id: meRef.current.id,
@@ -549,18 +591,13 @@ export function CallProvider({ children }) {
             username: meRef.current.username,
           },
           video,
-          offer: { type: offer.type, sdp: offer.sdp },
+          offer: { type: bundledOffer.type, sdp: bundledOffer.sdp },
         });
         if (!ok) throw new Error("signal-failed");
         inviteSentRef.current = true;
 
-        // Flush any ICE candidates already gathered before invite completed
-        for (const c of localIceRef.current) {
-          signal(target.id, "ice", { candidate: c });
-        }
-
         ringTimerRef.current = setTimeout(
-          () => finishRef.current("No answer.", { missed: true }),
+          () => finishRef.current("No answer. Make sure they have MOUAU Connect open.", { missed: true }),
           RING_TIMEOUT_MS
         );
       } catch (e) {
@@ -594,7 +631,12 @@ export function CallProvider({ children }) {
       await flushPendingIce();
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await signal(p.id, "answer", { answer: { type: answer.type, sdp: answer.sdp } });
+      // Bundle all gathered STUN/TURN candidates into the answer SDP
+      await waitForIceGathering(pc, 2500);
+      const bundledAnswer = pc.localDescription || answer;
+      await signal(p.id, "answer", {
+        answer: { type: bundledAnswer.type, sdp: bundledAnswer.sdp },
+      });
     } catch (e) {
       signal(p.id, "decline");
       resetCall(mediaErrorMessage(e));
@@ -661,10 +703,6 @@ export function CallProvider({ children }) {
         clearTimeout(ringTimerRef.current);
         setPhase("connecting");
         await flushPendingIce();
-        // Replay gathered caller ICE candidates so the callee never misses early ones
-        for (const c of localIceRef.current) {
-          signal(peerRef.current.id, "ice", { candidate: c });
-        }
       } catch {
         finishRef.current("The call could not connect.", { notify: true });
       }
