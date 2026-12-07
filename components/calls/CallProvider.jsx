@@ -137,6 +137,49 @@ async function getMedia(video) {
   }
 }
 
+/** Acquire a single HD camera track for upgrading an active voice call to video */
+async function getCameraTrack() {
+  const applyDetailHint = (stream) => {
+    const track = stream.getVideoTracks()[0] || null;
+    if (track) {
+      try {
+        if ("contentHint" in track) track.contentHint = "detail";
+      } catch {}
+    }
+    return track;
+  };
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1920, min: 720 },
+        height: { ideal: 1080, min: 480 },
+        frameRate: { ideal: 30, max: 30 },
+      },
+    });
+    return applyDetailHint(s);
+  } catch {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+        },
+      });
+      return applyDetailHint(s);
+    } catch {
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user" },
+      });
+      return applyDetailHint(s);
+    }
+  }
+}
+
 /** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
 async function boostVideoSender(pc) {
   if (!pc?.getSenders) return;
@@ -317,6 +360,7 @@ function CallOverlay({
   onEnd,
   onToggleMute,
   onToggleCam,
+  onUpgradeToVideo,
   onToggleSpeaker,
 }) {
   const remoteAudioRef = useRef(null);
@@ -701,19 +745,31 @@ function CallOverlay({
             >
               <SpeakerSvg on={speakerOn} />
             </button>
-            {withVideo && (
-              <button
-                type="button"
-                onClick={onToggleCam}
-                aria-label={camOff ? "Turn camera on" : "Turn camera off"}
-                title={camOff ? "Camera Off" : "Camera"}
-                className={`flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95 ${
-                  camOff ? "bg-white text-forest-950" : "bg-white/15 text-white"
-                }`}
-              >
-                <VideoSvg off={camOff} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={withVideo ? onToggleCam : onUpgradeToVideo}
+              aria-label={
+                withVideo
+                  ? camOff
+                    ? "Turn camera on"
+                    : "Turn camera off"
+                  : "Switch to video call"
+              }
+              title={
+                withVideo
+                  ? camOff
+                    ? "Camera Off"
+                    : "Camera"
+                  : "Switch to video call"
+              }
+              className={`flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95 ${
+                withVideo && camOff
+                  ? "bg-white text-forest-950"
+                  : "bg-white/15 text-white hover:bg-white/25"
+              }`}
+            >
+              <VideoSvg off={!withVideo || camOff} />
+            </button>
             <button
               type="button"
               onClick={onEnd}
@@ -1149,6 +1205,52 @@ export function CallProvider({ children }) {
     });
   }, [showToast]);
 
+  const upgradeToVideo = useCallback(async () => {
+    const pc = pcRef.current;
+    const p = peerRef.current;
+    if (videoRef.current) return;
+    if (!pc || !p?.id || phaseRef.current !== "active") {
+      showToast("Wait for the call to connect before switching to video.");
+      return;
+    }
+
+    try {
+      const videoTrack = await getCameraTrack();
+      if (!videoTrack) {
+        showToast("Could not access camera.");
+        return;
+      }
+
+      const existingTracks = localRef.current ? localRef.current.getTracks() : [];
+      const nextLocal = new MediaStream([...existingTracks, videoTrack]);
+      localRef.current = nextLocal;
+      setLocalStream(nextLocal);
+
+      pc.addTrack(videoTrack, nextLocal);
+      await boostVideoSender(pc);
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await waitForIceGathering(pc, 1500);
+
+      const bundledOffer = pc.localDescription || offer;
+      await signal(p.id, "renegotiate", {
+        video: true,
+        offer: {
+          type: bundledOffer.type,
+          sdp: enhanceVideoSdp(bundledOffer.sdp),
+        },
+      });
+
+      videoRef.current = true;
+      setWithVideo(true);
+      setCamOff(false);
+      showToast("Switched to video call");
+    } catch (e) {
+      showToast(mediaErrorMessage(e));
+    }
+  }, [showToast, signal]);
+
   /* ---- signal handlers (kept in a ref so the subscription never goes stale) ---- */
   handlersRef.current = {
     invite: (payload) => {
@@ -1217,6 +1319,55 @@ export function CallProvider({ children }) {
       if (payload.from !== peerRef.current?.id) return;
       resetCall("They are on another call.");
     },
+    renegotiate: async (payload) => {
+      const pc = pcRef.current;
+      const p = peerRef.current;
+      if (!pc || !p?.id || payload.from !== p.id || !payload?.offer?.sdp) return;
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.offer));
+        let gotCam = Boolean(localRef.current?.getVideoTracks().length);
+        if (payload.video && !gotCam) {
+          try {
+            const videoTrack = await getCameraTrack();
+            if (videoTrack) {
+              const existingTracks = localRef.current ? localRef.current.getTracks() : [];
+              const nextLocal = new MediaStream([...existingTracks, videoTrack]);
+              localRef.current = nextLocal;
+              setLocalStream(nextLocal);
+              pc.addTrack(videoTrack, nextLocal);
+              gotCam = true;
+            }
+          } catch {
+            // Continue even if peer denies camera so they can still view incoming video
+          }
+        }
+        if (payload.video) {
+          await boostVideoSender(pc);
+          videoRef.current = true;
+          setWithVideo(true);
+          setCamOff(!gotCam);
+        }
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitForIceGathering(pc, 1500);
+        const bundledAnswer = pc.localDescription || answer;
+        await signal(p.id, "renegotiate-answer", {
+          answer: {
+            type: bundledAnswer.type,
+            sdp: payload.video ? enhanceVideoSdp(bundledAnswer.sdp) : bundledAnswer.sdp,
+          },
+        });
+        if (payload.video) showToast("Switched to video call");
+      } catch {}
+    },
+    "renegotiate-answer": async (payload) => {
+      const pc = pcRef.current;
+      if (!pc || payload.from !== peerRef.current?.id || !payload?.answer?.sdp) return;
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.answer));
+        if (videoRef.current) await boostVideoSender(pc);
+      } catch {}
+    },
   };
 
   /* ---- listen for calls addressed to me, on every page ---- */
@@ -1226,7 +1377,16 @@ export function CallProvider({ children }) {
     if (!supabase) return;
 
     const channel = supabase.channel(`calls:${user.id}`);
-    ["invite", "answer", "ice", "end", "decline", "busy"].forEach((event) => {
+    [
+      "invite",
+      "answer",
+      "ice",
+      "end",
+      "decline",
+      "busy",
+      "renegotiate",
+      "renegotiate-answer",
+    ].forEach((event) => {
       channel.on("broadcast", { event }, ({ payload }) => {
         handlersRef.current[event]?.(payload || {});
       });
@@ -1272,6 +1432,7 @@ export function CallProvider({ children }) {
           onEnd={endCall}
           onToggleMute={toggleMute}
           onToggleCam={toggleCam}
+          onUpgradeToVideo={upgradeToVideo}
           onToggleSpeaker={toggleSpeaker}
         />
       )}
