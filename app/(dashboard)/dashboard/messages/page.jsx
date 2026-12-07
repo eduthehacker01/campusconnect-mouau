@@ -11,6 +11,17 @@ import {
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
+import { useCall } from "@/components/calls/CallProvider";
+import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
+import {
+  ATTACHMENT_LABELS,
+  MessageAttachment,
+  isPlaceholderBody,
+} from "@/components/chat/MessageAttachment";
+import {
+  resolveUserIdByUsername,
+  uploadChatMedia,
+} from "@/lib/data/chatMediaClient";
 import {
   AlertIcon,
   CloseIcon,
@@ -116,6 +127,11 @@ function getPeerKey(msg, currentUserId) {
 function MessagesContent() {
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
+  const { startCall, phase: callPhase } = useCall();
+  const recorder = useVoiceRecorder();
+  const fileInputRef = useRef(null);
+  const photoInputRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -423,6 +439,133 @@ function MessagesContent() {
   const handleInsertEmoji = (emoji) => {
     setDraft((prev) => `${prev}${emoji}`);
     inputRef.current?.focus();
+  };
+
+  /* ---------- photos, files and voice notes ---------- */
+  const sendAttachment = async ({ blob, name, kind, duration = null, fallbackExt }) => {
+    if (!currentConversation || uploading) return;
+    setSendError("");
+
+    const cleanTo = normalizeUsername(currentConversation.username);
+    if (profile?.username && cleanTo === profile.username.toLowerCase()) {
+      return setSendError("You cannot message yourself.");
+    }
+
+    const label =
+      kind === "file" ? `📎 ${name}` : ATTACHMENT_LABELS[kind];
+    const senderName =
+      profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
+    const senderUsername = profile?.username || user?.user_metadata?.username || null;
+
+    setUploading(true);
+    const tempId = `optimistic-${Date.now()}`;
+    const localUrl = URL.createObjectURL(blob);
+    setMessages((prev) => [
+      {
+        id: tempId,
+        sender_id: user.id,
+        sender_name: senderName,
+        sender_username: senderUsername,
+        recipient_id: null,
+        recipient_username: cleanTo,
+        recipient_name: currentConversation.name || cleanTo,
+        body: label,
+        attachment_url: localUrl,
+        attachment_type: kind,
+        attachment_name: name,
+        attachment_duration: duration,
+        is_read: false,
+        created_at: new Date().toISOString(),
+        _optimistic: true,
+      },
+      ...prev,
+    ]);
+
+    const { url, error: upErr } = await uploadChatMedia(user.id, blob, {
+      name,
+      fallbackExt,
+    });
+    if (upErr) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setUploading(false);
+      return setSendError(upErr);
+    }
+
+    const { message, error } = await sendDirectMessage({
+      senderId: user.id,
+      senderName,
+      senderUsername,
+      recipientUsername: cleanTo,
+      recipientName: currentConversation.name || cleanTo,
+      body: label,
+      attachment: { url, type: kind, name, duration },
+    });
+    setUploading(false);
+
+    if (error) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      return setSendError(
+        /attachment_/.test(error)
+          ? "Sharing media is not switched on yet. Run the chat media SQL (015) in Supabase."
+          : error
+      );
+    }
+    setMessages((prev) => prev.map((m) => (m.id === tempId ? message : m)));
+  };
+
+  const handlePickedFile = (e, preferImage) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const isImage = file.type.startsWith("image/");
+    sendAttachment({
+      blob: file,
+      name: file.name || (isImage ? "photo.jpg" : "file"),
+      kind: isImage ? "image" : "file",
+      fallbackExt: isImage ? "jpg" : "bin",
+    });
+  };
+
+  const handleMicToggle = async () => {
+    if (recorder.recording) {
+      const result = await recorder.stop();
+      if (result) {
+        sendAttachment({
+          blob: result.blob,
+          name: `voice-note.${result.ext}`,
+          kind: "audio",
+          duration: result.duration,
+          fallbackExt: result.ext,
+        });
+      } else {
+        showToast("Voice note was too short.");
+      }
+      return;
+    }
+    const started = await recorder.start();
+    if (!started && recorder.error) showToast(recorder.error);
+  };
+
+  /* ---------- voice & video calls ---------- */
+  const handleCall = async (video) => {
+    if (!currentConversation) return;
+    if (callPhase !== "idle") return showToast("You are already in a call.");
+
+    const peerUsername = normalizeUsername(currentConversation.username);
+    let peerId =
+      currentConversation.messages.find((m) => m.sender_id !== user?.id)?.sender_id ||
+      currentConversation.messages.find((m) => m.sender_id === user?.id && m.recipient_id)
+        ?.recipient_id ||
+      null;
+    if (!peerId) peerId = await resolveUserIdByUsername(peerUsername);
+    if (!peerId) {
+      return showToast("This member can't receive calls (no public profile found).");
+    }
+
+    startCall(
+      { id: peerId, name: currentConversation.name, username: peerUsername },
+      video
+    );
   };
 
   const handleKeyDown = (e) => {
@@ -805,9 +948,7 @@ function MessagesContent() {
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      showToast("Voice calls are coming soon — send a chat message!")
-                    }
+                    onClick={() => handleCall(false)}
                     aria-label="Voice call"
                     title="Voice call"
                     className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
@@ -826,9 +967,7 @@ function MessagesContent() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      showToast("Video calls are coming soon — send a chat message!")
-                    }
+                    onClick={() => handleCall(true)}
                     aria-label="Video call"
                     title="Video call"
                     className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
@@ -944,9 +1083,12 @@ function MessagesContent() {
                                 : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
                             }`}
                           >
-                            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                              {msg.body}
-                            </p>
+                            <MessageAttachment msg={msg} isMe={isMe} />
+                            {!isPlaceholderBody(msg) && (
+                              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                                {msg.body}
+                              </p>
+                            )}
                             <div
                               className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                                 isMe ? "text-white/75" : "text-slate-400"
@@ -1030,8 +1172,52 @@ function MessagesContent() {
                   </svg>
                 </button>
 
+                {/* Hidden pickers for attachments and photos */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+                  onChange={(e) => handlePickedFile(e)}
+                  className="sr-only"
+                  tabIndex={-1}
+                />
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => handlePickedFile(e)}
+                  className="sr-only"
+                  tabIndex={-1}
+                />
+
+                {/* Recording bar (replaces the text box while recording a voice note) */}
+                {recorder.recording && (
+                  <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5">
+                    <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
+                    <span className="text-sm font-semibold tabular-nums text-white">
+                      {Math.floor(recorder.seconds / 60)}:
+                      {String(recorder.seconds % 60).padStart(2, "0")}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-xs text-rose-200">
+                      Recording… tap the red button to send
+                    </span>
+                    <button
+                      type="button"
+                      onClick={recorder.cancel}
+                      className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/10"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
                 {/* Rounded Pill Input with Attach & Camera icons inside */}
-                <div className="flex min-w-0 flex-1 items-end rounded-2xl border border-white/[0.1] bg-forest-950 px-3 py-1.5 focus-within:border-brand-500">
+                <div
+                  className={`${
+                    recorder.recording ? "hidden" : "flex"
+                  } min-w-0 flex-1 items-end rounded-2xl border border-white/[0.1] bg-forest-950 px-3 py-1.5 focus-within:border-brand-500`}
+                >
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -1045,12 +1231,11 @@ function MessagesContent() {
                   <div className="ml-1 flex shrink-0 items-center gap-0.5 pb-0.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        showToast("File attachments coming soon — paste links in chat!")
-                      }
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading || recorder.recording}
                       aria-label="Attach file"
                       title="Attach"
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -1066,12 +1251,11 @@ function MessagesContent() {
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        showToast("Photo sharing in chat coming soon!")
-                      }
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={uploading || recorder.recording}
                       aria-label="Camera"
                       title="Camera"
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -1108,27 +1292,40 @@ function MessagesContent() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() =>
-                      showToast("Voice notes coming soon — type a message to send!")
-                    }
-                    aria-label="Voice note"
-                    title="Voice note"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-500 active:scale-95"
+                    onClick={handleMicToggle}
+                    disabled={uploading}
+                    aria-label={recorder.recording ? "Stop and send voice note" : "Record voice note"}
+                    title={recorder.recording ? "Stop and send" : "Record voice note"}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-md shadow-brand-950/40 transition active:scale-95 disabled:opacity-40 ${
+                      recorder.recording
+                        ? "animate-pulse bg-rose-600 hover:bg-rose-500"
+                        : "bg-brand-600 hover:bg-brand-500"
+                    }`}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                      <line x1="12" y1="19" x2="12" y2="23" />
-                      <line x1="8" y1="23" x2="16" y2="23" />
-                    </svg>
+                    {recorder.recording ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-5 w-5 translate-x-[1px]"
+                        fill="currentColor"
+                      >
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                      </svg>
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                        <line x1="12" y1="19" x2="12" y2="23" />
+                        <line x1="8" y1="23" x2="16" y2="23" />
+                      </svg>
+                    )}
                   </button>
                 )}
               </form>

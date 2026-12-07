@@ -1,6 +1,7 @@
 import "./globals.css";
 import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
+import { CallProvider } from "@/components/calls/CallProvider";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 
 export const viewport = {
@@ -74,9 +75,11 @@ export default function RootLayout({ children }) {
           className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(29,157,33,0.14),transparent)]"
         />
         <AuthGateProvider>
-          {children}
-          <AuthPromptModal />
-          <PwaInstallPrompt />
+          <CallProvider>
+            {children}
+            <AuthPromptModal />
+            <PwaInstallPrompt />
+          </CallProvider>
         </AuthGateProvider>
       </body>
     </html>

@@ -32,12 +32,12 @@ language sql
 stable
 security definer
 set search_path = public
-as $fn$
+as '
   select exists (
     select 1 from public.dating_access
     where user_id = uid and paid_until > now()
   );
-$fn$;
+';
 
 grant execute on function public.has_dating_access(uuid) to authenticated;
 
@@ -158,7 +158,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $fn$
+as '
   select
     p.user_id,
     p.display_name,
@@ -174,7 +174,7 @@ as $fn$
   where l1.from_user = auth.uid()
     and public.has_dating_access(auth.uid())
   order by matched_at desc;
-$fn$;
+';
 
 grant execute on function public.get_dating_matches() to authenticated;
 
