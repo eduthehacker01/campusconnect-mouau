@@ -15,7 +15,7 @@ import {
   startDatingCheckout,
 } from "@/lib/data/datingClient";
 import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
-import { DatingChat } from "@/components/dating/DatingChat";
+import { DatingChat, DatingChatsInbox } from "@/components/dating/DatingChat";
 import { DatingAreaMap } from "@/components/dating/DatingAreaMap";
 import {
   DatingDiscover,
@@ -493,6 +493,7 @@ export function DatingExperience() {
     },
     { id: "you-liked", label: "You Liked" },
     { id: "matches", label: "Matches" },
+    { id: "chat", label: "Chat" },
     { id: "me", label: "Profile" },
   ];
 
@@ -630,6 +631,14 @@ export function DatingExperience() {
 
       {tab === "matches" && (
         <DatingMatches
+          refreshKey={refreshKey}
+          onOpenChat={(peer) => setActiveChat(peer)}
+        />
+      )}
+
+      {tab === "chat" && (
+        <DatingChatsInbox
+          userId={user.id}
           refreshKey={refreshKey}
           onOpenChat={(peer) => setActiveChat(peer)}
         />
