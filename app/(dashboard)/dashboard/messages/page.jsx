@@ -7,6 +7,9 @@ import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   fetchDirectMessages,
   sendDirectMessage,
+  editDirectMessage,
+  deleteMessageForEveryone,
+  deleteMessageForMe,
   markMessageRead,
   markViewOnceOpened,
   fetchPublicAvatarsByUsernames,
@@ -205,6 +208,38 @@ function MessagesContent() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
 
+  // Reply, edit, delete & per-user hidden message state
+  const [replyingTo, setReplyingTo] = useState(null); // { id, sender, body }
+  const [editingMsg, setEditingMsg] = useState(null); // full msg object
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const [hiddenMsgIds, setHiddenMsgIds] = useState(() => new Set());
+
+  // Load per-user "deleted for me" IDs from localStorage
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(`mouau_hidden_msgs_${user.id}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) setHiddenMsgIds(new Set(parsed));
+    } catch {}
+  }, [user?.id]);
+
+  // Close message action menu on outside click or Escape
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onDocClick = () => setOpenMenuId(null);
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpenMenuId(null);
+    };
+    window.addEventListener("click", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [openMenuId]);
+
   const threadEndRef = useRef(null);
   const inputRef = useRef(null);
   const appliedContextKeyRef = useRef("");
@@ -288,8 +323,15 @@ function MessagesContent() {
     const map = new Map();
 
     for (const msg of messages) {
-      const key = getPeerKey(msg, user?.id);
       const isMe = msg.sender_id === user?.id;
+      if (
+        hiddenMsgIds.has(msg.id) ||
+        (isMe && msg.deleted_for_sender) ||
+        (!isMe && msg.deleted_for_recipient)
+      ) {
+        continue;
+      }
+      const key = getPeerKey(msg, user?.id);
       const peerUsername = normalizeUsername(
         isMe ? msg.recipient_username || "" : msg.sender_username || ""
       );
@@ -347,7 +389,7 @@ function MessagesContent() {
     });
 
     return list;
-  }, [messages, user?.id, activePeer]);
+  }, [messages, user?.id, activePeer, hiddenMsgIds]);
 
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -424,9 +466,49 @@ function MessagesContent() {
       return setSendError("You cannot message yourself.");
     }
 
+    // Handle editing an existing message
+    if (editingMsg) {
+      if (cleanBody === (editingMsg.body || "").trim()) {
+        setEditingMsg(null);
+        setDraft("");
+        return;
+      }
+      setSending(true);
+      setShowEmojis(false);
+      const targetId = editingMsg.id;
+      const { message: updated, error } = await editDirectMessage(
+        targetId,
+        user.id,
+        cleanBody
+      );
+      setSending(false);
+      if (error) {
+        setSendError(error);
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetId
+            ? {
+                ...m,
+                ...(updated || {}),
+                body: cleanBody,
+                edited_at: updated?.edited_at || new Date().toISOString(),
+              }
+            : m
+        )
+      );
+      setEditingMsg(null);
+      setDraft("");
+      showToast("Message edited");
+      inputRef.current?.focus();
+      return;
+    }
+
     setSending(true);
     setShowEmojis(false);
 
+    const activeReply = replyingTo;
     const tempId = `optimistic-${Date.now()}`;
     const optimisticMsg = {
       id: tempId,
@@ -438,6 +520,9 @@ function MessagesContent() {
       recipient_username: cleanTo,
       recipient_name: currentConversation.name || cleanTo,
       body: cleanBody,
+      reply_to_id: activeReply?.id || null,
+      reply_to_sender: activeReply?.sender || null,
+      reply_to_body: activeReply?.body || null,
       is_read: false,
       created_at: new Date().toISOString(),
       _optimistic: true,
@@ -445,6 +530,7 @@ function MessagesContent() {
 
     setMessages((prev) => [optimisticMsg, ...prev]);
     setDraft("");
+    setReplyingTo(null);
 
     const { message, error } = await sendDirectMessage({
       senderId: user.id,
@@ -454,12 +540,14 @@ function MessagesContent() {
       recipientUsername: cleanTo,
       recipientName: currentConversation.name || cleanTo,
       body: cleanBody,
+      replyTo: activeReply,
     });
     setSending(false);
 
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setDraft(cleanBody);
+      if (activeReply) setReplyingTo(activeReply);
       setSendError(error);
       return;
     }
@@ -468,6 +556,111 @@ function MessagesContent() {
       prev.map((m) => (m.id === tempId ? message : m))
     );
     inputRef.current?.focus();
+  };
+
+  const getMessageSnippet = (msg) => {
+    if (msg.is_deleted || msg.body === "🚫 This message was deleted") {
+      return "Deleted message";
+    }
+    if (msg.attachment_type === "image") {
+      return msg.is_view_once ? "① Photo (View once)" : "📷 Photo";
+    }
+    if (msg.attachment_type === "audio") return "🎤 Voice note";
+    if (msg.attachment_type === "file") return `📎 ${msg.attachment_name || "File"}`;
+    return String(msg.body || "").slice(0, 120);
+  };
+
+  const handleStartReply = (msg) => {
+    const isMe = msg.sender_id === user?.id;
+    setEditingMsg(null);
+    setOpenMenuId(null);
+    setReplyingTo({
+      id: msg.id,
+      sender: isMe ? "You" : msg.sender_name || currentConversation?.name || "Member",
+      body: getMessageSnippet(msg),
+    });
+    inputRef.current?.focus();
+  };
+
+  const handleStartEdit = (msg) => {
+    setReplyingTo(null);
+    setOpenMenuId(null);
+    setEditingMsg(msg);
+    setDraft(msg.body || "");
+    inputRef.current?.focus();
+  };
+
+  const handleDeleteForEveryone = async (msg) => {
+    if (!user?.id || !msg?.id) return;
+    setOpenMenuId(null);
+    const { message: updated, error } = await deleteMessageForEveryone(
+      msg.id,
+      user.id
+    );
+    if (error) {
+      showToast(error);
+      return;
+    }
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id
+          ? {
+              ...m,
+              ...(updated || {}),
+              body: "🚫 This message was deleted",
+              is_deleted: true,
+              attachment_url: null,
+              attachment_type: null,
+              attachment_name: null,
+            }
+          : m
+      )
+    );
+    if (editingMsg?.id === msg.id) {
+      setEditingMsg(null);
+      setDraft("");
+    }
+    showToast("Message deleted for everyone");
+  };
+
+  const handleDeleteForMe = async (msg) => {
+    if (!user?.id || !msg?.id) return;
+    setOpenMenuId(null);
+    const isMe = msg.sender_id === user.id;
+
+    setHiddenMsgIds((prev) => {
+      const next = new Set(prev);
+      next.add(msg.id);
+      try {
+        window.localStorage.setItem(
+          `mouau_hidden_msgs_${user.id}`,
+          JSON.stringify(Array.from(next))
+        );
+      } catch {}
+      return next;
+    });
+
+    if (editingMsg?.id === msg.id) {
+      setEditingMsg(null);
+      setDraft("");
+    }
+    if (replyingTo?.id === msg.id) {
+      setReplyingTo(null);
+    }
+
+    await deleteMessageForMe(msg.id, user.id, isMe);
+    showToast("Message removed for you");
+  };
+
+  const jumpToMessage = (targetId) => {
+    if (!targetId) return;
+    const el = document.getElementById(`chat-msg-${targetId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMsgId(targetId);
+    setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === targetId ? null : cur));
+    }, 1600);
   };
 
   const handleInsertEmoji = (emoji) => {
@@ -1215,8 +1408,28 @@ function MessagesContent() {
                       new Date(prevMsg.created_at).toDateString() !==
                         new Date(msg.created_at).toDateString();
 
+                    const isDeleted =
+                      Boolean(msg.is_deleted) ||
+                      msg.body === "🚫 This message was deleted";
+                    const isMissedCall =
+                      !isDeleted &&
+                      !msg.attachment_url &&
+                      typeof msg.body === "string" &&
+                      /^📞\s*Missed\s+(voice|video)\s+call/i.test(msg.body);
+                    const canEdit =
+                      isMe &&
+                      !isDeleted &&
+                      !isMissedCall &&
+                      !msg.attachment_url &&
+                      !msg._optimistic;
+                    const menuOpen = openMenuId === msg.id;
+
                     return (
-                      <div key={msg.id} className="space-y-2.5">
+                      <div
+                        key={msg.id}
+                        id={`chat-msg-${msg.id}`}
+                        className="space-y-2.5"
+                      >
                         {showDateDivider && (
                           <div className="flex justify-center py-1">
                             <span className="rounded-full border border-white/[0.08] bg-forest-900/90 px-3 py-0.5 text-[10px] font-medium text-slate-400">
@@ -1226,125 +1439,300 @@ function MessagesContent() {
                         )}
 
                         <div
-                          className={`flex ${
+                          className={`group flex items-end gap-1.5 ${
                             isMe ? "justify-end" : "justify-start"
                           }`}
                         >
+                          {/* Action trigger for my messages (left side of bubble) */}
+                          {isMe && !msg._optimistic && (
+                            <div className="relative self-center">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuId(menuOpen ? null : msg.id);
+                                }}
+                                aria-label="Message actions"
+                                title="Message actions"
+                                className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                                  menuOpen
+                                    ? "bg-white/[0.08] text-white opacity-100"
+                                    : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                                }`}
+                              >
+                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                                  <circle cx="12" cy="5" r="1.7" />
+                                  <circle cx="12" cy="12" r="1.7" />
+                                  <circle cx="12" cy="19" r="1.7" />
+                                </svg>
+                              </button>
+                              {menuOpen && (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="pop-in absolute bottom-8 right-0 z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
+                                >
+                                  {!isDeleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartReply(msg)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                                    >
+                                      <span>↩</span>
+                                      <span>Reply</span>
+                                    </button>
+                                  )}
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEdit(msg)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                                    >
+                                      <span>✎</span>
+                                      <span>Edit message</span>
+                                    </button>
+                                  )}
+                                  {!isDeleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteForEveryone(msg)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-300 hover:bg-rose-500/15"
+                                    >
+                                      <span>🗑</span>
+                                      <span>Delete for everyone</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteForMe(msg)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
+                                  >
+                                    <span>✕</span>
+                                    <span>Delete for me</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                           <div
-                            className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-sm sm:max-w-[72%] ${
-                              isMe
+                            className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-sm transition sm:max-w-[72%] ${
+                              highlightedMsgId === msg.id
+                                ? "ring-2 ring-brand-400"
+                                : ""
+                            } ${
+                              isDeleted
+                                ? "border border-white/[0.08] bg-forest-900/70 text-slate-400"
+                                : isMe
                                 ? "rounded-br-sm bg-brand-600 text-white"
                                 : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
                             }`}
                           >
-                            <MessageAttachment
-                              msg={msg}
-                              isMe={isMe}
-                              onViewOnceOpened={handleViewOnceOpened}
-                            />
-                            {!isPlaceholderBody(msg) &&
-                              (() => {
-                                const missedMatch =
-                                  !msg.attachment_url &&
-                                  typeof msg.body === "string" &&
-                                  msg.body.match(
-                                    /^📞\s*Missed\s+(voice|video)\s+call/i
-                                  );
-                                if (missedMatch) {
-                                  const isMissedVideo =
-                                    missedMatch[1].toLowerCase() === "video";
-                                  return (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCall(isMissedVideo)}
-                                      className={`group flex w-full items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition active:scale-[0.98] ${
-                                        isMe
-                                          ? "hover:bg-white/10"
-                                          : "hover:bg-white/[0.06]"
-                                      }`}
-                                      title={`Tap to call back (${
-                                        isMissedVideo ? "video" : "voice"
-                                      })`}
-                                    >
-                                      <span
-                                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                                          isMe
-                                            ? "bg-white/20 text-white"
-                                            : "bg-rose-500/20 text-rose-400"
-                                        }`}
-                                      >
-                                        {isMissedVideo ? (
-                                          <svg
-                                            viewBox="0 0 24 24"
-                                            className="h-4 w-4"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                          >
-                                            <polygon points="23 7 16 12 23 17 23 7" />
-                                            <rect
-                                              x="1"
-                                              y="5"
-                                              width="15"
-                                              height="14"
-                                              rx="2"
-                                              ry="2"
-                                            />
-                                          </svg>
-                                        ) : (
-                                          <svg
-                                            viewBox="0 0 24 24"
-                                            className="h-4 w-4"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                          >
-                                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                                          </svg>
-                                        )}
-                                      </span>
-                                      <span className="min-w-0">
-                                        <span className="block text-[13px] font-semibold leading-snug">
-                                          Missed {isMissedVideo ? "video" : "voice"} call
-                                        </span>
-                                        <span
-                                          className={`block text-[11px] ${
+                            {/* Quoted Reply Preview */}
+                            {!isDeleted && msg.reply_to_body && (
+                              <button
+                                type="button"
+                                onClick={() => jumpToMessage(msg.reply_to_id)}
+                                className={`mb-1.5 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition ${
+                                  isMe
+                                    ? "border-white/80 bg-black/20 hover:bg-black/30"
+                                    : "border-brand-400 bg-white/[0.05] hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                <span
+                                  className={`block truncate font-semibold ${
+                                    isMe ? "text-emerald-100" : "text-brand-300"
+                                  }`}
+                                >
+                                  {msg.reply_to_sender || "Reply"}
+                                </span>
+                                <span
+                                  className={`block truncate ${
+                                    isMe ? "text-white/80" : "text-slate-300"
+                                  }`}
+                                >
+                                  {msg.reply_to_body}
+                                </span>
+                              </button>
+                            )}
+
+                            {isDeleted ? (
+                              <p className="text-[12px] italic text-slate-400">
+                                {isMe
+                                  ? "🚫 You deleted this message"
+                                  : "🚫 This message was deleted"}
+                              </p>
+                            ) : (
+                              <>
+                                <MessageAttachment
+                                  msg={msg}
+                                  isMe={isMe}
+                                  onViewOnceOpened={handleViewOnceOpened}
+                                />
+                                {!isPlaceholderBody(msg) &&
+                                  (() => {
+                                    const missedMatch =
+                                      !msg.attachment_url &&
+                                      typeof msg.body === "string" &&
+                                      msg.body.match(
+                                        /^📞\s*Missed\s+(voice|video)\s+call/i
+                                      );
+                                    if (missedMatch) {
+                                      const isMissedVideo =
+                                        missedMatch[1].toLowerCase() === "video";
+                                      return (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCall(isMissedVideo)}
+                                          className={`group flex w-full items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition active:scale-[0.98] ${
                                             isMe
-                                              ? "text-white/80"
-                                              : "text-brand-300 group-hover:underline"
+                                              ? "hover:bg-white/10"
+                                              : "hover:bg-white/[0.06]"
                                           }`}
+                                          title={`Tap to call back (${
+                                            isMissedVideo ? "video" : "voice"
+                                          })`}
                                         >
-                                          Tap to call back
-                                        </span>
-                                      </span>
-                                    </button>
-                                  );
-                                }
-                                return (
-                                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                                    {msg.body}
-                                  </p>
-                                );
-                              })()}
+                                          <span
+                                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                              isMe
+                                                ? "bg-white/20 text-white"
+                                                : "bg-rose-500/20 text-rose-400"
+                                            }`}
+                                          >
+                                            {isMissedVideo ? (
+                                              <svg
+                                                viewBox="0 0 24 24"
+                                                className="h-4 w-4"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                              >
+                                                <polygon points="23 7 16 12 23 17 23 7" />
+                                                <rect
+                                                  x="1"
+                                                  y="5"
+                                                  width="15"
+                                                  height="14"
+                                                  rx="2"
+                                                  ry="2"
+                                                />
+                                              </svg>
+                                            ) : (
+                                              <svg
+                                                viewBox="0 0 24 24"
+                                                className="h-4 w-4"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                              >
+                                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                              </svg>
+                                            )}
+                                          </span>
+                                          <span className="min-w-0">
+                                            <span className="block text-[13px] font-semibold leading-snug">
+                                              Missed{" "}
+                                              {isMissedVideo ? "video" : "voice"} call
+                                            </span>
+                                            <span
+                                              className={`block text-[11px] ${
+                                                isMe
+                                                  ? "text-white/80"
+                                                  : "text-brand-300 group-hover:underline"
+                                              }`}
+                                            >
+                                              Tap to call back
+                                            </span>
+                                          </span>
+                                        </button>
+                                      );
+                                    }
+                                    return (
+                                      <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                                        {msg.body}
+                                      </p>
+                                    );
+                                  })()}
+                              </>
+                            )}
+
                             <div
-                              className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                                isMe ? "text-white/75" : "text-slate-400"
+                              className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                                isDeleted
+                                  ? "text-slate-500"
+                                  : isMe
+                                  ? "text-white/75"
+                                  : "text-slate-400"
                               }`}
                             >
+                              {!isDeleted && msg.edited_at && (
+                                <span className="italic opacity-85">Edited</span>
+                              )}
                               <span>
                                 {msg._optimistic
                                   ? "Sending…"
                                   : formatBubbleTime(msg.created_at)}
                               </span>
-                              {isMe && !msg._optimistic && (
+                              {isMe && !isDeleted && !msg._optimistic && (
                                 <SeenEye read={Boolean(msg.is_read)} />
                               )}
                             </div>
                           </div>
+
+                          {/* Action trigger for incoming messages (right side of bubble) */}
+                          {!isMe && (
+                            <div className="relative self-center">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuId(menuOpen ? null : msg.id);
+                                }}
+                                aria-label="Message actions"
+                                title="Message actions"
+                                className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                                  menuOpen
+                                    ? "bg-white/[0.08] text-white opacity-100"
+                                    : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                                }`}
+                              >
+                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                                  <circle cx="12" cy="5" r="1.7" />
+                                  <circle cx="12" cy="12" r="1.7" />
+                                  <circle cx="12" cy="19" r="1.7" />
+                                </svg>
+                              </button>
+                              {menuOpen && (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="pop-in absolute bottom-8 left-0 z-30 w-40 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
+                                >
+                                  {!isDeleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartReply(msg)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                                    >
+                                      <span>↩</span>
+                                      <span>Reply</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteForMe(msg)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
+                                  >
+                                    <span>✕</span>
+                                    <span>Delete for me</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -1422,6 +1810,37 @@ function MessagesContent() {
                       {uploading ? "Sending…" : "Send"}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Replying-To / Editing Preview Bar above Composer */}
+              {(replyingTo || editingMsg) && (
+                <div className="flex items-center justify-between gap-2.5 border-t border-white/[0.08] bg-forest-900/95 px-3.5 py-2 text-xs">
+                  <div className="min-w-0 flex-1 border-l-2 border-brand-400 pl-2.5">
+                    <p className="text-[11px] font-semibold text-brand-300">
+                      {editingMsg
+                        ? "Editing message"
+                        : `Replying to ${replyingTo.sender}`}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-300">
+                      {editingMsg ? editingMsg.body : replyingTo.body}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingMsg) {
+                        setEditingMsg(null);
+                        setDraft("");
+                      } else {
+                        setReplyingTo(null);
+                      }
+                    }}
+                    aria-label={editingMsg ? "Cancel editing" : "Cancel reply"}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -258,6 +258,106 @@ function MatchCelebrationModal({ match, onStartChat, onClose }) {
   );
 }
 
+/* --------------------- Scrollable Tabs With Visual Cues -------------------- */
+function ScrollableDatingTabs({ tabs, activeTab, onSelect }) {
+  const scrollerRef = useRef(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateScrollHints = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollHints();
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", updateScrollHints, { passive: true });
+    window.addEventListener("resize", updateScrollHints);
+    const timer = setTimeout(updateScrollHints, 120);
+    return () => {
+      el.removeEventListener("scroll", updateScrollHints);
+      window.removeEventListener("resize", updateScrollHints);
+      clearTimeout(timer);
+    };
+  }, [updateScrollHints, tabs.length]);
+
+  const scrollByDir = (dir) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 160, behavior: "smooth" });
+  };
+
+  const isScrollable = canLeft || canRight;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="relative rounded-xl border border-white/[0.08] bg-forest-900/80 p-1">
+        {canLeft && (
+          <div className="pointer-events-none absolute inset-y-1 left-1 z-10 flex items-center rounded-l-lg bg-gradient-to-r from-forest-950 via-forest-950/90 to-transparent pr-5 pl-0.5">
+            <button
+              type="button"
+              onClick={() => scrollByDir(-1)}
+              aria-label="Scroll tabs left"
+              className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-forest-900/95 text-white shadow-md transition hover:border-rose-400/50 hover:text-rose-200 active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={scrollerRef}
+          className="no-scrollbar flex gap-1 overflow-x-auto scroll-smooth"
+        >
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onSelect(t.id)}
+              className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition sm:flex-1 ${
+                activeTab === t.id
+                  ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {canRight && (
+          <div className="pointer-events-none absolute inset-y-1 right-1 z-10 flex items-center rounded-r-lg bg-gradient-to-l from-forest-950 via-forest-950/90 to-transparent pl-5 pr-0.5">
+            <button
+              type="button"
+              onClick={() => scrollByDir(1)}
+              aria-label="Scroll tabs right"
+              className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-rose-400/40 bg-forest-900/95 text-rose-200 shadow-md transition hover:border-rose-400 hover:text-white active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {isScrollable && (
+        <div className="flex items-center justify-between px-1 text-[10px] font-medium text-slate-400">
+          <span className={canLeft ? "text-rose-300" : "opacity-40"}>← Scroll left</span>
+          <span>Swipe tabs</span>
+          <span className={canRight ? "text-rose-300" : "opacity-40"}>Scroll right →</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ----------------------------- Main experience ----------------------------- */
 export function DatingExperience() {
   const { user, isAuthenticated, sessionChecked, showToast } = useAuthGate();
@@ -427,23 +527,8 @@ export function DatingExperience() {
         )}
       </div>
 
-      {/* Horizontal Scrollable Tabs */}
-      <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-forest-900/80 p-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition sm:flex-1 ${
-              tab === t.id
-                ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow"
-                : "text-slate-300 hover:text-white"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* Horizontal Scrollable Tabs with Visible Left/Right Indicators */}
+      <ScrollableDatingTabs tabs={tabs} activeTab={tab} onSelect={setTab} />
 
       {tab === "discover" && (
         <DatingDiscover
