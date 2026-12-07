@@ -1242,11 +1242,94 @@ function MessagesContent() {
                               isMe={isMe}
                               onViewOnceOpened={handleViewOnceOpened}
                             />
-                            {!isPlaceholderBody(msg) && (
-                              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                                {msg.body}
-                              </p>
-                            )}
+                            {!isPlaceholderBody(msg) &&
+                              (() => {
+                                const missedMatch =
+                                  !msg.attachment_url &&
+                                  typeof msg.body === "string" &&
+                                  msg.body.match(
+                                    /^📞\s*Missed\s+(voice|video)\s+call/i
+                                  );
+                                if (missedMatch) {
+                                  const isMissedVideo =
+                                    missedMatch[1].toLowerCase() === "video";
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCall(isMissedVideo)}
+                                      className={`group flex w-full items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition active:scale-[0.98] ${
+                                        isMe
+                                          ? "hover:bg-white/10"
+                                          : "hover:bg-white/[0.06]"
+                                      }`}
+                                      title={`Tap to call back (${
+                                        isMissedVideo ? "video" : "voice"
+                                      })`}
+                                    >
+                                      <span
+                                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                          isMe
+                                            ? "bg-white/20 text-white"
+                                            : "bg-rose-500/20 text-rose-400"
+                                        }`}
+                                      >
+                                        {isMissedVideo ? (
+                                          <svg
+                                            viewBox="0 0 24 24"
+                                            className="h-4 w-4"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                          >
+                                            <polygon points="23 7 16 12 23 17 23 7" />
+                                            <rect
+                                              x="1"
+                                              y="5"
+                                              width="15"
+                                              height="14"
+                                              rx="2"
+                                              ry="2"
+                                            />
+                                          </svg>
+                                        ) : (
+                                          <svg
+                                            viewBox="0 0 24 24"
+                                            className="h-4 w-4"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                          >
+                                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                          </svg>
+                                        )}
+                                      </span>
+                                      <span className="min-w-0">
+                                        <span className="block text-[13px] font-semibold leading-snug">
+                                          Missed {isMissedVideo ? "video" : "voice"} call
+                                        </span>
+                                        <span
+                                          className={`block text-[11px] ${
+                                            isMe
+                                              ? "text-white/80"
+                                              : "text-brand-300 group-hover:underline"
+                                          }`}
+                                        >
+                                          Tap to call back
+                                        </span>
+                                      </span>
+                                    </button>
+                                  );
+                                }
+                                return (
+                                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                                    {msg.body}
+                                  </p>
+                                );
+                              })()}
                             <div
                               className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                                 isMe ? "text-white/75" : "text-slate-400"

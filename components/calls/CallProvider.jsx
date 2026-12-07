@@ -96,39 +96,84 @@ async function getMedia(video) {
   if (!video) {
     return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
   }
+  const applyDetailHint = (stream) => {
+    stream.getVideoTracks().forEach((track) => {
+      try {
+        if ("contentHint" in track) track.contentHint = "detail";
+      } catch {}
+    });
+    return stream;
+  };
   try {
-    return await navigator.mediaDevices.getUserMedia({
+    const hdStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
       video: {
         facingMode: "user",
-        width: { ideal: 1280, min: 640 },
-        height: { ideal: 720, min: 480 },
+        width: { ideal: 1920, min: 720 },
+        height: { ideal: 1080, min: 480 },
         frameRate: { ideal: 30, max: 30 },
       },
     });
+    return applyDetailHint(hdStream);
   } catch {
-    return navigator.mediaDevices.getUserMedia({
-      audio: audioConstraints,
-      video: { facingMode: "user" },
-    });
+    try {
+      const medStream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+          frameRate: { ideal: 30 },
+        },
+      });
+      return applyDetailHint(medStream);
+    } catch {
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: { facingMode: "user" },
+      });
+      return applyDetailHint(fallbackStream);
+    }
   }
 }
 
-/** Boost outgoing WebRTC video bitrate & prefer keeping resolution crisp */
+/** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
 async function boostVideoSender(pc) {
   if (!pc?.getSenders) return;
   for (const sender of pc.getSenders()) {
     if (sender.track?.kind !== "video") continue;
     try {
+      if ("contentHint" in sender.track) sender.track.contentHint = "detail";
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) {
         params.encodings = [{}];
       }
-      params.encodings[0].maxBitrate = 1_500_000;
+      params.encodings[0].scaleResolutionDownBy = 1.0;
+      params.encodings[0].maxBitrate = 2_500_000;
+      params.encodings[0].maxFramerate = 30;
       params.degradationPreference = "maintain-resolution";
       await sender.setParameters(params);
     } catch {}
   }
+}
+
+/** Hint higher initial & minimum video bitrate in SDP so calls start crystal-clear immediately */
+function enhanceVideoSdp(sdp) {
+  if (!sdp || typeof sdp !== "string") return sdp;
+  const lines = sdp.split("\r\n");
+  let inVideo = false;
+  const out = [];
+  for (const line of lines) {
+    if (line.startsWith("m=video ")) inVideo = true;
+    else if (line.startsWith("m=")) inVideo = false;
+
+    if (inVideo && line.startsWith("a=fmtp:") && !line.includes("x-google-start-bitrate")) {
+      out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=800;x-google-max-bitrate=3000`);
+    } else {
+      out.push(line);
+    }
+  }
+  return out.join("\r\n");
 }
 
 /** Send immediate high-priority Web Push to recipient's phones & laptops */
@@ -520,7 +565,7 @@ function CallOverlay({
         }
       />
       {showRemoteVideo && (
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/60" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/65 to-transparent" />
       )}
 
       {/* Header / identity (moved to top-left during active video so it doesn't cover faces) */}
@@ -873,6 +918,9 @@ export function CallProvider({ children }) {
         connectedRef.current = true;
         clearTimeout(ringTimerRef.current);
         setPhase("active");
+        if (videoRef.current) {
+          boostVideoSender(pc);
+        }
         if (!tickRef.current) {
           tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
         }
@@ -999,7 +1047,10 @@ export function CallProvider({ children }) {
             avatar_url: meRef.current.avatar_url || null,
           },
           video,
-          offer: { type: bundledOffer.type, sdp: bundledOffer.sdp },
+          offer: {
+            type: bundledOffer.type,
+            sdp: video ? enhanceVideoSdp(bundledOffer.sdp) : bundledOffer.sdp,
+          },
         });
         if (!ok) throw new Error("signal-failed");
         inviteSentRef.current = true;
@@ -1053,7 +1104,10 @@ export function CallProvider({ children }) {
       await waitForIceGathering(pc, 2500);
       const bundledAnswer = pc.localDescription || answer;
       await signal(p.id, "answer", {
-        answer: { type: bundledAnswer.type, sdp: bundledAnswer.sdp },
+        answer: {
+          type: bundledAnswer.type,
+          sdp: videoRef.current ? enhanceVideoSdp(bundledAnswer.sdp) : bundledAnswer.sdp,
+        },
       });
     } catch (e) {
       signal(p.id, "decline");
