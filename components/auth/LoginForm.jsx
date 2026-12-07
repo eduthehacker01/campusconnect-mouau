@@ -8,6 +8,7 @@ import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, ArrowRightIcon } from "@/components/ui/Icons";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 
 export function LoginForm() {
   const router = useRouter();
@@ -99,11 +100,22 @@ export function LoginForm() {
         Log in to MOUAU Connect
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-        Sign in to access your dashboard, manage your profile, and connect with
-        the MOUAU & Umudike community.
+        Sign in quickly with Google or your email to access MOUAU Connect.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+      <div className="mt-5">
+        <GoogleAuthButton nextUrl={safeNext} label="Continue with Google" />
+      </div>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-white/[0.08]" />
+        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+          or use email
+        </span>
+        <div className="h-px flex-1 bg-white/[0.08]" />
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label
             htmlFor="login-email"
