@@ -58,6 +58,14 @@ function SeenEye({ read, className = "h-3.5 w-3.5" }) {
   );
 }
 
+const EDIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+
+function isWithinEditWindow(createdAt) {
+  const ms = Date.parse(createdAt || "");
+  if (!Number.isFinite(ms)) return false;
+  return Date.now() - ms <= EDIT_WINDOW_MS;
+}
+
 const QUICK_EMOJIS = [
   "👍",
   "❤️",
@@ -318,9 +326,28 @@ function MessagesContent() {
     };
   }, [user?.id]);
 
+  const myUsername = normalizeUsername(
+    profile?.username || user?.user_metadata?.username || ""
+  );
+  const myDisplayName =
+    profile?.full_name || user?.user_metadata?.full_name || "Me";
+
   // Group flat messages into WhatsApp/Messenger-style conversations
   const conversations = useMemo(() => {
     const map = new Map();
+
+    // Always include a WhatsApp-style "Message yourself" self-chat entry
+    if (myUsername) {
+      map.set(myUsername, {
+        key: myUsername,
+        username: myUsername,
+        name: `${myDisplayName} (You)`,
+        isSelf: true,
+        lastMessage: null,
+        unreadCount: 0,
+        messages: [],
+      });
+    }
 
     for (const msg of messages) {
       const isMe = msg.sender_id === user?.id;
@@ -332,10 +359,15 @@ function MessagesContent() {
         continue;
       }
       const key = getPeerKey(msg, user?.id);
+      const isSelfMsg =
+        Boolean(myUsername && key === myUsername) ||
+        (msg.sender_id === user?.id && msg.recipient_id === user?.id);
       const peerUsername = normalizeUsername(
         isMe ? msg.recipient_username || "" : msg.sender_username || ""
       );
-      const peerName = isMe
+      const peerName = isSelfMsg
+        ? `${myDisplayName} (You)`
+        : isMe
         ? msg.recipient_name || (peerUsername ? `@${peerUsername}` : "Member")
         : msg.sender_name || (peerUsername ? `@${peerUsername}` : "Member");
 
@@ -344,6 +376,7 @@ function MessagesContent() {
           key,
           username: peerUsername || key,
           name: peerName,
+          isSelf: isSelfMsg,
           lastMessage: msg,
           unreadCount: 0,
           messages: [],
@@ -351,20 +384,27 @@ function MessagesContent() {
       }
 
       const conv = map.get(key);
+      if (!conv.lastMessage) {
+        conv.lastMessage = msg;
+      }
       if (conv.name.startsWith("@") && peerName && !peerName.startsWith("@")) {
         conv.name = peerName;
       }
-      if (!isMe && !msg.is_read) {
+      if (!isMe && !isSelfMsg && !msg.is_read) {
         conv.unreadCount += 1;
       }
       conv.messages.push(msg);
     }
 
     if (activePeer?.username && !map.has(activePeer.username)) {
+      const isSelfActive = Boolean(myUsername && activePeer.username === myUsername);
       map.set(activePeer.username, {
         key: activePeer.username,
         username: activePeer.username,
-        name: activePeer.name || `@${activePeer.username}`,
+        name: isSelfActive
+          ? `${myDisplayName} (You)`
+          : activePeer.name || `@${activePeer.username}`,
+        isSelf: isSelfActive,
         lastMessage: null,
         unreadCount: 0,
         messages: [],
@@ -381,15 +421,19 @@ function MessagesContent() {
     list.sort((a, b) => {
       const tA = a.lastMessage
         ? new Date(a.lastMessage.created_at).getTime()
+        : a.isSelf
+        ? 0
         : Date.now();
       const tB = b.lastMessage
         ? new Date(b.lastMessage.created_at).getTime()
+        : b.isSelf
+        ? 0
         : Date.now();
       return tB - tA;
     });
 
     return list;
-  }, [messages, user?.id, activePeer, hiddenMsgIds]);
+  }, [messages, user?.id, activePeer, hiddenMsgIds, myUsername, myDisplayName]);
 
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -445,10 +489,11 @@ function MessagesContent() {
     if (!clean) {
       return setNewChatError("Enter a member's username (without @).");
     }
-    if (profile?.username && clean === profile.username.toLowerCase()) {
-      return setNewChatError("You cannot start a chat with yourself.");
-    }
-    setActivePeer({ username: clean, name: `@${clean}` });
+    const isSelf = Boolean(myUsername && clean === myUsername);
+    setActivePeer({
+      username: clean,
+      name: isSelf ? `${myDisplayName} (You)` : `@${clean}`,
+    });
     setNewChatUsername("");
     setShowNewChat(false);
   };
@@ -462,12 +507,15 @@ function MessagesContent() {
     if (!cleanBody) return;
 
     const cleanTo = normalizeUsername(currentConversation.username);
-    if (profile?.username && cleanTo === profile.username.toLowerCase()) {
-      return setSendError("You cannot message yourself.");
-    }
 
-    // Handle editing an existing message
+    // Handle editing an existing message (enforces 10-minute window)
     if (editingMsg) {
+      if (!isWithinEditWindow(editingMsg.created_at)) {
+        setEditingMsg(null);
+        setDraft("");
+        showToast("Messages can only be edited within 10 minutes of sending.");
+        return;
+      }
       if (cleanBody === (editingMsg.body || "").trim()) {
         setEditingMsg(null);
         setDraft("");
@@ -583,6 +631,11 @@ function MessagesContent() {
   };
 
   const handleStartEdit = (msg) => {
+    if (!isWithinEditWindow(msg.created_at)) {
+      setOpenMenuId(null);
+      showToast("Messages can only be edited within 10 minutes of sending.");
+      return;
+    }
     setReplyingTo(null);
     setOpenMenuId(null);
     setEditingMsg(msg);
@@ -682,9 +735,6 @@ function MessagesContent() {
     setSendError("");
 
     const cleanTo = normalizeUsername(currentConversation.username);
-    if (profile?.username && cleanTo === profile.username.toLowerCase()) {
-      return setSendError("You cannot message yourself.");
-    }
 
     const defaultLabel =
       kind === "file"
@@ -1189,6 +1239,8 @@ function MessagesContent() {
                                   )}
                                   {conv.lastMessage.body}
                                 </>
+                              ) : conv.isSelf ? (
+                                "Message yourself (notes & saved media)"
                               ) : (
                                 `Tap to message @${conv.username}`
                               )}
@@ -1293,45 +1345,49 @@ function MessagesContent() {
 
                 {/* WhatsApp/Messenger Action Icons */}
                 <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleCall(false)}
-                    aria-label="Voice call"
-                    title="Voice call"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCall(true)}
-                    aria-label="Video call"
-                    title="Video call"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polygon points="23 7 16 12 23 17 23 7" />
-                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-                    </svg>
-                  </button>
+                  {!currentConversation.isSelf && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleCall(false)}
+                        aria-label="Voice call"
+                        title="Voice call"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-4 w-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCall(true)}
+                        aria-label="Video call"
+                        title="Video call"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-brand-300"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-4 w-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polygon points="23 7 16 12 23 17 23 7" />
+                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                        </svg>
+                      </button>
+                    </>
+                  )}
                   <Link
                     href={`/people/${currentConversation.username}`}
                     aria-label="View profile"
@@ -1421,7 +1477,8 @@ function MessagesContent() {
                       !isDeleted &&
                       !isMissedCall &&
                       !msg.attachment_url &&
-                      !msg._optimistic;
+                      !msg._optimistic &&
+                      isWithinEditWindow(msg.created_at);
                     const menuOpen = openMenuId === msg.id;
 
                     return (
