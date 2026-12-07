@@ -10,12 +10,12 @@ import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { SearchIcon, MenuIcon } from "@/components/ui/Icons";
+import { SearchIcon, MenuIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
 export function PublicNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, user, profile, signOut } = useAuthGate();
+  const { isAuthenticated, user, profile, signOut, openAuthPrompt } = useAuthGate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -59,6 +59,28 @@ export function PublicNavbar() {
               );
             })}
             <ExploreDropdown />
+            <Link
+              href="/dashboard/messages"
+              onClick={(e) => {
+                if (!isAuthenticated) {
+                  e.preventDefault();
+                  openAuthPrompt({
+                    title: "Open MOUAU Connect Chats",
+                    message:
+                      "Log in or create a free account to message friends, sellers, and community members.",
+                    nextUrl: "/dashboard/messages",
+                  });
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                pathname?.startsWith("/dashboard/messages")
+                  ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
+                  : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+              }`}
+            >
+              <MessageSquareIcon className="h-3.5 w-3.5" />
+              <span>Chats</span>
+            </Link>
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
