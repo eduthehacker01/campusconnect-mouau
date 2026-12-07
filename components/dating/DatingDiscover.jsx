@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DATING_FEE_NGN,
   DATING_REPORT_REASONS,
@@ -10,28 +9,48 @@ import {
 import {
   fetchDatingMatches,
   fetchDiscoverProfiles,
+  fetchWhoILiked,
   fetchWhoLikedMe,
+  fetchWhoViewedMe,
   likeDatingProfile,
+  recordDatingView,
   reportDatingUser,
+  unlikeDatingProfile,
 } from "@/lib/data/datingClient";
 import { initials } from "@/lib/utils/format";
-import { FlagIcon, HeartIcon, LockIcon, MapPinIcon } from "@/components/ui/Icons";
+import {
+  EyeIcon,
+  FlagIcon,
+  HeartIcon,
+  LockIcon,
+  MapPinIcon,
+} from "@/components/ui/Icons";
+
+const AREA_FILTERS = ["All Areas", "Umudike", "82 Bus Stop", "Ndoro", "Ahiaeke", "Umuahia"];
+const SWIPE_THRESHOLD = 95;
 
 function Photo({ url, name, className }) {
   if (url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={name} className={`object-cover ${className}`} />;
+    return (
+      <img
+        src={url}
+        alt={name}
+        draggable={false}
+        className={`select-none object-cover ${className}`}
+      />
+    );
   }
   return (
     <div
-      className={`flex items-center justify-center bg-rose-500/15 font-bold text-rose-200 ${className}`}
+      className={`flex select-none items-center justify-center bg-rose-500/15 font-bold text-rose-200 ${className}`}
     >
       {initials(name)}
     </div>
   );
 }
 
-/* ------------------------------- DISCOVER ------------------------------- */
+/* ------------------------------- DISCOVER (SWIPEABLE) ------------------------------- */
 export function DatingDiscover({
   me,
   userId,
@@ -42,15 +61,22 @@ export function DatingDiscover({
   onMatch,
   onOpenUpgrade,
 }) {
-  const [queue, setQueue] = useState([]);
+  const [allProfiles, setAllProfiles] = useState([]);
+  const [areaFilter, setAreaFilter] = useState("All Areas");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
 
+  // Swipe gesture state
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startXRef = useRef(0);
+  const viewedSetRef = useRef(new Set());
+
   const load = useCallback(async () => {
     setLoading(true);
     const list = await fetchDiscoverProfiles(me);
-    setQueue(list);
+    setAllProfiles(list);
     setLoading(false);
   }, [me]);
 
@@ -58,50 +84,108 @@ export function DatingDiscover({
     load();
   }, [load]);
 
+  const queue =
+    areaFilter === "All Areas"
+      ? allProfiles
+      : allProfiles.filter((p) =>
+          (p.location || "").toLowerCase().includes(areaFilter.toLowerCase())
+        );
+
   const current = queue[0];
 
-  const next = () => {
+  // Record a profile view whenever a new card appears
+  useEffect(() => {
+    if (!current?.user_id || !userId) return;
+    if (viewedSetRef.current.has(current.user_id)) return;
+    viewedSetRef.current.add(current.user_id);
+    recordDatingView(userId, current.user_id);
+  }, [current?.user_id, userId]);
+
+  const popCurrent = () => {
+    if (!current) return;
     setReporting(false);
-    setQueue((q) => q.slice(1));
+    setDragX(0);
+    setDragging(false);
+    setAllProfiles((prev) => prev.filter((p) => p.user_id !== current.user_id));
   };
 
   const handleLike = async () => {
     if (!current || busy) return;
     if (!isPremium && likesLeft <= 0) {
+      setDragX(0);
+      setDragging(false);
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
 
     setBusy(true);
-    const { matched, peerUsername, limitReached, error } =
-      await likeDatingProfile(userId, current.user_id);
+    const target = current;
+    const { matched, limitReached, error } = await likeDatingProfile(
+      userId,
+      target.user_id
+    );
     setBusy(false);
 
     if (limitReached) {
+      setDragX(0);
+      setDragging(false);
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
-    if (error) return showToast(error);
+    if (error) {
+      setDragX(0);
+      setDragging(false);
+      return showToast(error);
+    }
 
     onLikeSent?.();
 
     if (matched) {
       onMatch?.({
-        name: current.display_name,
-        age: current.age,
-        photo_url: current.photo_url,
-        username: peerUsername,
+        user_id: target.user_id,
+        display_name: target.display_name,
+        age: target.age,
+        photo_url: target.photo_url,
       });
     } else {
-      showToast(`You liked ${current.display_name} ❤️`);
+      showToast(`You liked ${target.display_name} ❤️`);
     }
-    next();
+    popCurrent();
+  };
+
+  const handleSkip = () => {
+    if (!current || busy) return;
+    popCurrent();
+  };
+
+  /* Pointer swipe handlers (works on phone touch & laptop mouse!) */
+  const onPointerDown = (e) => {
+    if (reporting || busy) return;
+    startXRef.current = e.clientX;
+    setDragging(true);
+  };
+
+  const onPointerMove = (e) => {
+    if (!dragging) return;
+    setDragX(e.clientX - startXRef.current);
+  };
+
+  const onPointerUp = () => {
+    if (!dragging) return;
+    setDragging(false);
+    if (dragX >= SWIPE_THRESHOLD) {
+      handleLike();
+    } else if (dragX <= -SWIPE_THRESHOLD) {
+      handleSkip();
+    } else {
+      setDragX(0);
+    }
   };
 
   const handleReport = async (reason) => {
     const { error } = await reportDatingUser(userId, current.user_id, reason);
     showToast(error ? error : "Thanks. Our team will review this profile.");
-    next();
+    popCurrent();
   };
 
   if (loading) {
@@ -110,7 +194,26 @@ export function DatingDiscover({
     );
   }
 
-  /* Free user hit daily 5-like cap */
+  /* Area filter pills */
+  const areaBar = (
+    <div className="no-scrollbar mx-auto mb-3 flex max-w-sm gap-1.5 overflow-x-auto pb-1">
+      {AREA_FILTERS.map((area) => (
+        <button
+          key={area}
+          type="button"
+          onClick={() => setAreaFilter(area)}
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition ${
+            areaFilter === area
+              ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/40"
+              : "bg-white/[0.04] text-slate-400 hover:text-white"
+          }`}
+        >
+          {area}
+        </button>
+      ))}
+    </div>
+  );
+
   if (!isPremium && likesLeft <= 0) {
     return (
       <div className="surface-panel mx-auto max-w-sm overflow-hidden text-center">
@@ -123,8 +226,8 @@ export function DatingDiscover({
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
             Your {FREE_DAILY_LIKES} free likes refresh every 24 hours — or
-            upgrade to Premium for unlimited likes and to see everyone who liked
-            you right now.
+            upgrade to Premium for unlimited likes, Who Liked You &amp; Who
+            Viewed Your Profile.
           </p>
           <button
             type="button"
@@ -140,120 +243,184 @@ export function DatingDiscover({
 
   if (!current) {
     return (
-      <div className="surface-panel mx-auto max-w-sm p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
-          <HeartIcon className="h-6 w-6" />
+      <div>
+        {areaBar}
+        <div className="surface-panel mx-auto max-w-sm p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+            <HeartIcon className="h-6 w-6" />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-white">
+            No more profiles{areaFilter !== "All Areas" ? ` in ${areaFilter}` : ""}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            Try switching area filter or check back soon.
+          </p>
+          <div className="mt-4 flex justify-center gap-2">
+            {areaFilter !== "All Areas" && (
+              <button
+                type="button"
+                onClick={() => setAreaFilter("All Areas")}
+                className="btn-love px-4 py-2"
+              >
+                Show All Areas
+              </button>
+            )}
+            <button type="button" onClick={load} className="btn-secondary px-4 py-2">
+              Refresh
+            </button>
+          </div>
         </div>
-        <p className="mt-3 text-sm font-semibold text-white">You are all caught up</p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-400">
-          No new profiles match your preferences right now. Check back soon, new people join every day.
-        </p>
-        <button type="button" onClick={load} className="btn-secondary mt-4 px-4 py-2">
-          Refresh
-        </button>
       </div>
     );
   }
 
+  const likeOpacity = Math.min(1, Math.max(0, (dragX - 25) / 70));
+  const skipOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 70));
+
   return (
-    <div className="mx-auto max-w-sm">
-      <div className="surface-panel overflow-hidden">
-        <div className="relative">
-          <Photo
-            url={current.photo_url}
-            name={current.display_name}
-            className="h-[380px] w-full text-5xl"
-          />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3.5 pt-14">
-            <p className="text-lg font-bold text-white">
-              {current.display_name}, {current.age}
-            </p>
-            {current.location && (
-              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-200">
-                <MapPinIcon className="h-3.5 w-3.5" />
-                {current.location}
+    <div>
+      {areaBar}
+      <div className="mx-auto max-w-sm">
+        <div
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          style={{
+            transform: `translateX(${dragX}px) rotate(${dragX * 0.04}deg)`,
+            transition: dragging ? "none" : "transform 0.25s ease-out",
+            touchAction: "pan-y",
+          }}
+          className="surface-panel relative cursor-grab overflow-hidden active:cursor-grabbing"
+        >
+          <div className="relative">
+            <Photo
+              url={current.photo_url}
+              name={current.display_name}
+              className="h-[380px] w-full text-5xl"
+            />
+
+            {/* Slide Right LIKE Stamp */}
+            {likeOpacity > 0.05 && (
+              <div
+                style={{ opacity: likeOpacity }}
+                className="pointer-events-none absolute left-4 top-5 -rotate-12 rounded-xl border-2 border-emerald-400 bg-emerald-600/85 px-3.5 py-1 text-sm font-extrabold tracking-wider text-white shadow-lg"
+              >
+                LIKE ❤️
+              </div>
+            )}
+
+            {/* Slide Left SKIP Stamp */}
+            {skipOpacity > 0.05 && (
+              <div
+                style={{ opacity: skipOpacity }}
+                className="pointer-events-none absolute right-4 top-5 rotate-12 rounded-xl border-2 border-slate-300 bg-black/75 px-3.5 py-1 text-sm font-extrabold tracking-wider text-slate-200 shadow-lg"
+              >
+                SKIP
+              </div>
+            )}
+
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3.5 pt-14">
+              <p className="text-lg font-bold text-white">
+                {current.display_name}, {current.age}
               </p>
+              {current.location && (
+                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-200">
+                  <MapPinIcon className="h-3.5 w-3.5" />
+                  {current.location}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-3 p-4">
+            {current.bio && (
+              <p className="text-[13px] leading-relaxed text-slate-300">
+                {current.bio}
+              </p>
+            )}
+            {current.interests?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {current.interests.map((t) => (
+                  <span
+                    key={t}
+                    className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {reporting ? (
+              <div className="rounded-xl border border-white/[0.08] bg-forest-950/70 p-3">
+                <p className="mb-2 text-xs font-semibold text-white">
+                  Why are you reporting?
+                </p>
+                <div className="flex flex-col gap-1.5">
+                  {DATING_REPORT_REASONS.map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => handleReport(reason)}
+                      className="rounded-lg bg-white/[0.04] px-3 py-2 text-left text-xs text-slate-200 transition hover:bg-white/[0.09]"
+                    >
+                      {reason}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setReporting(false)}
+                    className="px-3 py-1.5 text-left text-[11px] text-slate-400 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleSkip}
+                  className="btn-secondary flex-1 py-3 text-sm"
+                  aria-label="Skip this profile"
+                >
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLike}
+                  disabled={busy}
+                  className="btn-love flex-[1.4] py-3 text-sm"
+                  aria-label="Like this profile"
+                >
+                  <HeartIcon className="h-4 w-4" />
+                  <span>Like</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReporting(true)}
+                  aria-label="Report this profile"
+                  title="Report"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] text-slate-400 transition hover:border-rose-400/40 hover:text-rose-300"
+                >
+                  <FlagIcon className="h-4 w-4" />
+                </button>
+              </div>
             )}
           </div>
         </div>
 
-        <div className="space-y-3 p-4">
-          {current.bio && (
-            <p className="text-[13px] leading-relaxed text-slate-300">{current.bio}</p>
-          )}
-          {current.interests?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {current.interests.map((t) => (
-                <span
-                  key={t}
-                  className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"
-                >
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {reporting ? (
-            <div className="rounded-xl border border-white/[0.08] bg-forest-950/70 p-3">
-              <p className="mb-2 text-xs font-semibold text-white">Why are you reporting?</p>
-              <div className="flex flex-col gap-1.5">
-                {DATING_REPORT_REASONS.map((reason) => (
-                  <button
-                    key={reason}
-                    type="button"
-                    onClick={() => handleReport(reason)}
-                    className="rounded-lg bg-white/[0.04] px-3 py-2 text-left text-xs text-slate-200 transition hover:bg-white/[0.09]"
-                  >
-                    {reason}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setReporting(false)}
-                  className="px-3 py-1.5 text-left text-[11px] text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={next}
-                className="btn-secondary flex-1 py-3 text-sm"
-                aria-label="Skip this profile"
-              >
-                Skip
-              </button>
-              <button
-                type="button"
-                onClick={handleLike}
-                disabled={busy}
-                className="btn-love flex-[1.4] py-3 text-sm"
-                aria-label="Like this profile"
-              >
-                <HeartIcon className="h-4 w-4" />
-                <span>Like</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setReporting(true)}
-                aria-label="Report this profile"
-                title="Report"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] text-slate-400 transition hover:border-rose-400/40 hover:text-rose-300"
-              >
-                <FlagIcon className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+        {/* Clear Slide Instruction Hint */}
+        <p className="mt-2.5 text-center text-[11px] font-medium text-slate-400">
+          ← Slide left to skip · Slide right to like →
+        </p>
+        <p className="mt-0.5 text-center text-[11px] text-slate-500">
+          {queue.length} profile(s)
+          {!isPremium &&
+            ` · ${likesLeft} free ${likesLeft === 1 ? "like" : "likes"} left today`}
+        </p>
       </div>
-      <p className="mt-3 text-center text-[11px] text-slate-500">
-        {queue.length} profile(s) to explore
-        {!isPremium && ` · ${likesLeft} free ${likesLeft === 1 ? "like" : "likes"} left today`}
-      </p>
     </div>
   );
 }
@@ -270,32 +437,24 @@ export function DatingLikedYou({
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
-  const load = useCallback(async () => {
-    const rows = await fetchWhoLikedMe();
-    setItems(rows);
-  }, []);
-
   useEffect(() => {
-    load();
-  }, [load, refreshKey, isPremium]);
+    fetchWhoLikedMe().then(setItems);
+  }, [refreshKey, isPremium]);
 
   const handleLikeBack = async (person) => {
     if (!person.user_id || busyId) return;
     setBusyId(person.user_id);
-    const { matched, peerUsername, error } = await likeDatingProfile(
-      userId,
-      person.user_id
-    );
+    const { matched, error } = await likeDatingProfile(userId, person.user_id);
     setBusyId(null);
     if (error) return showToast(error);
 
     setItems((prev) => (prev || []).filter((p) => p.user_id !== person.user_id));
     if (matched) {
       onMatch?.({
-        name: person.display_name,
+        user_id: person.user_id,
+        display_name: person.display_name,
         age: person.age,
         photo_url: person.photo_url,
-        username: peerUsername,
       });
     }
   };
@@ -312,7 +471,7 @@ export function DatingLikedYou({
         </div>
         <p className="mt-3 text-sm font-semibold text-white">No pending likes yet</p>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
-          When someone likes your profile, you&apos;ll get a pop-up notification and they&apos;ll appear right here.
+          When someone likes your profile, you&apos;ll get a notification and they&apos;ll appear here.
         </p>
       </div>
     );
@@ -345,7 +504,7 @@ export function DatingLikedYou({
           const locked = Boolean(person.is_locked || !isPremium);
           return (
             <li
-              key={person.user_id || `locked-${idx}`}
+              key={person.user_id || `locked-like-${idx}`}
               className="surface-panel overflow-hidden"
             >
               <div className="relative h-48 overflow-hidden bg-forest-950">
@@ -360,7 +519,7 @@ export function DatingLikedYou({
                   <button
                     type="button"
                     onClick={() => onOpenUpgrade?.("See who liked your profile")}
-                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white transition hover:bg-black/25"
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white"
                   >
                     <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 shadow-lg">
                       <LockIcon className="h-4 w-4" />
@@ -381,7 +540,6 @@ export function DatingLikedYou({
                 <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {person.location || "MOUAU · Umudike"}
                 </p>
-
                 {!locked && (
                   <button
                     type="button"
@@ -402,8 +560,227 @@ export function DatingLikedYou({
   );
 }
 
+/* ----------------------------- WHO VIEWED YOU ----------------------------- */
+export function DatingWhoViewed({
+  userId,
+  isPremium,
+  refreshKey,
+  showToast,
+  onMatch,
+  onOpenUpgrade,
+}) {
+  const [items, setItems] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    fetchWhoViewedMe().then(setItems);
+  }, [refreshKey, isPremium]);
+
+  const handleLikeViewer = async (person) => {
+    if (!person.user_id || busyId) return;
+    setBusyId(person.user_id);
+    const { matched, error } = await likeDatingProfile(userId, person.user_id);
+    setBusyId(null);
+    if (error) return showToast(error);
+    if (matched) {
+      onMatch?.({
+        user_id: person.user_id,
+        display_name: person.display_name,
+        age: person.age,
+        photo_url: person.photo_url,
+      });
+    } else {
+      showToast(`You liked ${person.display_name} ❤️`);
+    }
+  };
+
+  if (items === null) {
+    return <div className="surface-panel h-36 animate-pulse bg-white/[0.03]" />;
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="surface-panel mx-auto max-w-sm p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+          <EyeIcon className="h-6 w-6" />
+        </div>
+        <p className="mt-3 text-sm font-semibold text-white">No profile views yet</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+          People who check out your dating profile will show up here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {!isPremium && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/25 bg-gradient-to-r from-rose-500/15 via-pink-600/10 to-transparent p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-white">
+              {items.length} {items.length === 1 ? "person viewed" : "people viewed"} your profile 👀
+            </p>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Upgrade to Premium (₦{DATING_FEE_NGN}/month) to see who checked you out.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenUpgrade?.("See everyone who viewed your profile!")}
+            className="btn-love shrink-0 px-4 py-2.5"
+          >
+            Unlock for ₦{DATING_FEE_NGN}
+          </button>
+        </div>
+      )}
+
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {items.map((person, idx) => {
+          const locked = Boolean(person.is_locked || !isPremium);
+          return (
+            <li
+              key={person.user_id || `locked-view-${idx}`}
+              className="surface-panel overflow-hidden"
+            >
+              <div className="relative h-48 overflow-hidden bg-forest-950">
+                <Photo
+                  url={person.photo_url}
+                  name={person.display_name || "?"}
+                  className={`h-full w-full text-3xl ${
+                    locked ? "scale-110 blur-md brightness-75" : ""
+                  }`}
+                />
+                {locked && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenUpgrade?.("See who viewed your profile")}
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 shadow-lg">
+                      <LockIcon className="h-4 w-4" />
+                    </span>
+                    <span className="mt-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold">
+                      Tap to unlock
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="p-3">
+                <p className="truncate text-xs font-semibold text-white">
+                  {locked
+                    ? "Someone nearby"
+                    : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                  {person.location || "MOUAU · Umudike"}
+                </p>
+                {!locked && (
+                  <button
+                    type="button"
+                    disabled={busyId === person.user_id}
+                    onClick={() => handleLikeViewer(person)}
+                    className="btn-love mt-2.5 w-full py-2 text-[11px]"
+                  >
+                    <HeartIcon className="h-3.5 w-3.5" />
+                    <span>Like</span>
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/* ----------------------------- WHO YOU LIKED ----------------------------- */
+export function DatingWhoILiked({ userId, refreshKey, showToast, onOpenChat }) {
+  const [items, setItems] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    fetchWhoILiked().then(setItems);
+  }, [refreshKey]);
+
+  const handleUnlike = async (targetId) => {
+    setBusyId(targetId);
+    const { error } = await unlikeDatingProfile(userId, targetId);
+    setBusyId(null);
+    if (error) return showToast(error);
+    setItems((prev) => (prev || []).filter((p) => p.user_id !== targetId));
+    showToast("Removed like.");
+  };
+
+  if (items === null) {
+    return <div className="surface-panel h-36 animate-pulse bg-white/[0.03]" />;
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="surface-panel mx-auto max-w-sm p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+          <HeartIcon className="h-6 w-6" />
+        </div>
+        <p className="mt-3 text-sm font-semibold text-white">You haven&apos;t liked anyone yet</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+          Slide right on profiles you like in Discover and they&apos;ll appear here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {items.map((person) => (
+        <li key={person.user_id} className="surface-panel overflow-hidden">
+          <div className="relative h-44 overflow-hidden bg-forest-950">
+            <Photo
+              url={person.photo_url}
+              name={person.display_name}
+              className="h-full w-full text-3xl"
+            />
+            {person.is_match && (
+              <span className="absolute right-2 top-2 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                Matched ❤️
+              </span>
+            )}
+          </div>
+          <div className="p-3">
+            <p className="truncate text-xs font-semibold text-white">
+              {person.display_name}, {person.age}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+              {person.location || "MOUAU · Umudike"}
+            </p>
+            {person.is_match ? (
+              <button
+                type="button"
+                onClick={() => onOpenChat?.(person)}
+                className="btn-love mt-2.5 w-full py-2 text-[11px]"
+              >
+                Open Chat
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busyId === person.user_id}
+                onClick={() => handleUnlike(person.user_id)}
+                className="btn-secondary mt-2.5 w-full py-1.5 text-[11px]"
+              >
+                {busyId === person.user_id ? "…" : "Unlike"}
+              </button>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /* -------------------------------- MATCHES -------------------------------- */
-export function DatingMatches({ refreshKey }) {
+export function DatingMatches({ refreshKey, onOpenChat }) {
   const [matches, setMatches] = useState(null);
 
   useEffect(() => {
@@ -428,7 +805,7 @@ export function DatingMatches({ refreshKey }) {
         </div>
         <p className="mt-3 text-sm font-semibold text-white">No matches yet</p>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
-          When you and someone else like each other, they appear here and a chat opens immediately.
+          When you and someone else like each other, they appear here and you can chat privately inside MOUAU Dating.
         </p>
       </div>
     );
@@ -455,16 +832,13 @@ export function DatingMatches({ refreshKey }) {
               })}
             </p>
           </div>
-          {m.username ? (
-            <Link
-              href={`/dashboard/messages?to=${encodeURIComponent(m.username)}&name=${encodeURIComponent(m.display_name)}`}
-              className="btn-love px-3.5 py-2"
-            >
-              Chat
-            </Link>
-          ) : (
-            <span className="text-[11px] text-slate-500">Chat unavailable</span>
-          )}
+          <button
+            type="button"
+            onClick={() => onOpenChat?.(m)}
+            className="btn-love px-3.5 py-2"
+          >
+            Chat
+          </button>
         </li>
       ))}
     </ul>

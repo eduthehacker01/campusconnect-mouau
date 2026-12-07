@@ -15,10 +15,13 @@ import {
   startDatingCheckout,
 } from "@/lib/data/datingClient";
 import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
+import { DatingChat } from "@/components/dating/DatingChat";
 import {
   DatingDiscover,
   DatingLikedYou,
   DatingMatches,
+  DatingWhoILiked,
+  DatingWhoViewed,
 } from "@/components/dating/DatingDiscover";
 import { initials } from "@/lib/utils/format";
 import {
@@ -61,10 +64,9 @@ function Landing({ action }) {
             </span>
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-            Join free with {FREE_DAILY_LIKES} likes every day, get instant
-            notifications when someone likes you, and chat the moment you match.
-            Upgrade to Premium anytime for unlimited likes and to see who liked
-            you.
+            Join free with {FREE_DAILY_LIKES} likes every day, slide right to
+            like or left to skip, and chat privately inside MOUAU Dating the
+            moment you match.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -79,18 +81,18 @@ function Landing({ action }) {
       <div className="grid gap-3.5 sm:grid-cols-3">
         {[
           {
-            title: "1. Join Free (18+)",
-            body: `Create your dating profile in seconds and get ${FREE_DAILY_LIKES} free likes every single day.`,
+            title: "1. Slide & Match Free",
+            body: `Get ${FREE_DAILY_LIKES} free likes every day. Slide right to like, left to skip.`,
             Icon: HeartIcon,
           },
           {
-            title: "2. Match & Chat",
-            body: "Get a pop-up alert when someone likes you. When it's mutual, a private chat opens instantly.",
+            title: "2. Private Dating Chat",
+            body: "When it's mutual, chat privately right inside MOUAU Dating — separate from business chat.",
             Icon: CheckCircleIcon,
           },
           {
             title: `3. Go Premium (${naira(DATING_FEE_NGN)}/mo)`,
-            body: "Unlock unlimited daily likes and unblur everyone who already liked your profile.",
+            body: "Unlock unlimited likes, see Who Liked You, and see Who Viewed Your Profile.",
             Icon: LockIcon,
           },
         ].map(({ title, body, Icon }) => (
@@ -156,8 +158,8 @@ function UpgradeModal({ reason, onPay, onClose, paying, error }) {
           <ul className="space-y-2 text-xs text-slate-300">
             {[
               "Unlimited likes every day (no 5/day limit)",
-              "Unblur & see everyone who liked your profile",
-              "Like back for instant matches & chat",
+              "See everyone who liked your profile",
+              "See everyone who viewed your profile",
               `${DATING_ACCESS_DAYS} days of full Premium via Paystack`,
             ].map((line) => (
               <li key={line} className="flex items-start gap-2">
@@ -195,11 +197,8 @@ function UpgradeModal({ reason, onPay, onClose, paying, error }) {
 }
 
 /* ------------------------ It's a Match! Celebration ------------------------ */
-function MatchCelebrationModal({ match, onClose }) {
+function MatchCelebrationModal({ match, onStartChat, onClose }) {
   if (!match) return null;
-  const chatHref = match.username
-    ? `/dashboard/messages?to=${encodeURIComponent(match.username)}&name=${encodeURIComponent(match.name)}`
-    : "/dashboard/messages";
 
   return (
     <div
@@ -221,32 +220,36 @@ function MatchCelebrationModal({ match, onClose }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={match.photo_url}
-                alt={match.name}
+                alt={match.display_name}
                 className="h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-rose-500/20 text-2xl font-bold text-rose-100">
-                {initials(match.name)}
+                {initials(match.display_name)}
               </div>
             )}
           </div>
           <h2 className="mt-4 text-xl font-bold text-white">
-            You &amp; {match.name}
+            You &amp; {match.display_name}
           </h2>
           <p className="mt-1 text-xs text-slate-300">
-            You both liked each other! Say hi while the vibe is fresh.
+            You both liked each other! Start a private chat right here in MOUAU Dating.
           </p>
 
           <div className="mt-6 flex flex-col gap-2">
-            <Link href={chatHref} className="btn-love w-full py-3 text-sm">
+            <button
+              type="button"
+              onClick={() => onStartChat(match)}
+              className="btn-love w-full py-3 text-sm"
+            >
               Start Chatting Now
-            </Link>
+            </button>
             <button
               type="button"
               onClick={onClose}
               className="btn-ghost w-full py-2 text-xs text-slate-300"
             >
-              Keep Browsing
+              Keep Sliding
             </button>
           </div>
         </div>
@@ -265,6 +268,7 @@ export function DatingExperience() {
   const [payError, setPayError] = useState("");
   const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: "" });
   const [newMatch, setNewMatch] = useState(null);
+  const [activeChat, setActiveChat] = useState(null); // { user_id, display_name, age, photo_url }
   const [tab, setTab] = useState("discover");
   const [editing, setEditing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -296,7 +300,7 @@ export function DatingExperience() {
     if (!res.ok) return setPayError(res.error || "Payment failed.");
 
     setUpgradeModal({ open: false, reason: "" });
-    showToast("Premium unlocked! Enjoy unlimited likes & see who liked you.");
+    showToast("Premium unlocked! Unlimited likes, Who Liked You & Views are now open.");
     await load();
     setRefreshKey((k) => k + 1);
   };
@@ -340,7 +344,6 @@ export function DatingExperience() {
     return <div className="surface-panel h-64 animate-pulse bg-white/[0.03]" />;
   }
 
-  /* Free to join: let logged-in users create their dating profile immediately */
   if (!state.profile || editing) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
@@ -358,6 +361,18 @@ export function DatingExperience() {
     );
   }
 
+  /* Inside Private Dating Chat */
+  if (activeChat) {
+    return (
+      <DatingChat
+        userId={user.id}
+        peer={activeChat}
+        onBack={() => setActiveChat(null)}
+        showToast={showToast}
+      />
+    );
+  }
+
   const isPremium = Boolean(state.hasAccess);
   const likesLeft = Math.max(0, FREE_DAILY_LIKES - (state.likesUsedToday || 0));
 
@@ -370,6 +385,11 @@ export function DatingExperience() {
           ? `Liked You (${state.incomingLikesCount})`
           : "Liked You",
     },
+    {
+      id: "views",
+      label: state.viewsCount > 0 ? `Views (${state.viewsCount})` : "Views",
+    },
+    { id: "you-liked", label: "You Liked" },
     { id: "matches", label: "Matches" },
     { id: "me", label: "Profile" },
   ];
@@ -407,14 +427,14 @@ export function DatingExperience() {
         )}
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-forest-900/80 p-1 sm:max-w-lg">
+      {/* Horizontal Scrollable Tabs */}
+      <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-forest-900/80 p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition sm:flex-1 ${
               tab === t.id
                 ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow"
                 : "text-slate-300 hover:text-white"
@@ -459,7 +479,10 @@ export function DatingExperience() {
               s
                 ? {
                     ...s,
-                    incomingLikesCount: Math.max(0, (s.incomingLikesCount || 1) - 1),
+                    incomingLikesCount: Math.max(
+                      0,
+                      (s.incomingLikesCount || 1) - 1
+                    ),
                   }
                 : s
             );
@@ -471,7 +494,37 @@ export function DatingExperience() {
         />
       )}
 
-      {tab === "matches" && <DatingMatches refreshKey={refreshKey} />}
+      {tab === "views" && (
+        <DatingWhoViewed
+          userId={user.id}
+          isPremium={isPremium}
+          refreshKey={refreshKey}
+          showToast={showToast}
+          onMatch={(matchData) => {
+            setNewMatch(matchData);
+            setRefreshKey((k) => k + 1);
+          }}
+          onOpenUpgrade={(reason) =>
+            setUpgradeModal({ open: true, reason: reason || "" })
+          }
+        />
+      )}
+
+      {tab === "you-liked" && (
+        <DatingWhoILiked
+          userId={user.id}
+          refreshKey={refreshKey}
+          showToast={showToast}
+          onOpenChat={(peer) => setActiveChat(peer)}
+        />
+      )}
+
+      {tab === "matches" && (
+        <DatingMatches
+          refreshKey={refreshKey}
+          onOpenChat={(peer) => setActiveChat(peer)}
+        />
+      )}
 
       {tab === "me" && (
         <div className="surface-panel mx-auto max-w-sm overflow-hidden sm:mx-0">
@@ -527,9 +580,13 @@ export function DatingExperience() {
         />
       )}
 
-      {/* Instant Match Celebration Modal */}
+      {/* Instant Match Celebration Modal (opens PRIVATE Dating Chat!) */}
       <MatchCelebrationModal
         match={newMatch}
+        onStartChat={(peer) => {
+          setNewMatch(null);
+          setActiveChat(peer);
+        }}
         onClose={() => setNewMatch(null)}
       />
     </div>
