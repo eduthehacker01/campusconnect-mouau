@@ -284,7 +284,44 @@ export function CategoryIcon({ iconKey, className = "h-4 w-4" }) {
       return <SearchIcon className={className} />;
     case "food":
       return <UtensilsIcon className={className} />;
+    case "dating":
+      return <HeartIcon className={className} />;
     default:
       return <ShoppingBagIcon className={className} />;
   }
+}
+
+/* Read-receipt eyes: closed = delivered/unread, open = seen by recipient */
+export function EyeIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </Svg>
+  );
+}
+
+export function EyeOffIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <path d="M2 12s3.6 6 10 6 10-6 10-6" />
+      <path d="M5 16.2 3.5 18M9 17.8 8.2 20M15 17.8l.8 2.2M19 16.2l1.5 1.8" />
+    </Svg>
+  );
+}
+export function HeartIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8Z" />
+    </Svg>
+  );
+}
+
+export function LockIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </Svg>
+  );
 }

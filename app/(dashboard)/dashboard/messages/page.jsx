@@ -14,10 +14,32 @@ import { initials } from "@/lib/utils/format";
 import {
   AlertIcon,
   CloseIcon,
+  EyeIcon,
+  EyeOffIcon,
   MessageSquareIcon,
   PlusIcon,
   SearchIcon,
 } from "@/components/ui/Icons";
+
+/* Custom read receipt: closed eye = sent, open eye = recipient has opened it */
+function SeenEye({ read, className = "h-3.5 w-3.5" }) {
+  return (
+    <span
+      role="img"
+      aria-label={read ? "Seen" : "Sent, not yet seen"}
+      title={read ? "Seen" : "Sent"}
+      className={`inline-flex shrink-0 items-center transition-colors duration-300 ${
+        read ? "text-emerald-200" : "text-white/70"
+      }`}
+    >
+      {read ? (
+        <EyeIcon className={className} />
+      ) : (
+        <EyeOffIcon className={className} />
+      )}
+    </span>
+  );
+}
 
 const QUICK_EMOJIS = [
   "👍",
@@ -699,8 +721,11 @@ function MessagesContent() {
                               {conv.lastMessage ? (
                                 <>
                                   {lastIsMe && (
-                                    <span className="mr-1 text-[10px] text-brand-400">
-                                      ✓✓
+                                    <span className="mr-1 inline-flex align-middle text-brand-400">
+                                      <SeenEye
+                                        read={conv.lastMessage.is_read}
+                                        className="h-3 w-3"
+                                      />
                                     </span>
                                   )}
                                   {conv.lastMessage.body}
@@ -933,16 +958,7 @@ function MessagesContent() {
                                   : formatBubbleTime(msg.created_at)}
                               </span>
                               {isMe && !msg._optimistic && (
-                                <span
-                                  aria-label={msg.is_read ? "Read" : "Sent"}
-                                  className={
-                                    msg.is_read
-                                      ? "font-bold text-emerald-200"
-                                      : "text-white/70"
-                                  }
-                                >
-                                  ✓✓
-                                </span>
+                                <SeenEye read={Boolean(msg.is_read)} />
                               )}
                             </div>
                           </div>

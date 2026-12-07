@@ -21,7 +21,7 @@ const MOBILE_TABS = [
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { isAuthenticated, requireAuth } = useAuthGate();
+  const { isAuthenticated, openAuthPrompt } = useAuthGate();
 
   return (
     <nav
@@ -41,9 +41,9 @@ export function MobileBottomNav() {
                 key={href}
                 type="button"
                 onClick={() =>
-                  requireAuth({
+                  openAuthPrompt({
                     title: "Sign in to chat with MOUAU members",
-                    description:
+                    message:
                       "Log in or create a free account to send and read direct messages.",
                     nextUrl: href,
                   })

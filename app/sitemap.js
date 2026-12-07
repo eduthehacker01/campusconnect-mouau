@@ -13,6 +13,7 @@ const PUBLIC_ROUTES = [
   "/bloggers",
   "/lost-and-found",
   "/food-and-businesses",
+  "/dating",
   "/search",
 ];
 
