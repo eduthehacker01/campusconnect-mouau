@@ -42,12 +42,17 @@ self.addEventListener("push", (event) => {
   const href = typeof payload.href === "string" && payload.href.startsWith("/") && !payload.href.startsWith("//")
     ? payload.href
     : "/dashboard";
+  const isIncomingCall = payload.kind === "incoming_call";
+  const isCallAlert = isIncomingCall || payload.kind === "missed_call";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || "You have a new notification.",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      tag: payload.id ? `mouau-${payload.id}` : undefined,
+      tag: payload.tag || (payload.id ? `mouau-${payload.id}` : undefined),
+      renotify: isCallAlert,
+      requireInteraction: isIncomingCall,
+      vibrate: isIncomingCall ? [300, 150, 300, 150, 300] : isCallAlert ? [200, 100, 200] : undefined,
       data: { href },
     })
   );

@@ -87,11 +87,117 @@ function waitForIceGathering(pc, timeoutMs = 2500) {
   });
 }
 
-function getMedia(video) {
-  return navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true },
-    video: video ? { facingMode: "user" } : false,
-  });
+async function getMedia(video) {
+  const audioConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+  if (!video) {
+    return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: audioConstraints,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1280, min: 640 },
+        height: { ideal: 720, min: 480 },
+        frameRate: { ideal: 30, max: 30 },
+      },
+    });
+  } catch {
+    return navigator.mediaDevices.getUserMedia({
+      audio: audioConstraints,
+      video: { facingMode: "user" },
+    });
+  }
+}
+
+/** Boost outgoing WebRTC video bitrate & prefer keeping resolution crisp */
+async function boostVideoSender(pc) {
+  if (!pc?.getSenders) return;
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== "video") continue;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      params.encodings[0].maxBitrate = 1_500_000;
+      params.degradationPreference = "maintain-resolution";
+      await sender.setParameters(params);
+    } catch {}
+  }
+}
+
+/** Send immediate high-priority Web Push to recipient's phones & laptops */
+async function sendCallPushNotification({ recipientId, callerName, callerUsername, video, kind }) {
+  try {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !recipientId) return;
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) return;
+    await fetch("/api/push/call", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        recipientId,
+        callerName,
+        callerUsername,
+        video: Boolean(video),
+        kind,
+      }),
+    });
+  } catch {}
+}
+
+/** Alert user via OS notification when an incoming call arrives while tab is in background */
+function showLocalIncomingCallNotification(caller, video) {
+  if (typeof window === "undefined" || typeof Notification === "undefined") return;
+  if (Notification.permission !== "granted") return;
+  if (document.visibilityState === "visible" && document.hasFocus()) return;
+
+  const callType = video ? "video call" : "voice call";
+  const title = `Incoming ${callType}`;
+  const body = `${caller?.name || "MOUAU Member"} is calling you on MOUAU Connect…`;
+  const href = caller?.username
+    ? `/dashboard/messages?to=${encodeURIComponent(caller.username)}&name=${encodeURIComponent(caller.name || "")}`
+    : "/dashboard/messages";
+
+  try {
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.ready
+        .then((reg) =>
+          reg.showNotification(title, {
+            body,
+            icon: "/icons/icon-192.png",
+            badge: "/icons/icon-192.png",
+            tag: `mouau-call-${caller?.id || "incoming"}`,
+            renotify: true,
+            requireInteraction: true,
+            vibrate: [300, 150, 300, 150, 300],
+            data: { href },
+          })
+        )
+        .catch(() => {});
+      return;
+    }
+    const n = new Notification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      tag: `mouau-call-${caller?.id || "incoming"}`,
+      requireInteraction: true,
+    });
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+  } catch {}
 }
 
 function mediaErrorMessage(e) {
@@ -168,35 +274,83 @@ function CallOverlay({
   onToggleCam,
   onToggleSpeaker,
 }) {
-  const remoteRef = useRef(null);
-  const localRef = useRef(null);
+  const remoteAudioRef = useRef(null);
+  const mainVideoRef = useRef(null);
+  const pipVideoRef = useRef(null);
+  const pipBoxRef = useRef(null);
   const audioCtxRef = useRef(null);
   const gainNodeRef = useRef(null);
-  const boostActiveRef = useRef(false);
 
+  // Tap-to-swap between main screen and small PiP screen
+  const [swapped, setSwapped] = useState(false);
+  // Free draggable PiP coordinates { x, y } in px (null = default top-right corner)
+  const [pipPos, setPipPos] = useState(null);
+  const dragRef = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
+
+  // Reset swap/position when a new call starts
   useEffect(() => {
-    if (remoteRef.current) {
-      remoteRef.current.srcObject = remoteStream || null;
-      remoteRef.current.volume = 1;
-      remoteRef.current.play?.().catch(() => {});
+    if (phase === "calling" || phase === "incoming") {
+      setSwapped(false);
+      setPipPos(null);
+    }
+  }, [phase]);
+
+  const showRemoteVideo = withVideo && remoteStream && phase === "active";
+  const canSwap = Boolean(showRemoteVideo && localStream);
+  const effectiveSwapped = canSwap ? swapped : false;
+
+  const mainStream = effectiveSwapped ? localStream : remoteStream;
+  const pipStream = effectiveSwapped ? remoteStream : localStream;
+  const mainIsLocal = effectiveSwapped;
+  const pipIsLocal = !effectiveSwapped;
+
+  // Dedicated audio element always bound to remoteStream so swapping video never interrupts audio
+  useEffect(() => {
+    const audioEl = remoteAudioRef.current;
+    if (audioEl) {
+      audioEl.srcObject = remoteStream || null;
+      audioEl.volume = 1;
+      audioEl.play?.().catch(() => {});
     }
   }, [remoteStream, phase]);
 
+  // Bind main video stream (muted — audio plays through dedicated remoteAudioRef)
+  useEffect(() => {
+    if (mainVideoRef.current) {
+      mainVideoRef.current.srcObject = mainStream || null;
+      mainVideoRef.current.play?.().catch(() => {});
+    }
+  }, [mainStream, showRemoteVideo, phase]);
+
+  // Bind PiP small video stream (muted)
+  useEffect(() => {
+    if (pipVideoRef.current) {
+      pipVideoRef.current.srcObject = pipStream || null;
+      pipVideoRef.current.play?.().catch(() => {});
+    }
+  }, [pipStream, withVideo, phase, effectiveSwapped]);
+
   // Apply Speaker boost (Web Audio GainNode + DynamicsCompressor + sink routing where supported)
   useEffect(() => {
-    const videoEl = remoteRef.current;
-    if (!videoEl || !remoteStream) return;
+    const audioEl = remoteAudioRef.current;
+    if (!audioEl || !remoteStream) return;
 
     const cleanupBoost = () => {
-      boostActiveRef.current = false;
       if (audioCtxRef.current) {
         audioCtxRef.current.close().catch(() => {});
         audioCtxRef.current = null;
         gainNodeRef.current = null;
       }
-      if (videoEl) {
-        videoEl.muted = false;
-        videoEl.volume = 1;
+      if (audioEl) {
+        audioEl.muted = false;
+        audioEl.volume = 1;
       }
     };
 
@@ -209,7 +363,7 @@ function CallOverlay({
     }
 
     // Attempt to route to speaker output device when browser supports setSinkId
-    if (typeof videoEl.setSinkId === "function" && navigator.mediaDevices?.enumerateDevices) {
+    if (typeof audioEl.setSinkId === "function" && navigator.mediaDevices?.enumerateDevices) {
       navigator.mediaDevices
         .enumerateDevices()
         .then((devices) => {
@@ -218,7 +372,7 @@ function CallOverlay({
             /speaker|communications|default/i.test(d.label || "")
           );
           if (speakerDev?.deviceId) {
-            videoEl.setSinkId(speakerDev.deviceId).catch(() => {});
+            audioEl.setSinkId(speakerDev.deviceId).catch(() => {});
           }
         })
         .catch(() => {});
@@ -232,7 +386,7 @@ function CallOverlay({
       const ctx = new AudioCtx();
       const source = ctx.createMediaStreamSource(remoteStream);
       const gain = ctx.createGain();
-      gain.gain.value = 2.2; // noticeably louder speaker output
+      gain.gain.value = 2.2;
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = -14;
       compressor.knee.value = 18;
@@ -250,10 +404,8 @@ function CallOverlay({
       ctx
         .resume()
         .then(() => {
-          if (ctx.state === "running" && videoEl) {
-            boostActiveRef.current = true;
-            // Mute the raw video element audio only after Web Audio is actively playing to prevent echo
-            videoEl.muted = true;
+          if (ctx.state === "running" && audioEl) {
+            audioEl.muted = true;
           }
         })
         .catch(() => {
@@ -266,11 +418,74 @@ function CallOverlay({
     return cleanupBoost;
   }, [speakerOn, remoteStream]);
 
+  // Keep dragged PiP inside viewport if window resizes
   useEffect(() => {
-    if (localRef.current) localRef.current.srcObject = localStream || null;
-  }, [localStream, withVideo, phase]);
+    const onResize = () => {
+      setPipPos((prev) => {
+        if (!prev || !pipBoxRef.current) return prev;
+        const rect = pipBoxRef.current.getBoundingClientRect();
+        const maxX = Math.max(12, window.innerWidth - rect.width - 12);
+        const maxY = Math.max(12, window.innerHeight - rect.height - 12);
+        return {
+          x: Math.min(Math.max(12, prev.x), maxX),
+          y: Math.min(Math.max(12, prev.y), maxY),
+        };
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
-  const showRemoteVideo = withVideo && remoteStream && phase === "active";
+  const handlePipPointerDown = (e) => {
+    const el = pipBoxRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+    };
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePipPointerMove = (e) => {
+    const d = dragRef.current;
+    const el = pipBoxRef.current;
+    if (!d.active || !el) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) > 6) {
+      d.moved = true;
+    }
+    if (!d.moved) return;
+    const rect = el.getBoundingClientRect();
+    const maxX = Math.max(12, window.innerWidth - rect.width - 12);
+    const maxY = Math.max(12, window.innerHeight - rect.height - 12);
+    setPipPos({
+      x: Math.min(Math.max(12, d.origX + dx), maxX),
+      y: Math.min(Math.max(12, d.origY + dy), maxY),
+    });
+  };
+
+  const handlePipPointerUp = (e) => {
+    const d = dragRef.current;
+    if (!d.active) return;
+    const wasTap = !d.moved;
+    d.active = false;
+    d.moved = false;
+    try {
+      pipBoxRef.current?.releasePointerCapture(e.pointerId);
+    } catch {}
+    if (wasTap && canSwap) {
+      setSwapped((prev) => !prev);
+    }
+  };
+
   const status =
     phase === "incoming"
       ? `Incoming ${withVideo ? "video" : "voice"} call`
@@ -286,25 +501,43 @@ function CallOverlay({
       aria-label="Call"
       className="fixed inset-0 z-[100] flex flex-col bg-forest-950"
     >
-      {/* Remote media (always mounted so voice calls play audio) */}
+      {/* Dedicated remote audio element (always mounted so voice & swapped video calls stay audible) */}
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+
+      {/* Main full-screen video (remote by default, swaps with local when PiP is tapped) */}
       <video
-        ref={remoteRef}
+        ref={mainVideoRef}
         autoPlay
         playsInline
+        muted
+        style={mainIsLocal ? { transform: "scaleX(-1)" } : undefined}
         className={
           showRemoteVideo
-            ? "absolute inset-0 h-full w-full object-cover"
+            ? `absolute inset-0 h-full w-full object-cover ${
+                mainIsLocal && camOff ? "opacity-30" : ""
+              }`
             : "pointer-events-none absolute h-0 w-0 opacity-0"
         }
       />
       {showRemoteVideo && (
-        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/70" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/60" />
       )}
 
-      {/* Header / identity */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
-        {!showRemoteVideo &&
-          (peer?.avatar_url ? (
+      {/* Header / identity (moved to top-left during active video so it doesn't cover faces) */}
+      {showRemoteVideo ? (
+        <div className="relative z-10 flex flex-1 items-start justify-start p-4">
+          <div className="rounded-2xl border border-white/10 bg-black/45 px-3.5 py-2 backdrop-blur-md">
+            <h2 className="text-sm font-semibold text-white drop-shadow">
+              {peer?.name || "MOUAU member"}
+            </h2>
+            <p className="text-xs font-medium tabular-nums text-brand-300">
+              {status}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
+          {peer?.avatar_url ? (
             <img
               src={peer.avatar_url}
               alt={peer?.name || "Caller"}
@@ -314,25 +547,60 @@ function CallOverlay({
             <div className="flex h-28 w-28 items-center justify-center rounded-full bg-brand-600/25 text-3xl font-bold text-brand-200 ring-4 ring-brand-500/20">
               {initials((peer?.name || "?").replace(/^@/, ""))}
             </div>
-          ))}
-        <h2 className="mt-5 text-xl font-semibold text-white drop-shadow">
-          {peer?.name || "MOUAU member"}
-        </h2>
-        <p className="mt-1 text-sm text-slate-300 drop-shadow">{status}</p>
-      </div>
+          )}
+          <h2 className="mt-5 text-xl font-semibold text-white drop-shadow">
+            {peer?.name || "MOUAU member"}
+          </h2>
+          <p className="mt-1 text-sm text-slate-300 drop-shadow">{status}</p>
+        </div>
+      )}
 
-      {/* Local preview (picture-in-picture) */}
-      {withVideo && localStream && phase !== "incoming" && (
-        <video
-          ref={localRef}
-          autoPlay
-          playsInline
-          muted
-          className={`absolute right-4 top-4 z-20 h-36 w-24 rounded-xl border border-white/20 object-cover shadow-xl sm:h-44 sm:w-32 ${
-            camOff ? "opacity-30" : ""
-          }`}
-          style={{ transform: "scaleX(-1)" }}
-        />
+      {/* Draggable & tap-to-swap Picture-in-Picture preview */}
+      {withVideo && pipStream && phase !== "incoming" && (
+        <div
+          ref={pipBoxRef}
+          role="button"
+          tabIndex={0}
+          aria-label={
+            canSwap
+              ? "Switch video screens or drag to move"
+              : "Drag video preview to move"
+          }
+          title={canSwap ? "Tap to switch screens · Drag to move" : "Drag to move"}
+          onPointerDown={handlePipPointerDown}
+          onPointerMove={handlePipPointerMove}
+          onPointerUp={handlePipPointerUp}
+          onPointerCancel={handlePipPointerUp}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && canSwap) {
+              e.preventDefault();
+              setSwapped((prev) => !prev);
+            }
+          }}
+          style={{
+            touchAction: "none",
+            ...(pipPos
+              ? { left: `${pipPos.x}px`, top: `${pipPos.y}px` }
+              : { right: "1rem", top: "1rem" }),
+          }}
+          className="fixed z-30 h-36 w-24 cursor-grab overflow-hidden rounded-xl border border-white/25 bg-forest-900 shadow-2xl active:cursor-grabbing sm:h-44 sm:w-32"
+        >
+          <video
+            ref={pipVideoRef}
+            autoPlay
+            playsInline
+            muted
+            style={pipIsLocal ? { transform: "scaleX(-1)" } : undefined}
+            className={`h-full w-full object-cover ${
+              pipIsLocal && camOff ? "opacity-30" : ""
+            }`}
+          />
+          {canSwap && (
+            <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-medium text-white/90">
+              Tap to swap
+            </span>
+          )}
+        </div>
       )}
 
       {/* Controls */}
@@ -565,16 +833,25 @@ export function CallProvider({ children }) {
 
       if (notify && p?.id) signal(p.id, "end");
 
-      // Leave a "missed call" message so the other person sees it in chat.
-      if (wasCaller && !wasConnected && missed && p?.username && meRef.current.id) {
-        sendDirectMessage({
-          senderId: meRef.current.id,
-          senderName: meRef.current.name,
-          senderUsername: meRef.current.username,
+      // Leave a "missed call" message and send high-priority missed call push to phone & laptop.
+      if (wasCaller && !wasConnected && missed && p?.id && meRef.current.id) {
+        if (p?.username) {
+          sendDirectMessage({
+            senderId: meRef.current.id,
+            senderName: meRef.current.name,
+            senderUsername: meRef.current.username,
+            recipientId: p.id,
+            recipientUsername: p.username,
+            recipientName: p.name,
+            body: `📞 Missed ${isVideo ? "video" : "voice"} call`,
+          });
+        }
+        sendCallPushNotification({
           recipientId: p.id,
-          recipientUsername: p.username,
-          recipientName: p.name,
-          body: `📞 Missed ${isVideo ? "video" : "voice"} call`,
+          callerName: meRef.current.name,
+          callerUsername: meRef.current.username,
+          video: isVideo,
+          kind: "missed",
         });
       }
       resetCall(notice);
@@ -705,6 +982,7 @@ export function CallProvider({ children }) {
         const pc = createPeerConnection(target.id);
         pcRef.current = pc;
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+        if (video) await boostVideoSender(pc);
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -725,6 +1003,15 @@ export function CallProvider({ children }) {
         });
         if (!ok) throw new Error("signal-failed");
         inviteSentRef.current = true;
+
+        // Immediately push incoming call alert to recipient's phone & laptop even when app is closed
+        sendCallPushNotification({
+          recipientId: target.id,
+          callerName: meRef.current.name,
+          callerUsername: meRef.current.username,
+          video,
+          kind: "incoming",
+        });
 
         ringTimerRef.current = setTimeout(
           () => finishRef.current("No answer. Make sure they have MOUAU Connect open.", { missed: true }),
@@ -756,6 +1043,7 @@ export function CallProvider({ children }) {
       const pc = createPeerConnection(p.id);
       pcRef.current = pc;
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      if (videoRef.current) await boostVideoSender(pc);
 
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
       await flushPendingIce();
@@ -825,6 +1113,7 @@ export function CallProvider({ children }) {
       setWithVideo(Boolean(payload.video));
       setPhase("incoming");
       navigator.vibrate?.([300, 200, 300, 200, 300]);
+      showLocalIncomingCallNotification(caller, Boolean(payload.video));
       ringTimerRef.current = setTimeout(() => {
         if (phaseRef.current === "incoming") {
           signal(caller.id, "end");
