@@ -43,9 +43,9 @@ export function EnablePushBanner() {
     try {
       await enablePushNotifications(user.id);
       setVisible(false);
-      showToast("Pop-up notifications enabled! You'll get alerts even when the app is closed.");
+      showToast("Message notifications turned on.");
     } catch (err) {
-      showToast(err?.message || "Could not enable pop-up notifications.");
+      showToast(err?.message || "Could not turn on notifications.");
     } finally {
       setBusy(false);
     }
@@ -59,34 +59,27 @@ export function EnablePushBanner() {
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-brand-500/30 bg-brand-600/12 px-3.5 py-2.5">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-brand-300">
-          <BellIcon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-white">
-            Get pop-up alerts for new messages
-          </p>
-          <p className="text-[11px] text-slate-300">
-            Receive instant notifications on your screen even when MOUAU Connect is closed.
-          </p>
-        </div>
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-900/90 px-3.5 py-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <BellIcon className="h-4 w-4 shrink-0 text-slate-300" />
+        <p className="truncate text-xs font-medium text-slate-200">
+          Turn on message notifications
+        </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={handleEnable}
           disabled={busy}
-          className="btn-primary px-3 py-1.5 text-xs"
+          className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-500 active:scale-95 disabled:opacity-50"
         >
-          {busy ? "Enabling…" : "Enable Pop-ups"}
+          {busy ? "…" : "Turn on"}
         </button>
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Dismiss notification prompt"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.08] hover:text-white"
+          aria-label="Dismiss"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200"
         >
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
