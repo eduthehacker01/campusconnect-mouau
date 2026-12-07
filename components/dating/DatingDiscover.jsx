@@ -2,15 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { DATING_REPORT_REASONS } from "@/lib/constants/dating";
+import {
+  DATING_FEE_NGN,
+  DATING_REPORT_REASONS,
+  FREE_DAILY_LIKES,
+} from "@/lib/constants/dating";
 import {
   fetchDatingMatches,
   fetchDiscoverProfiles,
+  fetchWhoLikedMe,
   likeDatingProfile,
   reportDatingUser,
 } from "@/lib/data/datingClient";
 import { initials } from "@/lib/utils/format";
-import { FlagIcon, HeartIcon, MapPinIcon } from "@/components/ui/Icons";
+import { FlagIcon, HeartIcon, LockIcon, MapPinIcon } from "@/components/ui/Icons";
 
 function Photo({ url, name, className }) {
   if (url) {
@@ -27,7 +32,16 @@ function Photo({ url, name, className }) {
 }
 
 /* ------------------------------- DISCOVER ------------------------------- */
-export function DatingDiscover({ me, userId, showToast, onMatch }) {
+export function DatingDiscover({
+  me,
+  userId,
+  isPremium,
+  likesLeft,
+  showToast,
+  onLikeSent,
+  onMatch,
+  onOpenUpgrade,
+}) {
   const [queue, setQueue] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -53,13 +67,33 @@ export function DatingDiscover({ me, userId, showToast, onMatch }) {
 
   const handleLike = async () => {
     if (!current || busy) return;
+    if (!isPremium && likesLeft <= 0) {
+      onOpenUpgrade?.("You've used your 5 free likes for today.");
+      return;
+    }
+
     setBusy(true);
-    const { matched, error } = await likeDatingProfile(userId, current.user_id);
+    const { matched, peerUsername, limitReached, error } =
+      await likeDatingProfile(userId, current.user_id);
     setBusy(false);
+
+    if (limitReached) {
+      onOpenUpgrade?.("You've used your 5 free likes for today.");
+      return;
+    }
     if (error) return showToast(error);
+
+    onLikeSent?.();
+
     if (matched) {
-      showToast(`It's a match with ${current.display_name}!`);
-      onMatch?.();
+      onMatch?.({
+        name: current.display_name,
+        age: current.age,
+        photo_url: current.photo_url,
+        username: peerUsername,
+      });
+    } else {
+      showToast(`You liked ${current.display_name} ❤️`);
     }
     next();
   };
@@ -73,6 +107,34 @@ export function DatingDiscover({ me, userId, showToast, onMatch }) {
   if (loading) {
     return (
       <div className="surface-panel mx-auto h-[480px] max-w-sm animate-pulse bg-white/[0.03]" />
+    );
+  }
+
+  /* Free user hit daily 5-like cap */
+  if (!isPremium && likesLeft <= 0) {
+    return (
+      <div className="surface-panel mx-auto max-w-sm overflow-hidden text-center">
+        <div className="bg-gradient-to-br from-rose-500/20 via-pink-600/10 to-transparent p-7">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-rose-200">
+            <HeartIcon className="h-6 w-6" />
+          </div>
+          <h2 className="mt-3 text-base font-bold text-white">
+            Daily free likes used ({FREE_DAILY_LIKES}/{FREE_DAILY_LIKES})
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+            Your {FREE_DAILY_LIKES} free likes refresh every 24 hours — or
+            upgrade to Premium for unlimited likes and to see everyone who liked
+            you right now.
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpenUpgrade?.()}
+            className="btn-love mt-5 w-full py-3 text-sm"
+          >
+            Unlock Unlimited · ₦{DATING_FEE_NGN}/month
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -188,7 +250,154 @@ export function DatingDiscover({ me, userId, showToast, onMatch }) {
           )}
         </div>
       </div>
-      <p className="mt-3 text-center text-[11px] text-slate-500">{queue.length} profile(s) to explore</p>
+      <p className="mt-3 text-center text-[11px] text-slate-500">
+        {queue.length} profile(s) to explore
+        {!isPremium && ` · ${likesLeft} free ${likesLeft === 1 ? "like" : "likes"} left today`}
+      </p>
+    </div>
+  );
+}
+
+/* ----------------------------- WHO LIKED YOU ----------------------------- */
+export function DatingLikedYou({
+  userId,
+  isPremium,
+  refreshKey,
+  showToast,
+  onMatch,
+  onOpenUpgrade,
+}) {
+  const [items, setItems] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    const rows = await fetchWhoLikedMe();
+    setItems(rows);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load, refreshKey, isPremium]);
+
+  const handleLikeBack = async (person) => {
+    if (!person.user_id || busyId) return;
+    setBusyId(person.user_id);
+    const { matched, peerUsername, error } = await likeDatingProfile(
+      userId,
+      person.user_id
+    );
+    setBusyId(null);
+    if (error) return showToast(error);
+
+    setItems((prev) => (prev || []).filter((p) => p.user_id !== person.user_id));
+    if (matched) {
+      onMatch?.({
+        name: person.display_name,
+        age: person.age,
+        photo_url: person.photo_url,
+        username: peerUsername,
+      });
+    }
+  };
+
+  if (items === null) {
+    return <div className="surface-panel h-36 animate-pulse bg-white/[0.03]" />;
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="surface-panel mx-auto max-w-sm p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+          <HeartIcon className="h-6 w-6" />
+        </div>
+        <p className="mt-3 text-sm font-semibold text-white">No pending likes yet</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+          When someone likes your profile, you&apos;ll get a pop-up notification and they&apos;ll appear right here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {!isPremium && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/25 bg-gradient-to-r from-rose-500/15 via-pink-600/10 to-transparent p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-white">
+              {items.length} {items.length === 1 ? "person likes" : "people like"} you ❤️
+            </p>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Upgrade to Premium (₦{DATING_FEE_NGN}/month) to unblur their photos and match instantly.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenUpgrade?.("Unblur everyone who liked you!")}
+            className="btn-love shrink-0 px-4 py-2.5"
+          >
+            Unlock for ₦{DATING_FEE_NGN}
+          </button>
+        </div>
+      )}
+
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {items.map((person, idx) => {
+          const locked = Boolean(person.is_locked || !isPremium);
+          return (
+            <li
+              key={person.user_id || `locked-${idx}`}
+              className="surface-panel overflow-hidden"
+            >
+              <div className="relative h-48 overflow-hidden bg-forest-950">
+                <Photo
+                  url={person.photo_url}
+                  name={person.display_name || "?"}
+                  className={`h-full w-full text-3xl ${
+                    locked ? "scale-110 blur-md brightness-75" : ""
+                  }`}
+                />
+                {locked && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenUpgrade?.("See who liked your profile")}
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white transition hover:bg-black/25"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/90 shadow-lg">
+                      <LockIcon className="h-4 w-4" />
+                    </span>
+                    <span className="mt-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold">
+                      Tap to unlock
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="p-3">
+                <p className="truncate text-xs font-semibold text-white">
+                  {locked
+                    ? "Someone nearby"
+                    : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                  {person.location || "MOUAU · Umudike"}
+                </p>
+
+                {!locked && (
+                  <button
+                    type="button"
+                    disabled={busyId === person.user_id}
+                    onClick={() => handleLikeBack(person)}
+                    className="btn-love mt-2.5 w-full py-2 text-[11px]"
+                  >
+                    <HeartIcon className="h-3.5 w-3.5" />
+                    <span>{busyId === person.user_id ? "Matching…" : "Like Back"}</span>
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -219,7 +428,7 @@ export function DatingMatches({ refreshKey }) {
         </div>
         <p className="mt-3 text-sm font-semibold text-white">No matches yet</p>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">
-          When you and someone else like each other, they appear here and you can start chatting.
+          When you and someone else like each other, they appear here and a chat opens immediately.
         </p>
       </div>
     );
@@ -239,7 +448,11 @@ export function DatingMatches({ refreshKey }) {
               {m.display_name}, {m.age}
             </p>
             <p className="text-[11px] text-slate-500">
-              Matched {new Date(m.matched_at).toLocaleDateString("en-NG", { month: "short", day: "numeric" })}
+              Matched{" "}
+              {new Date(m.matched_at).toLocaleDateString("en-NG", {
+                month: "short",
+                day: "numeric",
+              })}
             </p>
           </div>
           {m.username ? (
