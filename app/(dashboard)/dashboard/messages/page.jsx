@@ -9,6 +9,7 @@ import {
   sendDirectMessage,
   markMessageRead,
   markViewOnceOpened,
+  fetchPublicAvatarsByUsernames,
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
@@ -117,6 +118,33 @@ function formatBubbleTime(iso) {
   });
 }
 
+function ChatAvatar({ url, name, sizeClass = "h-11 w-11" }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  if (url && !failed) {
+    return (
+      <img
+        src={url}
+        alt={name || "Member avatar"}
+        onError={() => setFailed(true)}
+        className={`${sizeClass} shrink-0 rounded-full object-cover ring-1 ring-brand-500/35`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30`}
+    >
+      {initials((name || "?").replace(/^@/, ""))}
+    </div>
+  );
+}
+
 function getPeerKey(msg, currentUserId) {
   const isMe = msg.sender_id === currentUserId;
   const rawUsername = isMe ? msg.recipient_username : msg.sender_username;
@@ -136,6 +164,9 @@ function MessagesContent() {
   const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
 
   const [messages, setMessages] = useState([]);
+  const [avatarMap, setAvatarMap] = useState({});
+  const fetchedAvatarsRef = useRef(new Set());
+  const [avatarPreview, setAvatarPreview] = useState(null); // { url, name, username }
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -614,8 +645,15 @@ function MessagesContent() {
       return showToast("This member can't receive calls (no public profile found).");
     }
 
+    const peerAvatar = avatarMap[peerUsername]?.avatar_url || null;
+
     startCall(
-      { id: peerId, name: currentConversation.name, username: peerUsername },
+      {
+        id: peerId,
+        name: currentConversation.name,
+        username: peerUsername,
+        avatar_url: peerAvatar,
+      },
       video
     );
   };
@@ -626,6 +664,33 @@ function MessagesContent() {
       handleSend();
     }
   };
+
+  // Batch-load real profile pictures for all visible chat peers
+  const peerUsernamesKey = useMemo(() => {
+    const names = new Set();
+    for (const c of conversations) {
+      if (c.username) names.add(c.username.toLowerCase());
+    }
+    if (activePeer?.username) names.add(activePeer.username.toLowerCase());
+    return Array.from(names).sort().join(",");
+  }, [conversations, activePeer?.username]);
+
+  useEffect(() => {
+    if (!peerUsernamesKey) return;
+    const all = peerUsernamesKey.split(",").filter(Boolean);
+    const missing = all.filter((u) => !fetchedAvatarsRef.current.has(u));
+    if (missing.length === 0) return;
+
+    missing.forEach((u) => fetchedAvatarsRef.current.add(u));
+    let cancelled = false;
+    fetchPublicAvatarsByUsernames(missing).then((res) => {
+      if (cancelled || !res || Object.keys(res).length === 0) return;
+      setAvatarMap((prev) => ({ ...prev, ...res }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [peerUsernamesKey]);
 
   const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
@@ -886,9 +951,11 @@ function MessagesContent() {
                             : "hover:bg-white/[0.04]"
                         }`}
                       >
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30">
-                          {initials(conv.name.replace(/^@/, ""))}
-                        </div>
+                        <ChatAvatar
+                          url={avatarMap[conv.username?.toLowerCase()]?.avatar_url}
+                          name={conv.name}
+                          sizeClass="h-11 w-11"
+                        />
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -979,9 +1046,40 @@ function MessagesContent() {
                     </svg>
                   </button>
 
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30">
-                    {initials(currentConversation.name.replace(/^@/, ""))}
-                  </div>
+                  {(() => {
+                    const activeAvatarUrl =
+                      avatarMap[currentConversation.username?.toLowerCase()]?.avatar_url;
+                    if (activeAvatarUrl) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAvatarPreview({
+                              url: activeAvatarUrl,
+                              name: currentConversation.name,
+                              username: currentConversation.username,
+                            })
+                          }
+                          aria-label={`View ${currentConversation.name}'s profile picture`}
+                          title="Tap to view profile picture"
+                          className="shrink-0 rounded-full transition hover:opacity-90 active:scale-95"
+                        >
+                          <ChatAvatar
+                            url={activeAvatarUrl}
+                            name={currentConversation.name}
+                            sizeClass="h-9 w-9"
+                          />
+                        </button>
+                      );
+                    }
+                    return (
+                      <ChatAvatar
+                        url={null}
+                        name={currentConversation.name}
+                        sizeClass="h-9 w-9"
+                      />
+                    );
+                  })()}
 
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">
@@ -1472,6 +1570,57 @@ function MessagesContent() {
           )}
         </section>
       </div>
+
+      {/* Tap-to-View Profile Picture Modal */}
+      {avatarPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${avatarPreview.name}'s profile picture`}
+          onClick={() => setAvatarPreview(null)}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="pop-in w-full max-w-sm overflow-hidden rounded-2xl border border-white/[0.12] bg-forest-900 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">
+                  {avatarPreview.name}
+                </p>
+                <p className="truncate text-[11px] text-brand-400">
+                  @{avatarPreview.username}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAvatarPreview(null)}
+                aria-label="Close profile picture"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="bg-black/50 p-3">
+              <img
+                src={avatarPreview.url}
+                alt={avatarPreview.name}
+                className="mx-auto max-h-[65vh] w-full rounded-xl object-contain"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-4 py-2.5">
+              <Link
+                href={`/people/${avatarPreview.username}`}
+                onClick={() => setAvatarPreview(null)}
+                className="btn-primary px-4 py-1.5 text-xs"
+              >
+                View Full Profile
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

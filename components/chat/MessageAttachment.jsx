@@ -10,10 +10,10 @@ export const ATTACHMENT_LABELS = {
 
 const PLAYBACK_SPEEDS = [1, 1.5, 2, 0.5];
 
-// Deterministic waveform heights (looks like a real WhatsApp voice note)
+// Deterministic compact waveform heights (proportioned to match text bubbles)
 const WAVE_BARS = [
-  32, 58, 42, 78, 92, 60, 38, 72, 95, 52, 40, 84,
-  68, 46, 88, 74, 36, 64, 90, 56, 44, 70, 50, 34,
+  34, 62, 44, 82, 92, 58, 40, 76, 95, 50, 42, 84,
+  66, 48, 88, 70, 38, 60,
 ];
 
 function formatDuration(sec) {
@@ -119,7 +119,7 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
-      className="mb-1 flex min-w-[225px] max-w-[270px] select-none items-center gap-2.5 py-0.5"
+      className="flex min-w-[168px] max-w-[215px] select-none items-center gap-2"
     >
       {/* Hidden audio element — no browser controls, no volume bar, no download */}
       <audio
@@ -130,26 +130,26 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
         className="hidden"
       />
 
-      {/* Play / Pause Button */}
+      {/* Compact Play / Pause Button */}
       <button
         type="button"
         onClick={togglePlay}
         aria-label={playing ? "Pause voice note" : "Play voice note"}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
           isMe
             ? "bg-white/20 text-white hover:bg-white/30"
             : "bg-brand-600 text-white hover:bg-brand-500"
         }`}
       >
         {playing ? (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
             <rect x="6" y="5" width="4" height="14" rx="1" />
             <rect x="14" y="5" width="4" height="14" rx="1" />
           </svg>
         ) : (
           <svg
             viewBox="0 0 24 24"
-            className="h-4 w-4 translate-x-[1px]"
+            className="h-3.5 w-3.5 translate-x-[1px]"
             fill="currentColor"
           >
             <path d="M8 5.14v14l11-7-11-7z" />
@@ -157,10 +157,10 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
         )}
       </button>
 
-      {/* Waveform + Time */}
-      <div className="min-w-0 flex-1">
+      {/* Compact Waveform + Inline Time & Speed */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <div
-          className="flex h-7 items-center gap-[2.5px]"
+          className="flex h-4 flex-1 items-center gap-[2px]"
           role="slider"
           aria-label="Voice note progress"
           aria-valuemin={0}
@@ -180,7 +180,7 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
               >
                 <span
                   style={{ height: `${heightPct}%` }}
-                  className={`w-[2.5px] rounded-full transition-colors ${
+                  className={`w-[2px] rounded-full transition-colors ${
                     filled
                       ? isMe
                         ? "bg-white"
@@ -194,30 +194,28 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
             );
           })}
         </div>
-        <div className="mt-0.5 flex items-center justify-between">
-          <span
-            className={`text-[10px] font-medium tabular-nums ${
-              isMe ? "text-white/80" : "text-slate-400"
-            }`}
-          >
-            {playing || currentTime > 0
-              ? formatDuration(currentTime)
-              : formatDuration(totalSec)}
-          </span>
-          <button
-            type="button"
-            onClick={cycleSpeed}
-            aria-label={`Playback speed ${speed}x. Tap to change.`}
-            title="Change playback speed"
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition active:scale-95 ${
-              isMe
-                ? "bg-black/20 text-white hover:bg-black/30"
-                : "bg-white/[0.08] text-brand-300 hover:bg-white/[0.15]"
-            }`}
-          >
-            {speed}x
-          </button>
-        </div>
+        <span
+          className={`shrink-0 text-[10px] font-medium tabular-nums ${
+            isMe ? "text-white/80" : "text-slate-400"
+          }`}
+        >
+          {playing || currentTime > 0
+            ? formatDuration(currentTime)
+            : formatDuration(totalSec)}
+        </span>
+        <button
+          type="button"
+          onClick={cycleSpeed}
+          aria-label={`Playback speed ${speed}x. Tap to change.`}
+          title="Change playback speed"
+          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none transition active:scale-95 ${
+            isMe
+              ? "bg-black/20 text-white hover:bg-black/30"
+              : "bg-white/[0.08] text-brand-300 hover:bg-white/[0.15]"
+          }`}
+        >
+          {speed}x
+        </button>
       </div>
     </div>
   );
