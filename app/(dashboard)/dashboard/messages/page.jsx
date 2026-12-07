@@ -1526,7 +1526,7 @@ function MessagesContent() {
                               {menuOpen && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  className="pop-in absolute bottom-8 right-0 z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
+                                  className="pop-in absolute bottom-8 left-0 z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl sm:left-auto sm:right-0"
                                 >
                                   {!isDeleted && (
                                     <button
@@ -1766,7 +1766,7 @@ function MessagesContent() {
                               {menuOpen && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  className="pop-in absolute bottom-8 left-0 z-30 w-40 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
+                                  className="pop-in absolute bottom-8 right-0 z-30 w-40 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl sm:left-0 sm:right-auto"
                                 >
                                   {!isDeleted && (
                                     <button
