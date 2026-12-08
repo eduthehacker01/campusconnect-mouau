@@ -1034,7 +1034,7 @@ export function DatingExperience() {
         onOpenUpgrade={(reason) => setUpgradeModal({ open: true, reason })}
       />
 
-      <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 px-3.5 pt-2.5 sm:px-5 sm:pt-5">
+      <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 px-3 pt-1.5 sm:px-5 sm:pt-5">
         {renderContent()}
       </main>
 

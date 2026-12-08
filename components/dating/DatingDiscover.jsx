@@ -302,7 +302,7 @@ export function DatingDiscover({
 
   /* Controls row: compact Filters dropdown button only (Swipe-only, fits viewport) */
   const controlsBar = (
-    <div className="relative mx-auto mb-2.5 flex max-w-sm items-center justify-end">
+    <div className="relative mx-auto mb-1.5 flex max-w-sm items-center justify-end">
       <div className="relative">
         <button
           type="button"
@@ -562,7 +562,7 @@ export function DatingDiscover({
             transition: dragging ? "none" : "transform 0.25s ease-out",
             touchAction: "pan-y",
           }}
-          className="surface-panel relative flex h-[calc(100dvh-10.2rem)] max-h-[660px] cursor-grab flex-col overflow-hidden active:cursor-grabbing sm:h-auto sm:max-h-none"
+          className="surface-panel relative flex h-[calc(100dvh-9.6rem)] cursor-grab flex-col overflow-hidden active:cursor-grabbing sm:h-auto"
         >
           <div
             onClick={() => {
