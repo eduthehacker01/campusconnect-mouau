@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DATING_FEE_NGN, FREE_MAP_PROFILE_VIEWS } from "@/lib/constants/dating";
 import { fetchDiscoverProfiles, likeDatingProfile } from "@/lib/data/datingClient";
 import { DatingProfileModal } from "./DatingProfileModal";
 
@@ -133,12 +134,66 @@ export function DatingAreaMap({
   const [loading, setLoading] = useState(true);
   const [inspecting, setInspecting] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [viewedMapIds, setViewedMapIds] = useState([]);
+
+  const mapViewStorageKey = userId ? `cc_dating_map_views_${userId}` : null;
+
+  useEffect(() => {
+    if (!mapViewStorageKey || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(mapViewStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        setViewedMapIds(parsed.filter((id) => typeof id === "string"));
+      }
+    } catch {
+      setViewedMapIds([]);
+    }
+  }, [mapViewStorageKey]);
+
+  const mapViewsLeft = isPremium
+    ? Infinity
+    : Math.max(0, FREE_MAP_PROFILE_VIEWS - viewedMapIds.length);
+  const mapLimitReached = !isPremium && mapViewsLeft <= 0;
+
+  const openMapUpgradePrompt = useCallback(() => {
+    onOpenUpgrade?.(
+      `Free plan lets you view ${FREE_MAP_PROFILE_VIEWS} profiles from the map. Upgrade for ₦${DATING_FEE_NGN}/month for unlimited map views.`
+    );
+  }, [onOpenUpgrade]);
+
+  const handleInspectProfile = useCallback(
+    (person) => {
+      if (!person?.user_id) return;
+      if (isPremium || viewedMapIds.includes(person.user_id)) {
+        setInspecting(person);
+        return;
+      }
+      if (viewedMapIds.length >= FREE_MAP_PROFILE_VIEWS) {
+        openMapUpgradePrompt();
+        return;
+      }
+      const nextViewed = [...viewedMapIds, person.user_id];
+      setViewedMapIds(nextViewed);
+      justHitLimitRef.current = nextViewed.length >= FREE_MAP_PROFILE_VIEWS;
+      if (mapViewStorageKey && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(mapViewStorageKey, JSON.stringify(nextViewed));
+        } catch {
+          // Ignore storage quota / private mode failures cleanly.
+        }
+      }
+      setInspecting(person);
+    },
+    [isPremium, viewedMapIds, mapViewStorageKey, openMapUpgradePrompt]
+  );
 
   const [view, setView] = useState({ lat: 5.493, lng: 7.523, zoom: 12 });
   const [viewportSize, setViewportSize] = useState({ width: 800, height: 560 });
   const [isDragging, setIsDragging] = useState(false);
 
   const mapRef = useRef(null);
+  const justHitLimitRef = useRef(false);
   const dragRef = useRef({
     active: false,
     moved: false,
@@ -368,29 +423,41 @@ export function DatingAreaMap({
         {visiblePins.map(({ person, anchor, sx, sy, online }) => {
           const isCampusZoom = view.zoom >= 11;
           const sizeClass = isCampusZoom ? "h-14 w-14 sm:h-16 sm:w-16" : "h-12 w-12 sm:h-14 sm:w-14";
+          const alreadyViewed = viewedMapIds.includes(person.user_id);
+          const lockedPin = mapLimitReached && !alreadyViewed;
 
           return (
             <button
               key={person.user_id}
               type="button"
               data-map-control="true"
-              onClick={() => setInspecting(person)}
+              onClick={() => handleInspectProfile(person)}
               style={{
                 left: `${sx}px`,
                 top: `${sy}px`,
               }}
-              title={`${person.display_name}, ${person.age} · ${person.location || anchor.label}`}
+              title={
+                lockedPin
+                  ? `Upgrade (₦${DATING_FEE_NGN}) to view more profiles from the map`
+                  : `${person.display_name}, ${person.age} · ${person.location || anchor.label}`
+              }
               className="group absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:z-20 focus:outline-none hover:z-20"
             >
               <span
-                className={`relative flex ${sizeClass} items-center justify-center rounded-full border-2 border-emerald-400 bg-zinc-900 p-[2px] shadow-[0_0_18px_rgba(16,185,129,0.45)] ring-4 ring-emerald-500/25 transition-transform duration-150 group-hover:scale-110 group-active:scale-95`}
+                className={`relative flex ${sizeClass} items-center justify-center rounded-full border-2 bg-zinc-900 p-[2px] ring-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${
+                  lockedPin
+                    ? "border-zinc-500/80 opacity-80 ring-zinc-600/20 shadow-lg"
+                    : "border-emerald-400 ring-emerald-500/25 shadow-[0_0_18px_rgba(16,185,129,0.45)]"
+                }`}
               >
                 {person.photo_url ? (
                   <img
                     src={person.photo_url}
                     alt={person.display_name}
                     draggable={false}
-                    className="h-full w-full rounded-full object-cover"
+                    className={`h-full w-full rounded-full object-cover ${
+                      lockedPin ? "grayscale-[35%]" : ""
+                    }`}
                   />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center rounded-full bg-zinc-800 text-xs font-bold text-white">
@@ -398,8 +465,15 @@ export function DatingAreaMap({
                   </span>
                 )}
 
-                {/* Top-right badge (verified / active / heart) */}
-                {person.is_verified ? (
+                {/* Top-right badge (lock when free cap reached / verified / active / heart) */}
+                {lockedPin ? (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-950 bg-rose-500 text-[9px] font-bold text-white shadow"
+                    title={`Upgrade ₦${DATING_FEE_NGN} to view`}
+                  >
+                    🔒
+                  </span>
+                ) : person.is_verified ? (
                   <span
                     className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-950 bg-sky-500 text-[9px] font-bold text-white shadow"
                     title="Verified profile"
@@ -452,10 +526,25 @@ export function DatingAreaMap({
             })}
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-950/85 px-3 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md shadow-lg">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            {loading ? "Loading map…" : `${profiles.length} on map · Tap a photo`}
-          </div>
+          {!isPremium && mapLimitReached ? (
+            <button
+              type="button"
+              onClick={openMapUpgradePrompt}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-600/90 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md shadow-lg transition hover:bg-rose-500 cursor-pointer"
+            >
+              <span>🔒</span>
+              <span>3/3 free views used · Unlock ₦{DATING_FEE_NGN}</span>
+            </button>
+          ) : (
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-950/85 px-3 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md shadow-lg">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              {loading
+                ? "Loading map…"
+                : isPremium
+                  ? `${profiles.length} on map · Tap a photo`
+                  : `${mapViewsLeft}/${FREE_MAP_PROFILE_VIEWS} free map views left`}
+            </div>
+          )}
         </div>
 
         {/* Bottom-right zoom controls */}
@@ -506,8 +595,17 @@ export function DatingAreaMap({
         person={inspecting}
         me={me}
         currentUserId={userId}
-        onClose={() => setInspecting(null)}
-        onLike={handleLike}
+        onClose={() => {
+          setInspecting(null);
+          if (justHitLimitRef.current && !isPremium) {
+            justHitLimitRef.current = false;
+            openMapUpgradePrompt();
+          }
+        }}
+        onLike={(p) => {
+          justHitLimitRef.current = false;
+          return handleLike(p);
+        }}
         onBlocked={(blockedId) =>
           setProfiles((prev) => prev.filter((p) => p.user_id !== blockedId))
         }

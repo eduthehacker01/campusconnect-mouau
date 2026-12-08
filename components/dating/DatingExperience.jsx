@@ -8,6 +8,7 @@ import {
   DATING_FEE_KOBO,
   DATING_FEE_NGN,
   FREE_DAILY_LIKES,
+  FREE_MAP_PROFILE_VIEWS,
   getDatingMedia,
   getDatingProfileCompletion,
 } from "@/lib/constants/dating";
@@ -337,6 +338,7 @@ function UpgradeModal({ reason, onPay, onClose, paying, error }) {
           <ul className="space-y-2 text-xs text-slate-300">
             {[
               "Unlimited likes every day (no 5/day limit)",
+              `Unlimited map profile views (Free includes ${FREE_MAP_PROFILE_VIEWS})`,
               "See everyone who liked your profile",
               "See everyone who viewed your profile",
               `${DATING_ACCESS_DAYS} days of full Premium via Paystack`,
