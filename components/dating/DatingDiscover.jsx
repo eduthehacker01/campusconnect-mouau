@@ -9,7 +9,6 @@ import {
   getActiveLabel,
   getCompatibilitySummary,
   getDatingMedia,
-  getDatingPhotos,
 } from "@/lib/constants/dating";
 import {
   fetchDatingMatches,
@@ -78,7 +77,6 @@ export function DatingDiscover({
   const [goalFilter, setGoalFilter] = useState("All");
   const [onlyVideo, setOnlyVideo] = useState(false);
   const [onlyVerified, setOnlyVerified] = useState(false);
-  const [viewMode, setViewMode] = useState("swipe"); // swipe | grid
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -147,11 +145,11 @@ export function DatingDiscover({
   // Reset media index and record a profile view whenever a new card appears
   useEffect(() => {
     setCardMediaIdx(0);
-    if (!current?.user_id || !userId || viewMode !== "swipe") return;
+    if (!current?.user_id || !userId) return;
     if (viewedSetRef.current.has(current.user_id)) return;
     viewedSetRef.current.add(current.user_id);
     recordDatingView(userId, current.user_id);
-  }, [current?.user_id, userId, viewMode]);
+  }, [current?.user_id, userId]);
 
   const removeProfile = (targetId, saveToSkipped = false) => {
     setReporting(false);
@@ -274,56 +272,29 @@ export function DatingDiscover({
     );
   }
 
-  /* Controls row: Swipe/Grid toggle + Filters drawer + Area strip */
+  /* Controls row: Swipe count + Filters drawer + Area strip (Swipe-only) */
   const controlsBar = (
     <div className="mx-auto mb-3.5 max-w-2xl space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <p className="text-xs font-medium text-slate-300">
-            {queue.length} {queue.length === 1 ? "person" : "people"} nearby
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-              showFilters || activeFilterCount > 0
-                ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
-                : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:text-white"
-            }`}
-          >
-            <span>Filters</span>
-            {activeFilterCount > 0 && (
-              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        <div className="inline-flex rounded-full border border-white/[0.1] bg-forest-900/90 p-0.5">
-          <button
-            type="button"
-            onClick={() => setViewMode("swipe")}
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-              viewMode === "swipe"
-                ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Swipe
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("grid")}
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-              viewMode === "grid"
-                ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Browse All
-          </button>
-        </div>
+        <p className="text-xs font-medium text-slate-300">
+          {queue.length} {queue.length === 1 ? "person" : "people"} nearby
+        </p>
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
+          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+            showFilters || activeFilterCount > 0
+              ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+              : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:text-white"
+          }`}
+        >
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {showFilters && (
@@ -470,115 +441,6 @@ export function DatingDiscover({
             </button>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  /* Browse All Grid Mode — tap any picture to view full profile */
-  if (viewMode === "grid") {
-    return (
-      <div>
-        {controlsBar}
-        <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {queue.map((person) => {
-            const photoCount = getDatingPhotos(person).length;
-            const hasVideo = Boolean(person.video_url);
-            const activeLabel = getActiveLabel(person.last_active_at || person.updated_at);
-            const { sharedInterests } = getCompatibilitySummary(me, person);
-            return (
-              <li key={person.user_id} className="surface-panel overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setInspecting(person)}
-                  className="group relative block h-48 w-full overflow-hidden bg-forest-950 text-left"
-                >
-                  <Photo
-                    url={person.photo_url}
-                    name={person.display_name}
-                    className="h-full w-full text-3xl transition duration-300 group-hover:scale-105"
-                  />
-                  {activeLabel && (
-                    <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-emerald-300 backdrop-blur">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {activeLabel === "Active now" ? "Online" : activeLabel}
-                    </span>
-                  )}
-                  {(photoCount > 1 || hasVideo) && (
-                    <div className="pointer-events-none absolute right-2 top-2 flex items-center gap-1">
-                      {photoCount > 1 && (
-                        <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
-                          {photoCount}
-                        </span>
-                      )}
-                      {hasVideo && (
-                        <span className="rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-bold text-white">
-                          ▶
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-3 pb-2.5 pt-10">
-                    <p className="flex items-center gap-1 truncate text-xs font-bold text-white">
-                      <span className="truncate">
-                        {person.display_name}, {person.age}
-                      </span>
-                      {person.is_verified && (
-                        <CheckCircleIcon
-                          title="Verified MOUAU Member"
-                          className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                        />
-                      )}
-                    </p>
-                    {person.location && (
-                      <p className="truncate text-[10px] text-slate-300">
-                        {person.location}
-                      </p>
-                    )}
-                    {sharedInterests.length > 0 ? (
-                      <p className="mt-0.5 truncate text-[10px] font-medium text-emerald-300">
-                        {sharedInterests.length} shared interest{sharedInterests.length > 1 ? "s" : ""}
-                      </p>
-                    ) : (
-                      person.looking_for && (
-                        <p className="mt-0.5 truncate text-[10px] font-medium text-rose-200">
-                          {person.looking_for}
-                        </p>
-                      )
-                    )}
-                  </div>
-                </button>
-                <div className="flex items-center gap-1.5 p-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setInspecting(person)}
-                    className="btn-secondary flex-1 py-1.5 text-[11px]"
-                  >
-                    View
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => likeTarget(person)}
-                    className="btn-love flex-1 py-1.5 text-[11px]"
-                  >
-                    <HeartIcon className="h-3.5 w-3.5" />
-                    <span>Like</span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-
-        <DatingProfileModal
-          person={inspecting}
-          me={me}
-          currentUserId={userId}
-          onClose={() => setInspecting(null)}
-          onLike={likeTarget}
-          onBlocked={(blockedId) => removeProfile(blockedId, false)}
-          showToast={showToast}
-        />
       </div>
     );
   }

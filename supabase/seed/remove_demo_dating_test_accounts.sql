@@ -1,6 +1,6 @@
 -- ============================================================================
--- MOUAU Connect — Remove All 15 Temporary Test Dating Accounts
--- Run this in Supabase SQL Editor whenever you are ready to launch publicly!
+-- MOUAU Connect — Remove All Temporary Demo / Bot Dating Accounts
+-- Run this in Supabase SQL Editor whenever you are ready to remove demo bots!
 -- Cascades automatically to profiles, dating_profiles, dating_likes, etc.
 -- ============================================================================
 
