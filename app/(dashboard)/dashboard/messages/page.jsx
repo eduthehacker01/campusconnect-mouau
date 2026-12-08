@@ -2012,7 +2012,7 @@ function MessagesContent() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() =>
