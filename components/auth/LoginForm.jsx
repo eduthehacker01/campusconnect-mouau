@@ -100,22 +100,10 @@ export function LoginForm() {
         Log in to MOUAU Connect
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-        Sign in quickly with Google or your email to access MOUAU Connect.
+        Sign in with your email to access MOUAU Connect.
       </p>
 
-      <div className="mt-5">
-        <GoogleAuthButton nextUrl={safeNext} label="Continue with Google" />
-      </div>
-
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/[0.08]" />
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-          or use email
-        </span>
-        <div className="h-px flex-1 bg-white/[0.08]" />
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
         <div>
           <label
             htmlFor="login-email"
@@ -210,6 +198,16 @@ export function LoginForm() {
           Create Free Account
         </Link>
       </p>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-white/[0.08]" />
+        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+          or
+        </span>
+        <div className="h-px flex-1 bg-white/[0.08]" />
+      </div>
+
+      <GoogleAuthButton nextUrl={safeNext} label="Continue with Google" />
     </div>
   );
 }

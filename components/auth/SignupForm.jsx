@@ -296,22 +296,10 @@ export function SignupForm() {
         Create Free Account
       </h1>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-        Join MOUAU Connect in seconds — sign up with Google or email.
+        Join MOUAU Connect in seconds — fill in your details below.
       </p>
 
-      <div className="mt-5">
-        <GoogleAuthButton nextUrl={safeNext} label="Continue with Google" />
-      </div>
-
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/[0.08]" />
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-          or sign up with email
-        </span>
-        <div className="h-px flex-1 bg-white/[0.08]" />
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-3.5" noValidate>
         <div>
           <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-slate-300">
             Full Name
@@ -548,6 +536,16 @@ export function SignupForm() {
           {!loading && <ArrowRightIcon className="h-4 w-4" />}
         </button>
       </form>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-white/[0.08]" />
+        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+          or
+        </span>
+        <div className="h-px flex-1 bg-white/[0.08]" />
+      </div>
+
+      <GoogleAuthButton nextUrl={safeNext} label="Continue with Google" />
 
       <p className="mt-5 text-center text-xs text-slate-400">
         Already have an account?{" "}
