@@ -11,6 +11,7 @@ import {
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { sendDirectMessage } from "@/lib/data/socialClient";
+import { sendDatingMessage } from "@/lib/data/datingClient";
 import { initials } from "@/lib/utils/format";
 
 const RING_TIMEOUT_MS = 45000;
@@ -936,7 +937,13 @@ export function CallProvider({ children }) {
 
       // Leave a "missed call" message and send high-priority missed call push to phone & laptop.
       if (wasCaller && !wasConnected && missed && p?.id && meRef.current.id) {
-        if (p?.username) {
+        if (p?.source === "dating") {
+          sendDatingMessage(
+            meRef.current.id,
+            p.id,
+            `📞 Missed ${isVideo ? "video" : "voice"} call`
+          );
+        } else if (p?.username) {
           sendDirectMessage({
             senderId: meRef.current.id,
             senderName: meRef.current.name,

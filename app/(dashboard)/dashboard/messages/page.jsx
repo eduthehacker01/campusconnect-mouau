@@ -13,6 +13,10 @@ import {
   markMessageRead,
   markViewOnceOpened,
   fetchPublicAvatarsByUsernames,
+  fetchBlockedChatUsernames,
+  blockChatUser,
+  unblockChatUser,
+  reportChatUser,
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
@@ -24,6 +28,7 @@ import {
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
 import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
+import { ReportUserModal } from "@/components/ui/ReportUserModal";
 import {
   resolveUserIdByUsername,
   uploadChatMedia,
@@ -154,6 +159,49 @@ function ChatAvatar({ url, name, sizeClass = "h-11 w-11" }) {
       className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30`}
     >
       {initials((name || "?").replace(/^@/, ""))}
+      {reportModalOpen && currentConversation && (
+        <ReportUserModal
+          targetName={currentConversation.name}
+          onClose={() => setReportModalOpen(false)}
+          onSubmit={async ({ reason, details }) => {
+            const { error } = await reportChatUser({
+              reporterId: user?.id,
+              targetUsername: currentConversation.username,
+              targetName: currentConversation.name,
+              reason,
+              details,
+            });
+            if (error) {
+              showToast(error);
+              return { error };
+            }
+            const convMsgs = currentConversation.messages || [];
+            if (user?.id && convMsgs.length > 0) {
+              const idsToHide = convMsgs.map((m) => m.id).filter(Boolean);
+              setHiddenMsgIds((prev) => {
+                const next = new Set(prev);
+                idsToHide.forEach((id) => next.add(id));
+                try {
+                  window.localStorage.setItem(
+                    `mouau_hidden_msgs_${user.id}`,
+                    JSON.stringify(Array.from(next))
+                  );
+                } catch {}
+                return next;
+              });
+              Promise.allSettled(
+                convMsgs.map((m) =>
+                  deleteMessageForMe(m.id, user.id, m.sender_id === user.id)
+                )
+              );
+            }
+            setActivePeer(null);
+            setReportModalOpen(false);
+            showToast("Report submitted. User removed from your chats.");
+            return {};
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -181,6 +229,9 @@ function MessagesContent() {
   const [avatarMap, setAvatarMap] = useState({});
   const fetchedAvatarsRef = useRef(new Set());
   const [avatarPreview, setAvatarPreview] = useState(null); // { url, name, username }
+  const [blockedUsernames, setBlockedUsernames] = useState(() => new Set());
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -349,6 +400,11 @@ function MessagesContent() {
     };
 
     load();
+    fetchBlockedChatUsernames(user.id).then((list) => {
+      if (mounted) {
+        setBlockedUsernames(new Set((list || []).map((u) => normalizeUsername(u))));
+      }
+    });
     const interval = setInterval(load, 12000);
     return () => {
       mounted = false;
@@ -1061,6 +1117,50 @@ function MessagesContent() {
     );
   };
 
+  const isCurrentPeerBlocked = Boolean(
+    currentConversation &&
+      !currentConversation.isSelf &&
+      blockedUsernames.has(normalizeUsername(currentConversation.username))
+  );
+
+  const handleToggleBlockPeer = async () => {
+    if (!currentConversation || !user?.id || currentConversation.isSelf) return;
+    setHeaderMenuOpen(false);
+    const peerUsername = normalizeUsername(currentConversation.username);
+    if (isCurrentPeerBlocked) {
+      const { error } = await unblockChatUser(user.id, peerUsername);
+      if (error) {
+        showToast(error);
+        return;
+      }
+      setBlockedUsernames((prev) => {
+        const next = new Set(prev);
+        next.delete(peerUsername);
+        return next;
+      });
+      showToast(`Unblocked ${currentConversation.name}`);
+    } else {
+      const peerId =
+        currentConversation.messages.find((m) => m.sender_id !== user.id)
+          ?.sender_id ||
+        currentConversation.messages.find(
+          (m) => m.sender_id === user.id && m.recipient_id
+        )?.recipient_id ||
+        null;
+      const { error } = await blockChatUser(user.id, peerUsername, peerId);
+      if (error) {
+        showToast(error);
+        return;
+      }
+      setBlockedUsernames((prev) => {
+        const next = new Set(prev);
+        next.add(peerUsername);
+        return next;
+      });
+      showToast(`Blocked ${currentConversation.name}`);
+    }
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -1504,7 +1604,7 @@ function MessagesContent() {
 
                 {/* WhatsApp/Messenger Action Icons */}
                 <div className="flex shrink-0 items-center gap-1">
-                  {!currentConversation.isSelf && (
+                  {!currentConversation.isSelf && !isCurrentPeerBlocked && (
                     <>
                       <button
                         type="button"
@@ -1547,26 +1647,63 @@ function MessagesContent() {
                       </button>
                     </>
                   )}
-                  <Link
-                    href={`/people/${currentConversation.username}`}
-                    aria-label="View profile"
-                    title="View profile"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setHeaderMenuOpen((v) => !v)}
+                      aria-label="Chat options"
+                      title="Chat options"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
                     >
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="12" y1="16" x2="12" y2="12" />
-                      <line x1="12" y1="8" x2="12.01" y2="8" />
-                    </svg>
-                  </Link>
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                        <circle cx="12" cy="5" r="1.7" />
+                        <circle cx="12" cy="12" r="1.7" />
+                        <circle cx="12" cy="19" r="1.7" />
+                      </svg>
+                    </button>
+                    {headerMenuOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-20"
+                          onClick={() => setHeaderMenuOpen(false)}
+                        />
+                        <div className="surface-panel absolute right-0 top-11 z-30 w-44 overflow-hidden border border-white/[0.12] py-1 shadow-2xl">
+                          <Link
+                            href={`/people/${currentConversation.username}`}
+                            onClick={() => setHeaderMenuOpen(false)}
+                            className="block w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-white/[0.06]"
+                          >
+                            View profile
+                          </Link>
+                          {!currentConversation.isSelf && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={handleToggleBlockPeer}
+                                className={`block w-full px-3.5 py-2 text-left text-xs ${
+                                  isCurrentPeerBlocked
+                                    ? "text-emerald-300 hover:bg-emerald-500/10"
+                                    : "text-rose-300 hover:bg-rose-500/10"
+                                }`}
+                              >
+                                {isCurrentPeerBlocked ? "Unblock user" : "Block user"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setHeaderMenuOpen(false);
+                                  setReportModalOpen(true);
+                                }}
+                                className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-amber-500/10"
+                              >
+                                Report user
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -2119,6 +2256,24 @@ function MessagesContent() {
               )}
 
               {/* WhatsApp / Messenger Composer Bar with Emoji, Attach, Camera & Mic/Send Icons */}
+              {isCurrentPeerBlocked ? (
+                <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] bg-forest-900/95 px-4 py-3 text-xs">
+                  <p className="text-slate-300">
+                    You blocked{" "}
+                    <span className="font-semibold text-white">
+                      {currentConversation.name}
+                    </span>
+                    . Unblock to send messages or call.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleToggleBlockPeer}
+                    className="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-600/20 px-3 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-600/30"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ) : (
               <form
                 onSubmit={handleSend}
                 className="flex items-end gap-1.5 border-t border-white/[0.08] bg-forest-900/95 px-2.5 py-2.5 sm:gap-2 sm:px-3.5"
@@ -2308,6 +2463,7 @@ function MessagesContent() {
                   </button>
                 )}
               </form>
+              )}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
@@ -2392,6 +2548,49 @@ function MessagesContent() {
             </div>
           </div>
         </div>
+      )}
+      {reportModalOpen && currentConversation && (
+        <ReportUserModal
+          targetName={currentConversation.name}
+          onClose={() => setReportModalOpen(false)}
+          onSubmit={async ({ reason, details }) => {
+            const { error } = await reportChatUser({
+              reporterId: user?.id,
+              targetUsername: currentConversation.username,
+              targetName: currentConversation.name,
+              reason,
+              details,
+            });
+            if (error) {
+              showToast(error);
+              return { error };
+            }
+            const convMsgs = currentConversation.messages || [];
+            if (user?.id && convMsgs.length > 0) {
+              const idsToHide = convMsgs.map((m) => m.id).filter(Boolean);
+              setHiddenMsgIds((prev) => {
+                const next = new Set(prev);
+                idsToHide.forEach((id) => next.add(id));
+                try {
+                  window.localStorage.setItem(
+                    `mouau_hidden_msgs_${user.id}`,
+                    JSON.stringify(Array.from(next))
+                  );
+                } catch {}
+                return next;
+              });
+              Promise.allSettled(
+                convMsgs.map((m) =>
+                  deleteMessageForMe(m.id, user.id, m.sender_id === user.id)
+                )
+              );
+            }
+            setActivePeer(null);
+            setReportModalOpen(false);
+            showToast("Report submitted. User removed from your chats.");
+            return {};
+          }}
+        />
       )}
     </div>
   );
