@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DATING_FEE_NGN,
+  DATING_INTERESTED_IN,
   DATING_LOOKING_FOR,
   DATING_REPORT_REASONS,
   FREE_DAILY_LIKES,
@@ -20,6 +21,7 @@ import {
   recordDatingView,
   reportDatingUser,
   unlikeDatingProfile,
+  updateDatingInterestedIn,
 } from "@/lib/data/datingClient";
 import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
@@ -33,7 +35,6 @@ import {
   MapPinIcon,
 } from "@/components/ui/Icons";
 
-const AREA_FILTERS = ["All Areas", "Umudike", "82 Bus Stop", "Ndoro", "Ahiaeke", "Umuahia"];
 const SWIPE_THRESHOLD = 95;
 
 function Photo({ url, name, className }) {
@@ -57,7 +58,7 @@ function Photo({ url, name, className }) {
   );
 }
 
-/* ------------------------------- DISCOVER (SWIPE + BROWSE GRID) ------------------------------- */
+/* ------------------------------- DISCOVER (SWIPE ONLY) ------------------------------- */
 export function DatingDiscover({
   me,
   userId,
@@ -65,6 +66,7 @@ export function DatingDiscover({
   likesLeft,
   showToast,
   onLikeSent,
+  onProfileUpdated,
   onMatch,
   onOpenUpgrade,
 }) {
@@ -77,6 +79,7 @@ export function DatingDiscover({
   const [goalFilter, setGoalFilter] = useState("All");
   const [onlyVideo, setOnlyVideo] = useState(false);
   const [onlyVerified, setOnlyVerified] = useState(false);
+  const [updatingMeet, setUpdatingMeet] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -102,6 +105,28 @@ export function DatingDiscover({
     load();
   }, [load]);
 
+  const areaOptions = useMemo(() => {
+    const seen = new Map();
+    for (const p of allProfiles) {
+      const clean = (p.location || "").trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    }
+    const list = Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+    return ["All Areas", ...list];
+  }, [allProfiles]);
+
+  const handleChangeInterestedIn = async (nextPref) => {
+    if (!nextPref || nextPref === me?.interested_in || updatingMeet) return;
+    setUpdatingMeet(true);
+    const { error } = await updateDatingInterestedIn(userId, nextPref);
+    setUpdatingMeet(false);
+    if (error) return showToast?.(error);
+    onProfileUpdated?.({ ...me, interested_in: nextPref });
+    showToast?.(`Now showing ${nextPref.toLowerCase()}`);
+  };
+
   const activeFilterCount =
     (areaFilter !== "All Areas" ? 1 : 0) +
     (minAge > 18 || maxAge < 60 ? 1 : 0) +
@@ -109,13 +134,16 @@ export function DatingDiscover({
     (onlyVideo ? 1 : 0) +
     (onlyVerified ? 1 : 0);
 
-  const resetFilters = () => {
+  const resetFilters = async () => {
     setAreaFilter("All Areas");
     setMinAge(18);
     setMaxAge(60);
     setGoalFilter("All");
     setOnlyVideo(false);
     setOnlyVerified(false);
+    if (me?.interested_in && me.interested_in !== "Everyone") {
+      await handleChangeInterestedIn("Everyone");
+    }
   };
 
   const queue = allProfiles.filter((p) => {
@@ -316,6 +344,32 @@ export function DatingDiscover({
               </div>
 
               <div>
+                <label className="mb-1.5 block text-[11px] text-slate-400">
+                  I want to meet
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {DATING_INTERESTED_IN.map((opt) => {
+                    const active = me?.interested_in === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={updatingMeet}
+                        onClick={() => handleChangeInterestedIn(opt)}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                          active
+                            ? "bg-rose-500 text-white shadow"
+                            : "border border-white/[0.1] bg-forest-900 text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
                 <label className="mb-1 block text-[11px] text-slate-400">
                   Area
                 </label>
@@ -324,7 +378,7 @@ export function DatingDiscover({
                   onChange={(e) => setAreaFilter(e.target.value)}
                   className="w-full rounded-lg border border-white/[0.12] bg-forest-900 px-2.5 py-1.5 text-xs text-white"
                 >
-                  {AREA_FILTERS.map((area) => (
+                  {areaOptions.map((area) => (
                     <option key={area} value={area}>
                       {area}
                     </option>
@@ -508,13 +562,13 @@ export function DatingDiscover({
             transition: dragging ? "none" : "transform 0.25s ease-out",
             touchAction: "pan-y",
           }}
-          className="surface-panel relative cursor-grab overflow-hidden active:cursor-grabbing"
+          className="surface-panel relative flex h-[calc(100dvh-10.2rem)] max-h-[660px] cursor-grab flex-col overflow-hidden active:cursor-grabbing sm:h-auto sm:max-h-none"
         >
           <div
             onClick={() => {
               if (!movedRef.current) setInspecting(current);
             }}
-            className="relative cursor-pointer"
+            className="relative min-h-[220px] flex-1 cursor-pointer overflow-hidden sm:h-[340px] sm:flex-none"
           >
             {media.length > 1 && (
               <div
@@ -544,7 +598,7 @@ export function DatingDiscover({
               <div
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                className="relative h-[250px] w-full bg-black sm:h-[310px]"
+                className="relative h-full w-full bg-black"
               >
                 <video
                   key={activeMedia.url}
@@ -562,7 +616,7 @@ export function DatingDiscover({
               <Photo
                 url={activeMedia?.url || current.photo_url}
                 name={current.display_name}
-                className="h-[250px] w-full text-5xl sm:h-[310px]"
+                className="h-full w-full text-5xl"
               />
             )}
 
@@ -669,7 +723,7 @@ export function DatingDiscover({
             )}
           </div>
 
-          <div className="space-y-2 p-3 sm:p-3.5">
+          <div className="shrink-0 space-y-2 p-3 sm:p-3.5">
             {(compatibility.sharedInterests.length > 0 ||
               current.looking_for ||
               current.love_language) && (

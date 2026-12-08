@@ -663,6 +663,9 @@ export function DatingExperience() {
                 s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
               )
             }
+            onProfileUpdated={(updated) =>
+              setState((s) => (s ? { ...s, profile: updated } : s))
+            }
             onMatch={(matchData) => {
               setNewMatch(matchData);
               setRefreshKey((k) => k + 1);
@@ -684,6 +687,9 @@ export function DatingExperience() {
               setState((s) =>
                 s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
               )
+            }
+            onProfileUpdated={(updated) =>
+              setState((s) => (s ? { ...s, profile: updated } : s))
             }
             onMatch={(matchData) => {
               setNewMatch(matchData);
