@@ -222,6 +222,19 @@ function MessagesContent() {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState(null);
   const [hiddenMsgIds, setHiddenMsgIds] = useState(() => new Set());
+  const [swipeState, setSwipeState] = useState({ id: null, offset: 0 }); // live swipe-right feedback
+
+  const gestureRef = useRef({
+    msg: null,
+    canReply: false,
+    startX: 0,
+    startY: 0,
+    mode: null, // null | "swipe" | "scroll"
+    offset: 0,
+    hapticFired: false,
+    holdTimer: null,
+  });
+  const menuOpenedAtRef = useRef(0);
 
   // Load per-user "deleted for me" IDs from localStorage
   useEffect(() => {
@@ -233,10 +246,13 @@ function MessagesContent() {
     } catch {}
   }, [user?.id]);
 
-  // Close message action menu on outside click or Escape
+  // Close message action menu on outside click or Escape (ignores trailing tap right after long-press)
   useEffect(() => {
     if (!openMenuId) return;
-    const onDocClick = () => setOpenMenuId(null);
+    const onDocClick = () => {
+      if (Date.now() - menuOpenedAtRef.current < 350) return;
+      setOpenMenuId(null);
+    };
     const onKey = (e) => {
       if (e.key === "Escape") setOpenMenuId(null);
     };
@@ -703,6 +719,116 @@ function MessagesContent() {
 
     await deleteMessageForMe(msg.id, user.id, isMe);
     showToast("Message removed for you");
+  };
+
+  const handleCopyMessage = async (msg) => {
+    setOpenMenuId(null);
+    const text = String(msg?.body || "").trim();
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      showToast("Message copied");
+    } catch {
+      showToast("Could not copy message.");
+    }
+  };
+
+  const openActionsMenu = (msgId) => {
+    menuOpenedAtRef.current = Date.now();
+    setOpenMenuId(msgId);
+  };
+
+  const cancelHoldTimer = () => {
+    if (gestureRef.current.holdTimer) {
+      clearTimeout(gestureRef.current.holdTimer);
+      gestureRef.current.holdTimer = null;
+    }
+  };
+
+  const handleBubblePointerDown = (e, msg, canReply) => {
+    if (msg._optimistic) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    cancelHoldTimer();
+    const isInteractive = Boolean(
+      e.target?.closest?.("a, button, input, textarea, [role='slider']")
+    );
+
+    gestureRef.current = {
+      msg,
+      canReply,
+      startX: e.clientX,
+      startY: e.clientY,
+      mode: null,
+      offset: 0,
+      hapticFired: false,
+      holdTimer: isInteractive
+        ? null
+        : setTimeout(() => {
+            if (gestureRef.current.mode === null) {
+              navigator.vibrate?.(20);
+              openActionsMenu(msg.id);
+              gestureRef.current.mode = "held";
+            }
+          }, 420),
+    };
+  };
+
+  const handleBubblePointerMove = (e) => {
+    const g = gestureRef.current;
+    if (!g.msg || g.mode === "scroll" || g.mode === "held") return;
+
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+
+    if (Math.hypot(dx, dy) > 8) {
+      cancelHoldTimer();
+    }
+
+    if (g.mode === null) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        g.mode = "scroll";
+        return;
+      }
+      if (g.canReply && dx > 10 && dx > Math.abs(dy) * 1.2) {
+        g.mode = "swipe";
+      }
+    }
+
+    if (g.mode === "swipe") {
+      const clamped = Math.min(72, Math.max(0, dx * 0.72));
+      g.offset = clamped;
+      if (clamped >= 46 && !g.hapticFired) {
+        g.hapticFired = true;
+        navigator.vibrate?.(15);
+      }
+      setSwipeState({ id: g.msg.id, offset: clamped });
+    }
+  };
+
+  const handleBubblePointerEnd = () => {
+    cancelHoldTimer();
+    const g = gestureRef.current;
+    if (g.mode === "swipe" && g.msg && g.canReply && g.offset >= 46) {
+      handleStartReply(g.msg);
+    }
+    gestureRef.current.msg = null;
+    gestureRef.current.mode = null;
+    gestureRef.current.offset = 0;
+    gestureRef.current.hapticFired = false;
+    setSwipeState((prev) => (prev.id ? { id: null, offset: 0 } : prev));
   };
 
   const jumpToMessage = (targetId) => {
@@ -1479,7 +1605,72 @@ function MessagesContent() {
                       !msg.attachment_url &&
                       !msg._optimistic &&
                       isWithinEditWindow(msg.created_at);
+                    const canCopy =
+                      !isDeleted &&
+                      !isMissedCall &&
+                      Boolean(msg.body) &&
+                      !isPlaceholderBody(msg);
+                    const canReply = !isDeleted && !msg._optimistic;
                     const menuOpen = openMenuId === msg.id;
+                    const swipeOffset = swipeState.id === msg.id ? swipeState.offset : 0;
+
+                    const menuPosClass = idx < 2 ? "top-8" : "bottom-8";
+
+                    const renderMenuItems = (alignClass) => (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className={`pop-in absolute ${menuPosClass} z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl ${alignClass}`}
+                      >
+                        {!isDeleted && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartReply(msg)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                          >
+                            <span>↩</span>
+                            <span>Reply</span>
+                          </button>
+                        )}
+                        {canCopy && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(msg)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                          >
+                            <span>⧉</span>
+                            <span>Copy</span>
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(msg)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                          >
+                            <span>✎</span>
+                            <span>Edit message</span>
+                          </button>
+                        )}
+                        {isMe && !isDeleted && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteForEveryone(msg)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-300 hover:bg-rose-500/15"
+                          >
+                            <span>🗑</span>
+                            <span>Delete for everyone</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteForMe(msg)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
+                        >
+                          <span>✕</span>
+                          <span>Delete for me</span>
+                        </button>
+                      </div>
+                    );
 
                     return (
                       <div
@@ -1496,10 +1687,34 @@ function MessagesContent() {
                         )}
 
                         <div
-                          className={`group flex items-end gap-1.5 ${
+                          onPointerDown={(e) => handleBubblePointerDown(e, msg, canReply)}
+                          onPointerMove={handleBubblePointerMove}
+                          onPointerUp={handleBubblePointerEnd}
+                          onPointerCancel={handleBubblePointerEnd}
+                          onContextMenu={(e) => {
+                            if (msg._optimistic) return;
+                            e.preventDefault();
+                            openActionsMenu(msg.id);
+                          }}
+                          style={{ touchAction: "pan-y" }}
+                          className={`group relative flex select-none items-end gap-1.5 ${
                             isMe ? "justify-end" : "justify-start"
                           }`}
                         >
+                          {/* Swipe-Right Reply Visual Cue */}
+                          {swipeOffset > 6 && (
+                            <div
+                              aria-hidden="true"
+                              style={{
+                                opacity: Math.min(1, swipeOffset / 46),
+                                transform: `scale(${0.75 + Math.min(1, swipeOffset / 46) * 0.25})`,
+                              }}
+                              className="pointer-events-none absolute left-1 top-1/2 z-0 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-brand-400/50 bg-brand-600/25 text-xs font-bold text-brand-300"
+                            >
+                              ↩
+                            </div>
+                          )}
+
                           {/* Action trigger for my messages (left side of bubble) */}
                           {isMe && !msg._optimistic && (
                             <div className="relative self-center">
@@ -1507,10 +1722,11 @@ function MessagesContent() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setOpenMenuId(menuOpen ? null : msg.id);
+                                  if (menuOpen) setOpenMenuId(null);
+                                  else openActionsMenu(msg.id);
                                 }}
                                 aria-label="Message actions"
-                                title="Message actions"
+                                title="Message actions (or hold message)"
                                 className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
                                   menuOpen
                                     ? "bg-white/[0.08] text-white opacity-100"
@@ -1523,56 +1739,19 @@ function MessagesContent() {
                                   <circle cx="12" cy="19" r="1.7" />
                                 </svg>
                               </button>
-                              {menuOpen && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="pop-in absolute bottom-8 right-0 z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
-                                >
-                                  {!isDeleted && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartReply(msg)}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                                    >
-                                      <span>↩</span>
-                                      <span>Reply</span>
-                                    </button>
-                                  )}
-                                  {canEdit && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEdit(msg)}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                                    >
-                                      <span>✎</span>
-                                      <span>Edit message</span>
-                                    </button>
-                                  )}
-                                  {!isDeleted && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteForEveryone(msg)}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-300 hover:bg-rose-500/15"
-                                    >
-                                      <span>🗑</span>
-                                      <span>Delete for everyone</span>
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteForMe(msg)}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
-                                  >
-                                    <span>✕</span>
-                                    <span>Delete for me</span>
-                                  </button>
-                                </div>
-                              )}
+                              {menuOpen && renderMenuItems("left-0")}
                             </div>
                           )}
 
                           <div
+                            style={
+                              swipeOffset > 0
+                                ? { transform: `translateX(${swipeOffset}px)` }
+                                : undefined
+                            }
                             className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-sm transition sm:max-w-[72%] ${
+                              swipeOffset > 0 ? "transition-none" : ""
+                            } ${
                               highlightedMsgId === msg.id
                                 ? "ring-2 ring-brand-400"
                                 : ""
@@ -1747,10 +1926,11 @@ function MessagesContent() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setOpenMenuId(menuOpen ? null : msg.id);
+                                  if (menuOpen) setOpenMenuId(null);
+                                  else openActionsMenu(msg.id);
                                 }}
                                 aria-label="Message actions"
-                                title="Message actions"
+                                title="Message actions (or hold message)"
                                 className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
                                   menuOpen
                                     ? "bg-white/[0.08] text-white opacity-100"
@@ -1763,31 +1943,7 @@ function MessagesContent() {
                                   <circle cx="12" cy="19" r="1.7" />
                                 </svg>
                               </button>
-                              {menuOpen && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="pop-in absolute bottom-8 left-0 z-30 w-40 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl"
-                                >
-                                  {!isDeleted && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartReply(msg)}
-                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                                    >
-                                      <span>↩</span>
-                                      <span>Reply</span>
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteForMe(msg)}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
-                                  >
-                                    <span>✕</span>
-                                    <span>Delete for me</span>
-                                  </button>
-                                </div>
-                              )}
+                              {menuOpen && renderMenuItems("right-0")}
                             </div>
                           )}
                         </div>
