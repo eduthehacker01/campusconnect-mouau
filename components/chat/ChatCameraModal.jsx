@@ -210,7 +210,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
 
   /* ---------------------- Preview & Send Screen ---------------------- */
   if (pickedItems.length > 0) {
-    const singlePhoto = pickedItems.length === 1 && pickedItems[0].kind === "image";
+    const singleMedia = pickedItems.length === 1;
     const first = pickedItems[0];
 
     return (
@@ -312,7 +312,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
           style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
           <div className="mx-auto flex max-w-xl items-center gap-2">
-            {singlePhoto && (
+            {singleMedia && (
               <button
                 type="button"
                 onClick={() =>
@@ -324,7 +324,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
                 }
                 aria-label="Toggle view once"
                 aria-pressed={first.viewOnce}
-                title="Toggle View Once"
+                title={first.kind === "video" ? "Toggle View Once Video" : "Toggle View Once Photo"}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
                   first.viewOnce
                     ? "bg-brand-600 text-white ring-2 ring-brand-400"

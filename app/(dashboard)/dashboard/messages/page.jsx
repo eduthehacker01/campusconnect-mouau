@@ -896,6 +896,8 @@ function MessagesContent() {
         ? `📎 ${name}`
         : kind === "image" && viewOnce
         ? ATTACHMENT_LABELS.view_once_image
+        : kind === "video" && viewOnce
+        ? ATTACHMENT_LABELS.view_once_video
         : ATTACHMENT_LABELS[kind];
     const label = caption.trim() || defaultLabel;
     const senderName =
@@ -965,10 +967,12 @@ function MessagesContent() {
     e.target.value = "";
     if (!file) return;
     const isImage = file.type.startsWith("image/");
-    if (isImage) {
+    const isVideo = file.type.startsWith("video/");
+    if (isImage || isVideo) {
       // Open preview tray so user can tap "View once" before sending
       setPendingPhoto({
         file,
+        kind: isVideo ? "video" : "image",
         previewUrl: URL.createObjectURL(file),
         viewOnce: false,
       });
@@ -984,17 +988,17 @@ function MessagesContent() {
 
   const handleSendPendingPhoto = async () => {
     if (!pendingPhoto) return;
-    const { file, viewOnce } = pendingPhoto;
+    const { file, viewOnce, kind = "image" } = pendingPhoto;
     const caption = draft;
     setPendingPhoto(null);
     setDraft("");
     await sendAttachment({
       blob: file,
-      name: file.name || "photo.jpg",
-      kind: "image",
+      name: file.name || (kind === "video" ? "video.mp4" : "photo.jpg"),
+      kind,
       viewOnce,
       caption,
-      fallbackExt: "jpg",
+      fallbackExt: kind === "video" ? "mp4" : "jpg",
     });
   };
 
@@ -1094,7 +1098,7 @@ function MessagesContent() {
   const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="space-y-3 sm:space-y-4 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-3 lg:overflow-hidden">
       {/* Header (hidden on mobile when inside an active chat so composer fits cleanly) */}
       <div
         className={`flex items-center justify-between gap-3 ${
@@ -1225,10 +1229,10 @@ function MessagesContent() {
       )}
 
       {/* WhatsApp / Messenger Two-Pane Shell */}
-      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:h-[calc(100dvh-10.5rem)] lg:min-h-[560px] lg:grid-cols-12">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
         {/* LEFT PANE: Chat History List */}
         <aside
-          className={`flex flex-col border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:border-r ${
+          className={`flex flex-col border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:min-h-0 lg:overflow-hidden lg:border-r ${
             activePeer ? "hidden lg:flex" : "flex min-h-[480px]"
           }`}
         >
@@ -1416,9 +1420,9 @@ function MessagesContent() {
           </div>
         </aside>
 
-        {/* RIGHT PANE: Active WhatsApp / Messenger Chat (fixed full-width on mobile so only thread scrolls) */}
+        {/* RIGHT PANE: Active WhatsApp / Messenger Chat (fixed full-width on mobile, fixed inside viewport on desktop) */}
         <section
-          className={`flex flex-col bg-[#060f08] lg:col-span-8 ${
+          className={`flex flex-col bg-[#060f08] lg:col-span-8 lg:min-h-0 lg:overflow-hidden ${
             activePeer
               ? "fixed inset-x-0 bottom-[57px] top-[61px] z-30 flex lg:static lg:inset-auto lg:z-auto lg:h-full"
               : "hidden lg:flex"
@@ -1991,24 +1995,39 @@ function MessagesContent() {
                 </div>
               )}
 
-              {/* Pending Photo Preview with WhatsApp-Style View Once Toggle */}
+              {/* Pending Photo / Video Preview with WhatsApp-Style View Once Toggle */}
               {pendingPhoto && (
                 <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.08] bg-forest-900/95 px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={pendingPhoto.previewUrl}
-                      alt="Selected photo preview"
-                      className="h-12 w-12 shrink-0 rounded-lg border border-white/15 object-cover"
-                    />
+                    {pendingPhoto.kind === "video" ? (
+                      <video
+                        src={pendingPhoto.previewUrl}
+                        muted
+                        playsInline
+                        className="h-12 w-12 shrink-0 rounded-lg border border-white/15 bg-black object-cover"
+                      />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={pendingPhoto.previewUrl}
+                        alt="Selected photo preview"
+                        className="h-12 w-12 shrink-0 rounded-lg border border-white/15 object-cover"
+                      />
+                    )}
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-white">
-                        {pendingPhoto.viewOnce ? "View once photo" : "Ready to send"}
+                        {pendingPhoto.viewOnce
+                          ? pendingPhoto.kind === "video"
+                            ? "View once video"
+                            : "View once photo"
+                          : "Ready to send"}
                       </p>
                       <p className="truncate text-[11px] text-slate-400">
                         {pendingPhoto.viewOnce
                           ? "Disappears after recipient opens it once"
-                          : "Tap ① to make this a view-once photo"}
+                          : `Tap ① to make this a view-once ${
+                              pendingPhoto.kind === "video" ? "video" : "photo"
+                            }`}
                       </p>
                     </div>
                   </div>
@@ -2136,7 +2155,7 @@ function MessagesContent() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+                  accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
                   onChange={(e) => handlePickedFile(e)}
                   className="sr-only"
                   tabIndex={-1}
