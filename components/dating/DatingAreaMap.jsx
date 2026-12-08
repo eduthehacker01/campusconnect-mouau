@@ -382,9 +382,13 @@ export function DatingAreaMap({
 
       <DatingProfileModal
         person={inspecting}
+        me={me}
         currentUserId={userId}
         onClose={() => setInspecting(null)}
         onLike={handleLike}
+        onBlocked={(blockedId) =>
+          setProfiles((prev) => prev.filter((p) => p.user_id !== blockedId))
+        }
         showToast={showToast}
       />
     </div>

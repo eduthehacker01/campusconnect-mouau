@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
 import {
+  ATTACHMENT_LABELS,
+  MessageAttachment,
+  isPlaceholderBody,
+} from "@/components/chat/MessageAttachment";
+import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
+import { uploadChatMedia } from "@/lib/data/chatMediaClient";
+import {
+  blockDatingUser,
   deleteDatingMessageForEveryone,
   deleteDatingMessageForMe,
   editDatingMessage,
   fetchDatingChatsSummary,
   fetchDatingMessages,
   markDatingMessagesRead,
+  markDatingViewOnceOpened,
   sendDatingMessage,
+  unmatchDatingUser,
 } from "@/lib/data/datingClient";
 import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
@@ -30,6 +42,15 @@ function isWithinEditWindow(createdAt) {
   return Date.now() - ms <= EDIT_WINDOW_MS;
 }
 
+function buildIcebreakers(peer) {
+  const name = peer?.display_name || "there";
+  return [
+    `Hey ${name}! Really glad we matched. How's your day going? 😊`,
+    `Quick question — what's your favorite spot to unwind around Umudike?`,
+    `If we went for suya or smoothies this weekend, what's your go-to order? 🔥`,
+  ];
+}
+
 function formatTime(iso) {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("en-NG", {
@@ -38,13 +59,42 @@ function formatTime(iso) {
   });
 }
 
-export function DatingChat({ userId, peer, onBack, showToast }) {
+function formatDateLabel(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((today - msgDay) / 86400000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  return d.toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: d.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+  });
+}
+
+export function DatingChat({
+  userId,
+  me,
+  peer,
+  onBack,
+  onMessagesRead,
+  onUnmatched,
+  showToast,
+}) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [viewingPeer, setViewingPeer] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
+  const recorder = useVoiceRecorder();
 
   // Reply, edit, delete, copy & gesture state
   const [replyingTo, setReplyingTo] = useState(null); // { id, sender, body }
@@ -56,6 +106,7 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
 
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const menuOpenedAtRef = useRef(0);
   const gestureRef = useRef({
     msg: null,
@@ -106,6 +157,8 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
     };
   }, [openMenuId]);
 
+  const icebreakers = useMemo(() => buildIcebreakers(peer), [peer]);
+
   useEffect(() => {
     let active = true;
     if (!userId || !peer?.user_id) return;
@@ -116,15 +169,44 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
       setMessages(rows);
       setLoading(false);
       await markDatingMessagesRead(userId, peer.user_id);
+      onMessagesRead?.();
     };
 
     load();
-    const timer = setInterval(load, 6000);
+    const timer = setInterval(load, 4000);
+
+    const supabase = getSupabaseBrowserClient();
+    let channel = null;
+    if (supabase) {
+      channel = supabase
+        .channel(`dating-chat-${userId}-${peer.user_id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "dating_messages",
+          },
+          (payload) => {
+            const m = payload.new || payload.old;
+            if (
+              m &&
+              ((m.sender_id === peer.user_id && m.recipient_id === userId) ||
+                (m.sender_id === userId && m.recipient_id === peer.user_id))
+            ) {
+              load();
+            }
+          }
+        )
+        .subscribe();
+    }
+
     return () => {
       active = false;
       clearInterval(timer);
+      if (channel && supabase) supabase.removeChannel(channel);
     };
-  }, [userId, peer?.user_id]);
+  }, [userId, peer?.user_id, onMessagesRead]);
 
   const visibleMessages = useMemo(
     () =>
@@ -143,9 +225,8 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [visibleMessages.length]);
 
-  const handleSend = async (e) => {
-    if (e) e.preventDefault();
-    const clean = draft.trim();
+  const sendText = async (rawText) => {
+    const clean = rawText.trim();
     if (!clean || sending) return;
 
     if (editingMsg) {
@@ -238,14 +319,197 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
     inputRef.current?.focus();
   };
 
+  const handleSend = (e) => {
+    if (e) e.preventDefault();
+    sendText(draft);
+  };
+
+  /* ---------- Voice notes, camera & photo/file attachments ---------- */
+  const sendAttachment = async ({
+    blob,
+    name,
+    kind,
+    duration = null,
+    viewOnce = false,
+    caption = "",
+    fallbackExt,
+  }) => {
+    if (!userId || !peer?.user_id || !blob) return;
+
+    const defaultLabel =
+      kind === "file"
+        ? `📎 ${name}`
+        : kind === "image" && viewOnce
+        ? ATTACHMENT_LABELS.view_once_image
+        : ATTACHMENT_LABELS[kind] || "Attachment";
+    const label = caption.trim() || defaultLabel;
+
+    setUploading(true);
+    setShowEmojis(false);
+    const activeReply = replyingTo;
+    const tempId = `opt-${Date.now()}`;
+    const localUrl = URL.createObjectURL(blob);
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        sender_id: userId,
+        recipient_id: peer.user_id,
+        body: label,
+        reply_to_id: activeReply?.id || null,
+        reply_to_sender: activeReply?.sender || null,
+        reply_to_body: activeReply?.body || null,
+        attachment_url: localUrl,
+        attachment_type: kind,
+        attachment_name: name,
+        attachment_duration: duration,
+        is_view_once: Boolean(viewOnce),
+        view_once_opened: false,
+        is_read: false,
+        created_at: new Date().toISOString(),
+        _optimistic: true,
+      },
+    ]);
+    setReplyingTo(null);
+
+    const { url, error: upErr } = await uploadChatMedia(userId, blob, {
+      name,
+      fallbackExt,
+    });
+    if (upErr) {
+      URL.revokeObjectURL(localUrl);
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setUploading(false);
+      showToast?.(upErr);
+      return;
+    }
+
+    const { message, error } = await sendDatingMessage(
+      userId,
+      peer.user_id,
+      label,
+      activeReply,
+      { url, type: kind, name, duration, viewOnce }
+    );
+    URL.revokeObjectURL(localUrl);
+    setUploading(false);
+
+    if (error) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      if (activeReply) setReplyingTo(activeReply);
+      showToast?.(
+        /attachment_|is_view_once/i.test(error)
+          ? "Run SQL migration 022 in Supabase to send voice notes & photos in Dating Chat."
+          : error
+      );
+      return;
+    }
+
+    setMessages((prev) => prev.map((m) => (m.id === tempId ? message : m)));
+  };
+
+  const handleSendCameraItems = async (items, captionText) => {
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      await sendAttachment({
+        blob: it.file,
+        name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
+        kind: it.kind === "video" ? "video" : "image",
+        viewOnce: Boolean(it.viewOnce),
+        caption: i === 0 ? captionText : "",
+        fallbackExt: it.kind === "video" ? "mp4" : "jpg",
+      });
+    }
+  };
+
+  const handlePickedFile = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.type.startsWith("image/")) {
+      setPendingPhoto({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        viewOnce: false,
+      });
+      return;
+    }
+    const isVideo = file.type.startsWith("video/");
+    sendAttachment({
+      blob: file,
+      name: file.name || (isVideo ? "video.mp4" : "file"),
+      kind: isVideo ? "video" : "file",
+      fallbackExt: isVideo ? "mp4" : "bin",
+    });
+  };
+
+  const handleSendPendingPhoto = async () => {
+    if (!pendingPhoto) return;
+    const { file, previewUrl, viewOnce } = pendingPhoto;
+    const caption = draft;
+    setPendingPhoto(null);
+    setDraft("");
+    URL.revokeObjectURL(previewUrl);
+    await sendAttachment({
+      blob: file,
+      name: file.name || "photo.jpg",
+      kind: "image",
+      viewOnce,
+      caption,
+      fallbackExt: "jpg",
+    });
+  };
+
+  const handleViewOnceOpened = async (msg) => {
+    if (!userId || !msg?.id) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id ? { ...m, view_once_opened: true, is_read: true } : m
+      )
+    );
+    await markDatingViewOnceOpened(msg.id, userId);
+  };
+
+  const handleMicToggle = async () => {
+    if (recorder.recording) {
+      const result = await recorder.stop();
+      if (result) {
+        await sendAttachment({
+          blob: result.blob,
+          name: `voice-note.${result.ext}`,
+          kind: "audio",
+          duration: result.duration,
+          fallbackExt: result.ext,
+        });
+      } else {
+        showToast?.("Voice note was too short.");
+      }
+      return;
+    }
+    const started = await recorder.start();
+    if (!started && recorder.error) showToast?.(recorder.error);
+  };
+
   const handleStartReply = (msg) => {
     const isMe = msg.sender_id === userId;
     setEditingMsg(null);
     setOpenMenuId(null);
+    const previewBody = msg.attachment_url
+      ? msg.is_view_once
+        ? "① Photo (View once)"
+        : msg.attachment_type === "image"
+        ? "📷 Photo"
+        : msg.attachment_type === "video"
+        ? "🎬 Video"
+        : msg.attachment_type === "audio"
+        ? "🎤 Voice note"
+        : `📎 ${msg.attachment_name || "Attachment"}`
+      : String(msg.body || "").slice(0, 120);
     setReplyingTo({
       id: msg.id,
       sender: isMe ? "You" : peer.display_name || "Match",
-      body: String(msg.body || "").slice(0, 120),
+      body: previewBody,
     });
     inputRef.current?.focus();
   };
@@ -434,14 +698,39 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      sendText(draft);
     }
+  };
+
+  const handleUnmatch = async () => {
+    setShowMenu(false);
+    if (!window.confirm(`Unmatch ${peer.display_name}? You will no longer be able to chat.`)) {
+      return;
+    }
+    const { error } = await unmatchDatingUser(userId, peer.user_id);
+    if (error) return showToast(error);
+    showToast(`Unmatched ${peer.display_name}.`);
+    onUnmatched?.(peer.user_id);
+  };
+
+  const handleBlock = async () => {
+    setShowMenu(false);
+    if (
+      !window.confirm(
+        `Block ${peer.display_name}? They will be unmatched and hidden from your Discover, Likes, and Chat.`
+      )
+    ) {
+      return;
+    }
+    const { error } = await blockDatingUser(userId, peer.user_id);
+    showToast(error || `${peer.display_name} has been blocked.`);
+    onUnmatched?.(peer.user_id);
   };
 
   return (
     <div className="fixed inset-x-0 bottom-0 top-[57px] z-40 flex flex-col overflow-hidden bg-forest-950 sm:static sm:inset-auto sm:z-auto sm:mx-auto sm:h-[calc(100dvh-10rem)] sm:min-h-[540px] sm:max-h-[820px] sm:w-full sm:max-w-5xl sm:rounded-2xl sm:border sm:border-rose-400/20 sm:shadow-2xl">
       {/* Dating Chat Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-gradient-to-r from-forest-900 via-forest-900 to-rose-950/40 px-3.5 py-3">
+      <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-gradient-to-r from-forest-900 via-forest-900 to-rose-950/40 px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
@@ -490,6 +779,46 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
             </div>
           </button>
         </div>
+
+        {/* Safety Menu */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowMenu((v) => !v)}
+            aria-label="Chat options"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            ⋮
+          </button>
+          {showMenu && (
+            <div className="surface-panel absolute right-0 top-11 z-30 w-44 overflow-hidden border border-white/[0.12] py-1 shadow-2xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMenu(false);
+                  setViewingPeer(true);
+                }}
+                className="block w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-white/[0.06]"
+              >
+                View profile
+              </button>
+              <button
+                type="button"
+                onClick={handleUnmatch}
+                className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-white/[0.06]"
+              >
+                Unmatch
+              </button>
+              <button
+                type="button"
+                onClick={handleBlock}
+                className="block w-full px-3.5 py-2 text-left text-xs text-rose-300 hover:bg-rose-500/10"
+              >
+                Block user
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Messages Thread (only this section scrolls) */}
@@ -497,14 +826,32 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
         {loading ? (
           <p className="py-10 text-center text-xs text-slate-400">Loading chat…</p>
         ) : visibleMessages.length === 0 ? (
-          <div className="mx-auto my-10 max-w-xs rounded-2xl border border-rose-400/15 bg-forest-900/80 p-5 text-center">
-            <HeartIcon className="mx-auto h-6 w-6 text-rose-400" />
-            <p className="mt-2 text-xs font-semibold text-white">
-              You matched with {peer.display_name}!
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-              This chat stays strictly inside MOUAU Dating — separate from your business messages.
-            </p>
+          <div className="mx-auto my-6 max-w-sm space-y-4">
+            <div className="rounded-2xl border border-rose-400/20 bg-forest-900/80 p-5 text-center">
+              <HeartIcon className="mx-auto h-6 w-6 text-rose-400" />
+              <p className="mt-2 text-sm font-semibold text-white">
+                You matched with {peer.display_name}!
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                Break the ice with a friendly opener below — this chat stays strictly inside MOUAU Dating.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                1-Tap Icebreakers
+              </p>
+              {icebreakers.map((line) => (
+                <button
+                  key={line}
+                  type="button"
+                  onClick={() => sendText(line)}
+                  className="block w-full rounded-xl border border-rose-400/20 bg-rose-500/[0.07] px-3.5 py-2.5 text-left text-xs text-slate-200 transition hover:border-rose-400/45 hover:bg-rose-500/15"
+                >
+                  {line}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           visibleMessages.map((msg, idx) => {
@@ -517,226 +864,249 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
             const menuPosClass = idx < 2 ? "top-8" : "bottom-8";
             const swipeOffset = swipeState.id === msg.id ? swipeState.offset : 0;
 
-            return (
-              <div
-                key={msg.id}
-                id={`dating-msg-${msg.id}`}
-                onPointerDown={(e) => handlePointerDown(e, msg, canReply)}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerEnd}
-                onPointerCancel={handlePointerEnd}
-                onContextMenu={(e) => {
-                  if (msg._optimistic) return;
-                  e.preventDefault();
-                  openActionsMenu(msg.id);
-                }}
-                style={{ touchAction: "pan-y" }}
-                className={`group relative flex select-none items-end gap-1.5 ${
-                  isMe ? "justify-end" : "justify-start"
-                }`}
-              >
-                {swipeOffset > 6 && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      opacity: Math.min(1, swipeOffset / 46),
-                      transform: `scale(${0.75 + Math.min(1, swipeOffset / 46) * 0.25})`,
-                    }}
-                    className="pointer-events-none absolute left-1 top-1/2 z-0 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-rose-400/50 bg-rose-500/25 text-xs font-bold text-rose-200"
-                  >
-                    ↩
-                  </div>
-                )}
+            const dayLabel = formatDateLabel(msg.created_at);
+            const prevDay =
+              idx > 0 ? formatDateLabel(visibleMessages[idx - 1].created_at) : null;
+            const showDate = dayLabel && dayLabel !== prevDay;
 
-                {isMe && !msg._optimistic && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (menuOpen) setOpenMenuId(null);
-                      else openActionsMenu(msg.id);
-                    }}
-                    aria-label="Message actions"
-                    title="Message actions (or hold message)"
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                      menuOpen
-                        ? "bg-white/[0.08] text-white opacity-100"
-                        : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
-                    }`}
-                  >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                      <circle cx="12" cy="5" r="1.7" />
-                      <circle cx="12" cy="12" r="1.7" />
-                      <circle cx="12" cy="19" r="1.7" />
-                    </svg>
-                  </button>
+            return (
+              <div key={msg.id}>
+                {showDate && (
+                  <div className="my-2.5 flex justify-center">
+                    <span className="rounded-full bg-white/[0.06] px-3 py-0.5 text-[10px] font-medium text-slate-400">
+                      {dayLabel}
+                    </span>
+                  </div>
                 )}
 
                 <div
-                  style={
-                    swipeOffset > 0
-                      ? { transform: `translateX(${swipeOffset}px)` }
-                      : undefined
-                  }
-                  className={`max-w-[84%] rounded-2xl px-3.5 py-2 shadow-sm transition sm:max-w-[74%] ${
-                    swipeOffset > 0 ? "transition-none" : ""
-                  } ${highlightedMsgId === msg.id ? "ring-2 ring-rose-400" : ""} ${
-                    isDeleted
-                      ? "border border-white/[0.08] bg-forest-900/70 text-slate-400"
-                      : isMe
-                      ? "rounded-br-sm bg-gradient-to-r from-rose-500 to-pink-600 text-white"
-                      : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
+                  id={`dating-msg-${msg.id}`}
+                  onPointerDown={(e) => handlePointerDown(e, msg, canReply)}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerEnd}
+                  onPointerCancel={handlePointerEnd}
+                  onContextMenu={(e) => {
+                    if (msg._optimistic) return;
+                    e.preventDefault();
+                    openActionsMenu(msg.id);
+                  }}
+                  style={{ touchAction: "pan-y" }}
+                  className={`group relative flex select-none items-end gap-1.5 ${
+                    isMe ? "justify-end" : "justify-start"
                   }`}
                 >
-                  {!isDeleted && msg.reply_to_body && (
+                  {swipeOffset > 6 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        opacity: Math.min(1, swipeOffset / 46),
+                        transform: `scale(${0.75 + Math.min(1, swipeOffset / 46) * 0.25})`,
+                      }}
+                      className="pointer-events-none absolute left-1 top-1/2 z-0 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-rose-400/50 bg-rose-500/25 text-xs font-bold text-rose-200"
+                    >
+                      ↩
+                    </div>
+                  )}
+
+                  {isMe && !msg._optimistic && (
                     <button
                       type="button"
-                      onClick={() => jumpToMessage(msg.reply_to_id)}
-                      className={`mb-1.5 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition ${
-                        isMe
-                          ? "border-white/80 bg-black/20 hover:bg-black/30"
-                          : "border-rose-400 bg-white/[0.05] hover:bg-white/[0.08]"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (menuOpen) setOpenMenuId(null);
+                        else openActionsMenu(msg.id);
+                      }}
+                      aria-label="Message actions"
+                      title="Message actions (or hold message)"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                        menuOpen
+                          ? "bg-white/[0.08] text-white opacity-100"
+                          : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
                       }`}
                     >
-                      <span
-                        className={`block truncate font-semibold ${
-                          isMe ? "text-rose-100" : "text-rose-300"
-                        }`}
-                      >
-                        {msg.reply_to_sender || "Reply"}
-                      </span>
-                      <span
-                        className={`block truncate ${
-                          isMe ? "text-white/80" : "text-slate-300"
-                        }`}
-                      >
-                        {msg.reply_to_body}
-                      </span>
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                        <circle cx="12" cy="5" r="1.7" />
+                        <circle cx="12" cy="12" r="1.7" />
+                        <circle cx="12" cy="19" r="1.7" />
+                      </svg>
                     </button>
                   )}
 
-                  {isDeleted ? (
-                    <p className="text-[12px] italic text-slate-400">
-                      {isMe ? "🚫 You deleted this message" : DELETED_TEXT}
-                    </p>
-                  ) : (
-                    <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                      {msg.body}
-                    </p>
-                  )}
-
                   <div
-                    className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                    style={
+                      swipeOffset > 0
+                        ? { transform: `translateX(${swipeOffset}px)` }
+                        : undefined
+                    }
+                    className={`max-w-[84%] rounded-2xl px-3.5 py-2 shadow-sm transition sm:max-w-[74%] ${
+                      swipeOffset > 0 ? "transition-none" : ""
+                    } ${highlightedMsgId === msg.id ? "ring-2 ring-rose-400" : ""} ${
                       isDeleted
-                        ? "text-slate-500"
+                        ? "border border-white/[0.08] bg-forest-900/70 text-slate-400"
                         : isMe
-                        ? "text-white/75"
-                        : "text-slate-400"
+                        ? "rounded-br-sm bg-gradient-to-r from-rose-500 to-pink-600 text-white"
+                        : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
                     }`}
                   >
-                    {!isDeleted && msg.edited_at && (
-                      <span className="italic opacity-85">Edited</span>
-                    )}
-                    <span>
-                      {msg._optimistic ? "Sending…" : formatTime(msg.created_at)}
-                    </span>
-                    {isMe && !isDeleted && !msg._optimistic && (
-                      <span
-                        title={msg.is_read ? "Seen" : "Sent"}
-                        className={msg.is_read ? "text-rose-100" : "text-white/65"}
+                    {!isDeleted && msg.reply_to_body && (
+                      <button
+                        type="button"
+                        onClick={() => jumpToMessage(msg.reply_to_id)}
+                        className={`mb-1.5 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition ${
+                          isMe
+                            ? "border-white/80 bg-black/20 hover:bg-black/30"
+                            : "border-rose-400 bg-white/[0.05] hover:bg-white/[0.08]"
+                        }`}
                       >
-                        {msg.is_read ? (
-                          <EyeIcon className="h-3.5 w-3.5" />
-                        ) : (
-                          <EyeOffIcon className="h-3.5 w-3.5" />
+                        <span
+                          className={`block truncate font-semibold ${
+                            isMe ? "text-rose-100" : "text-rose-300"
+                          }`}
+                        >
+                          {msg.reply_to_sender || "Reply"}
+                        </span>
+                        <span
+                          className={`block truncate ${
+                            isMe ? "text-white/80" : "text-slate-300"
+                          }`}
+                        >
+                          {msg.reply_to_body}
+                        </span>
+                      </button>
+                    )}
+
+                    {isDeleted ? (
+                      <p className="text-[12px] italic text-slate-400">
+                        {isMe ? "🚫 You deleted this message" : DELETED_TEXT}
+                      </p>
+                    ) : (
+                      <>
+                        <MessageAttachment
+                          msg={msg}
+                          isMe={isMe}
+                          onViewOnceOpened={handleViewOnceOpened}
+                        />
+                        {!isPlaceholderBody(msg) && (
+                          <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                            {msg.body}
+                          </p>
                         )}
+                      </>
+                    )}
+
+                    <div
+                      className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                        isDeleted
+                          ? "text-slate-500"
+                          : isMe
+                          ? "text-white/75"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {!isDeleted && msg.edited_at && (
+                        <span className="italic opacity-85">Edited</span>
+                      )}
+                      <span>
+                        {msg._optimistic ? "Sending…" : formatTime(msg.created_at)}
                       </span>
-                    )}
+                      {isMe && !isDeleted && !msg._optimistic && (
+                        <span
+                          title={msg.is_read ? "Seen" : "Sent"}
+                          className={msg.is_read ? "text-rose-100" : "text-white/65"}
+                        >
+                          {msg.is_read ? (
+                            <EyeIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOffIcon className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                {!isMe && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (menuOpen) setOpenMenuId(null);
-                      else openActionsMenu(msg.id);
-                    }}
-                    aria-label="Message actions"
-                    title="Message actions (or hold message)"
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                      menuOpen
-                        ? "bg-white/[0.08] text-white opacity-100"
-                        : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
-                    }`}
-                  >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                      <circle cx="12" cy="5" r="1.7" />
-                      <circle cx="12" cy="12" r="1.7" />
-                      <circle cx="12" cy="19" r="1.7" />
-                    </svg>
-                  </button>
-                )}
-
-                {/* Action Dropdown anchored cleanly to row edge so it never overflows */}
-                {menuOpen && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={`pop-in absolute ${menuPosClass} ${
-                      isMe ? "right-2" : "left-2"
-                    } z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl`}
-                  >
-                    {!isDeleted && (
-                      <button
-                        type="button"
-                        onClick={() => handleStartReply(msg)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                      >
-                        <span>↩</span>
-                        <span>Reply</span>
-                      </button>
-                    )}
-                    {!isDeleted && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(msg)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                      >
-                        <span>⧉</span>
-                        <span>Copy</span>
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => handleStartEdit(msg)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                      >
-                        <span>✎</span>
-                        <span>Edit message</span>
-                      </button>
-                    )}
-                    {isMe && !isDeleted && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteForEveryone(msg)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-300 hover:bg-rose-500/15"
-                      >
-                        <span>🗑</span>
-                        <span>Delete for everyone</span>
-                      </button>
-                    )}
+                  {!isMe && !msg._optimistic && (
                     <button
                       type="button"
-                      onClick={() => handleDeleteForMe(msg)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (menuOpen) setOpenMenuId(null);
+                        else openActionsMenu(msg.id);
+                      }}
+                      aria-label="Message actions"
+                      title="Message actions (or hold message)"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                        menuOpen
+                          ? "bg-white/[0.08] text-white opacity-100"
+                          : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                      }`}
                     >
-                      <span>✕</span>
-                      <span>Delete for me</span>
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                        <circle cx="12" cy="5" r="1.7" />
+                        <circle cx="12" cy="12" r="1.7" />
+                        <circle cx="12" cy="19" r="1.7" />
+                      </svg>
                     </button>
-                  </div>
-                )}
+                  )}
+
+                  {/* Action Dropdown anchored cleanly to row edge */}
+                  {menuOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className={`pop-in absolute ${menuPosClass} ${
+                        isMe ? "right-2" : "left-2"
+                      } z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl`}
+                    >
+                      {!isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleStartReply(msg)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                        >
+                          <span>↩</span>
+                          <span>Reply</span>
+                        </button>
+                      )}
+                      {!isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                        >
+                          <span>⧉</span>
+                          <span>Copy</span>
+                        </button>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleStartEdit(msg)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                        >
+                          <span>✎</span>
+                          <span>Edit message</span>
+                        </button>
+                      )}
+                      {isMe && !isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteForEveryone(msg)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-300 hover:bg-rose-500/15"
+                        >
+                          <span>🗑</span>
+                          <span>Delete for everyone</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteForMe(msg)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-300 hover:bg-white/[0.07]"
+                      >
+                        <span>✕</span>
+                        <span>Delete for me</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })
@@ -744,14 +1114,74 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
         <div ref={endRef} />
       </div>
 
+      {/* Pending Photo Preview Tray (supports View-Once ① toggle before sending) */}
+      {pendingPhoto && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-white/[0.08] bg-forest-900/95 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={pendingPhoto.previewUrl}
+              alt="Selected photo preview"
+              className="h-12 w-12 shrink-0 rounded-lg border border-white/15 object-cover"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-white">
+                {pendingPhoto.viewOnce ? "View once photo" : "Ready to send"}
+              </p>
+              <p className="truncate text-[11px] text-slate-400">
+                {pendingPhoto.viewOnce
+                  ? "Disappears after recipient opens it once"
+                  : "Tap ① to make this a view-once photo"}
+              </p>
+            </div>
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setPendingPhoto((p) => (p ? { ...p, viewOnce: !p.viewOnce } : null))
+              }
+              aria-label="Toggle view once"
+              aria-pressed={pendingPhoto.viewOnce}
+              title="Toggle View Once"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
+                pendingPhoto.viewOnce
+                  ? "bg-rose-500 text-white ring-1 ring-rose-300"
+                  : "border border-white/15 bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
+              }`}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[11px] font-bold">
+                1
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                URL.revokeObjectURL(pendingPhoto.previewUrl);
+                setPendingPhoto(null);
+              }}
+              className="rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSendPendingPhoto}
+              disabled={uploading}
+              className="btn-love px-3.5 py-1.5 text-xs"
+            >
+              {uploading ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Reply / Edit Banner */}
       {(replyingTo || editingMsg) && (
         <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-white/[0.08] bg-forest-900/95 px-3.5 py-2 text-xs">
           <div className="min-w-0 flex-1 border-l-2 border-rose-400 pl-2.5">
             <p className="text-[11px] font-semibold text-rose-300">
-              {editingMsg
-                ? "Editing message"
-                : `Replying to ${replyingTo.sender}`}
+              {editingMsg ? "Editing message" : `Replying to ${replyingTo.sender}`}
             </p>
             <p className="truncate text-[11px] text-slate-300">
               {editingMsg ? editingMsg.body : replyingTo.body}
@@ -794,53 +1224,186 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
         </div>
       )}
 
-      {/* Composer (fixed at bottom) */}
+      {/* WhatsApp-style Composer with Emoji, Attach, Camera & Voice Note */}
       <form
         onSubmit={handleSend}
-        className="flex shrink-0 items-end gap-2 border-t border-white/[0.08] bg-forest-900/95 px-3 py-2.5"
+        className="flex shrink-0 items-end gap-1.5 border-t border-white/[0.08] bg-forest-900/95 px-2.5 py-2.5 sm:gap-2 sm:px-3.5"
         style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,video/*,application/pdf,.doc,.docx,.txt,.zip"
+          onChange={handlePickedFile}
+          className="sr-only"
+          tabIndex={-1}
+        />
+
         <button
           type="button"
           onClick={() => setShowEmojis((v) => !v)}
           aria-label="Emoji"
-          className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-white/[0.06] hover:text-white"
+          className={`flex h-10 w-9 shrink-0 items-center justify-center rounded-full transition ${
+            showEmojis
+              ? "bg-rose-500/20 text-rose-300"
+              : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+          }`}
         >
           😊
         </button>
-        <textarea
-          ref={inputRef}
-          rows={1}
-          maxLength={1500}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={`Message ${peer.display_name}…`}
-          className="max-h-24 min-h-[40px] flex-1 resize-none rounded-2xl border border-white/[0.1] bg-forest-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:border-rose-400 focus:outline-none sm:text-sm"
-        />
-        <button
-          type="submit"
-          disabled={sending || !draft.trim()}
-          aria-label="Send dating message"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md transition active:scale-95 disabled:opacity-40"
+
+        {recorder.recording && (
+          <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
+            <span className="text-sm font-semibold tabular-nums text-white">
+              {Math.floor(recorder.seconds / 60)}:
+              {String(recorder.seconds % 60).padStart(2, "0")}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs text-rose-200">
+              Recording… tap red button to send
+            </span>
+            <button
+              type="button"
+              onClick={recorder.cancel}
+              className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/10"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+
+        <div
+          className={`${
+            recorder.recording ? "hidden" : "flex"
+          } min-w-0 flex-1 items-end rounded-2xl border border-white/[0.1] bg-forest-950 px-3 py-1.5 focus-within:border-rose-400`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5 translate-x-[1px]"
-            fill="currentColor"
+          <textarea
+            ref={inputRef}
+            rows={1}
+            maxLength={1500}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={pendingPhoto ? "Add a caption…" : `Message ${peer.display_name}…`}
+            className="max-h-24 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-xs text-white placeholder-slate-400 focus:outline-none sm:text-sm"
+          />
+          <div className="ml-1 flex shrink-0 items-center gap-0.5 pb-0.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || recorder.recording}
+              aria-label="Attach photo, video or file"
+              title="Attach photo, video or file"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              disabled={uploading || recorder.recording}
+              aria-label="Camera or gallery"
+              title="Camera or gallery"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {draft.trim() ? (
+          <button
+            type="submit"
+            disabled={sending || uploading}
+            aria-label="Send dating message"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md transition active:scale-95 disabled:opacity-40"
           >
-            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5 translate-x-[1px]"
+              fill="currentColor"
+            >
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+            </svg>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleMicToggle}
+            disabled={uploading}
+            aria-label={recorder.recording ? "Stop and send voice note" : "Record voice note"}
+            title={recorder.recording ? "Stop and send" : "Record voice note"}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-md transition active:scale-95 disabled:opacity-40 ${
+              recorder.recording
+                ? "animate-pulse bg-rose-600 hover:bg-rose-500"
+                : "bg-gradient-to-r from-rose-500 to-pink-600 hover:brightness-110"
+            }`}
+          >
+            {recorder.recording ? (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5 translate-x-[1px]"
+                fill="currentColor"
+              >
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+              </svg>
+            )}
+          </button>
+        )}
       </form>
+
+      {cameraOpen && (
+        <ChatCameraModal
+          onClose={() => setCameraOpen(false)}
+          onSendItems={handleSendCameraItems}
+        />
+      )}
 
       {viewingPeer && (
         <DatingProfileModal
           person={peer}
+          me={me}
           currentUserId={userId}
           isMatched
           canLike={false}
           onClose={() => setViewingPeer(false)}
+          onBlocked={(blockedId) => onUnmatched?.(blockedId)}
           showToast={showToast}
         />
       )}
@@ -880,73 +1443,120 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
     );
   }
 
-  return (
-    <div className="surface-panel mx-auto max-w-4xl overflow-hidden">
-      <div className="border-b border-white/[0.08] px-4 py-3">
-        <p className="text-xs font-semibold text-white">Private Dating Chats</p>
-        <p className="text-[11px] text-slate-400">
-          Separate from your MOUAU Connect business messages
-        </p>
-      </div>
-      <ul className="divide-y divide-white/[0.05]">
-        {chats.map((chat) => {
-          const lastIsMe = chat.lastMessage?.sender_id === userId;
-          return (
-            <li key={chat.user_id}>
-              <button
-                type="button"
-                onClick={() => onOpenChat?.(chat)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]"
-              >
-                {chat.photo_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={chat.photo_url}
-                    alt={chat.display_name}
-                    className="h-12 w-12 shrink-0 rounded-full border border-rose-400/30 object-cover"
-                  />
-                ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
-                    {initials(chat.display_name)}
-                  </div>
-                )}
+  const newMatches = chats.filter((c) => !c.lastMessage);
+  const activeThreads = chats.filter((c) => Boolean(c.lastMessage));
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {chat.display_name}
-                      {chat.age ? `, ${chat.age}` : ""}
-                    </p>
-                    <span className="shrink-0 text-[10px] text-slate-500">
-                      {chat.lastMessage
-                        ? formatTime(chat.lastMessage.created_at)
-                        : "New match"}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex items-center justify-between gap-2">
-                    <p
-                      className={`truncate text-xs ${
-                        chat.unreadCount > 0
-                          ? "font-medium text-white"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      {chat.lastMessage
-                        ? `${lastIsMe ? "You: " : ""}${chat.lastMessage.body}`
-                        : "Tap to start chatting ❤️"}
-                    </p>
-                    {chat.unreadCount > 0 && (
-                      <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
-                        {chat.unreadCount}
-                      </span>
-                    )}
-                  </div>
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      {newMatches.length > 0 && (
+        <div className="surface-panel p-4">
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+            New Matches ({newMatches.length})
+          </p>
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+            {newMatches.map((m) => (
+              <button
+                key={m.user_id}
+                type="button"
+                onClick={() => onOpenChat?.(m)}
+                className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-center transition hover:opacity-90"
+              >
+                <div className="relative h-14 w-14 overflow-hidden rounded-full border-2 border-rose-400 p-0.5">
+                  {m.photo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={m.photo_url}
+                      alt={m.display_name}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                      {initials(m.display_name)}
+                    </div>
+                  )}
                 </div>
+                <span className="w-full truncate text-[11px] font-medium text-white">
+                  {m.display_name}
+                </span>
               </button>
-            </li>
-          );
-        })}
-      </ul>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="surface-panel overflow-hidden">
+        <div className="border-b border-white/[0.08] px-4 py-3">
+          <p className="text-xs font-semibold text-white">Private Dating Messages</p>
+          <p className="text-[11px] text-slate-400">
+            Separate from your MOUAU Connect business messages
+          </p>
+        </div>
+        {activeThreads.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-slate-400">
+            Tap any new match above to break the ice!
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/[0.05]">
+            {activeThreads.map((chat) => {
+              const lastIsMe = chat.lastMessage?.sender_id === userId;
+              return (
+                <li key={chat.user_id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenChat?.(chat)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]"
+                  >
+                    {chat.photo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={chat.photo_url}
+                        alt={chat.display_name}
+                        className="h-12 w-12 shrink-0 rounded-full border border-rose-400/30 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                        {initials(chat.display_name)}
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-white">
+                          {chat.display_name}
+                          {chat.age ? `, ${chat.age}` : ""}
+                        </p>
+                        <span className="shrink-0 text-[10px] text-slate-500">
+                          {formatTime(chat.lastMessage?.created_at)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <p
+                          className={`truncate text-xs ${
+                            chat.unreadCount > 0
+                              ? "font-medium text-white"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {`${lastIsMe ? "You: " : ""}${
+                            chat.lastMessage.is_view_once
+                              ? "① Photo (View once)"
+                              : chat.lastMessage.body
+                          }`}
+                        </p>
+                        {chat.unreadCount > 0 && (
+                          <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                            {chat.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

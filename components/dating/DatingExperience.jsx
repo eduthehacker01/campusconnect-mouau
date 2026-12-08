@@ -9,11 +9,13 @@ import {
   DATING_FEE_NGN,
   FREE_DAILY_LIKES,
   getDatingMedia,
+  getDatingProfileCompletion,
 } from "@/lib/constants/dating";
 import {
   deleteDatingProfile,
   fetchDatingState,
   startDatingCheckout,
+  touchDatingPresence,
 } from "@/lib/data/datingClient";
 import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
 import { DatingChat, DatingChatsInbox } from "@/components/dating/DatingChat";
@@ -152,6 +154,7 @@ function DatingBottomDock({
   onSelect,
   incomingLikesCount,
   viewsCount,
+  unreadChatCount,
 }) {
   const items = [
     { id: "discover", label: "Discover", Icon: HeartIcon },
@@ -168,7 +171,12 @@ function DatingBottomDock({
       Icon: EyeIcon,
       badge: viewsCount > 0 ? viewsCount : 0,
     },
-    { id: "chat", label: "Chat", Icon: MessageSquareIcon },
+    {
+      id: "chat",
+      label: "Chat",
+      Icon: MessageSquareIcon,
+      badge: unreadChatCount > 0 ? unreadChatCount : 0,
+    },
   ];
 
   return (
@@ -217,34 +225,95 @@ function DatingBottomDock({
 /* --------------------------- Public landing hero --------------------------- */
 function Landing({ action }) {
   return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl border border-rose-400/20 bg-gradient-to-br from-forest-900 via-forest-900 to-rose-950/60 p-6 sm:p-10">
+    <div className="space-y-8 pb-6">
+      <section className="relative overflow-hidden rounded-3xl border border-rose-400/20 bg-gradient-to-br from-forest-900 via-forest-900 to-rose-950/70 p-6 sm:p-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-rose-500/20 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-rose-500/20 blur-3xl"
         />
-        <div className="relative max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-[11px] font-medium text-rose-200">
-            <HeartIcon className="h-3.5 w-3.5" />
-            MOUAU Connect Dating · 18+
-          </span>
-          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-            Meet someone real around{" "}
-            <span className="bg-gradient-to-r from-rose-300 to-pink-400 bg-clip-text text-transparent">
-              MOUAU &amp; Umudike
-            </span>
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-            Join free with {FREE_DAILY_LIKES} likes every day, slide right to
-            like or left to skip, and chat privately inside MOUAU Dating the
-            moment you match.
-          </p>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl"
+        />
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            {action}
-            <span className="text-xs text-slate-400">
-              Free to join · Optional Premium {naira(DATING_FEE_NGN)}/month
+        <div className="relative grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-200">
+              <HeartIcon className="h-3.5 w-3.5" />
+              MOUAU Connect Dating · 18+ Verified Campus Community
             </span>
+            <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight text-white sm:text-4xl">
+              Real connections around{" "}
+              <span className="bg-gradient-to-r from-rose-300 via-pink-300 to-rose-400 bg-clip-text text-transparent">
+                MOUAU &amp; Umudike
+              </span>
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+              Build a rich profile with up to 6 photos and an intro video, share
+              what you love and your relationship goals, and match with real
+              students and young people near campus — completely separate from
+              your business account.
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {action}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-400" />
+                {FREE_DAILY_LIKES} free likes daily
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <LockIcon className="h-3.5 w-3.5 text-rose-300" />
+                Private dating-only chat
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldIcon className="h-3.5 w-3.5 text-emerald-400" />
+                Block, unmatch &amp; report anytime
+              </span>
+            </div>
+          </div>
+
+          {/* Preview Mockup Card */}
+          <div className="mx-auto w-full max-w-xs">
+            <div className="surface-panel overflow-hidden border border-rose-400/25 shadow-2xl">
+              <div className="relative h-56 bg-gradient-to-br from-rose-500/30 via-pink-700/20 to-forest-950 p-4">
+                <div className="flex gap-1">
+                  <span className="h-1 flex-1 rounded-full bg-white" />
+                  <span className="h-1 flex-1 rounded-full bg-white/35" />
+                  <span className="h-1 flex-1 rounded-full bg-white/35" />
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <CheckCircleIcon className="h-3 w-3" />
+                    Verified
+                  </span>
+                  <span className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                    ● Active now
+                  </span>
+                </div>
+                <div className="mt-16">
+                  <p className="text-lg font-bold text-white">Chidinma, 21</p>
+                  <p className="text-xs text-rose-200">
+                    MOUAU Campus · Biochemistry 300L
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2.5 p-4">
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200">
+                    Serious dating
+                  </span>
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                    ✨ 3 shared interests
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-300">
+                  &ldquo;Calm conversations, weekend smoothies, and someone genuine.&rdquo;
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -252,22 +321,22 @@ function Landing({ action }) {
       <div className="grid gap-3.5 sm:grid-cols-3">
         {[
           {
-            title: "1. Slide & Match Free",
-            body: `Get ${FREE_DAILY_LIKES} free likes every day. Slide right to like, left to skip.`,
+            title: "1. Rich Profiles & Video",
+            body: "Add up to 6 photos, a short intro video, your relationship goals, and what you truly love.",
             Icon: HeartIcon,
           },
           {
-            title: "2. Private Dating Chat",
-            body: "When it's mutual, chat privately right inside MOUAU Dating — separate from business chat.",
-            Icon: CheckCircleIcon,
+            title: "2. Smart Discovery & Rewind",
+            body: `Get ${FREE_DAILY_LIKES} free likes daily, filter by age, area, and intent, and undo accidental skips anytime.`,
+            Icon: UsersIcon,
           },
           {
-            title: `3. Go Premium (${naira(DATING_FEE_NGN)}/mo)`,
-            body: "Unlock unlimited likes, see Who Liked You, and see Who Viewed Your Profile.",
+            title: `3. Private Chat & Safety`,
+            body: `Chat privately only with mutual matches. Unlock unlimited likes, Who Liked You & Views for ${naira(DATING_FEE_NGN)}/mo.`,
             Icon: LockIcon,
           },
         ].map(({ title, body, Icon }) => (
-          <div key={title} className="surface-card p-4">
+          <div key={title} className="surface-card p-5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300">
               <Icon className="h-4 w-4" />
             </span>
@@ -277,12 +346,32 @@ function Landing({ action }) {
         ))}
       </div>
 
+      {/* FAQ & Privacy */}
+      <section className="grid gap-3 sm:grid-cols-2">
+        {[
+          {
+            q: "Will people on MOUAU Marketplace see my dating profile?",
+            a: "Never. Your dating profile, likes, matches, and messages are completely separate from your public MOUAU Connect profile and business inbox.",
+          },
+          {
+            q: "Do I have to pay before joining?",
+            a: `No. Creating a profile, browsing, matching, and ${FREE_DAILY_LIKES} daily likes + private chat are 100% free. Optional Premium (${naira(DATING_FEE_NGN)}/mo via Paystack) unlocks unlimited likes & reveals Likes/Views.`,
+          },
+        ].map(({ q, a }) => (
+          <div key={q} className="surface-panel p-4">
+            <p className="text-xs font-semibold text-white">{q}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{a}</p>
+          </div>
+        ))}
+      </section>
+
       <div className="surface-panel flex items-start gap-3 p-4 text-xs leading-relaxed text-slate-300">
         <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
         <p>
           <strong className="text-white">Stay safe.</strong> 18+ only. Meet in
-          public places, tell a friend where you are going, and never send money
-          to someone you have not met.
+          busy public campus spots first, tell a trusted friend where you are
+          going, and never send money to someone you have not met. You can
+          unmatch, block, or report any user in one tap.
         </p>
       </div>
     </div>
@@ -451,6 +540,9 @@ export function DatingExperience() {
     const s = await fetchDatingState(user.id);
     setState(s);
     setLoading(false);
+    if (s?.profile) {
+      touchDatingPresence(user.id);
+    }
   }, [user?.id]);
 
   useEffect(() => {
@@ -537,8 +629,21 @@ export function DatingExperience() {
       return (
         <DatingChat
           userId={user.id}
+          me={state.profile}
           peer={activeChat}
           onBack={() => setActiveChat(null)}
+          onMessagesRead={() => {
+            fetchDatingState(user.id).then((s) =>
+              setState((prev) =>
+                prev ? { ...prev, unreadChatCount: s.unreadChatCount || 0 } : s
+              )
+            );
+          }}
+          onUnmatched={() => {
+            setActiveChat(null);
+            setRefreshKey((k) => k + 1);
+            load();
+          }}
           showToast={showToast}
         />
       );
@@ -690,8 +795,55 @@ export function DatingExperience() {
           />
         )}
 
-        {tab === "me" && (
+        {tab === "me" && (() => {
+          const completion = getDatingProfileCompletion(state.profile);
+          return (
           <div className="mx-auto max-w-sm space-y-4">
+            {/* Profile Completeness Meter */}
+            <div className="surface-panel p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-white">
+                  Profile Strength
+                </p>
+                <span
+                  className={`text-xs font-bold ${
+                    completion.score === 100 ? "text-emerald-300" : "text-rose-300"
+                  }`}
+                >
+                  {completion.score}%
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                <div
+                  style={{ width: `${completion.score}%` }}
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    completion.score === 100
+                      ? "bg-emerald-400"
+                      : "bg-gradient-to-r from-rose-500 to-pink-500"
+                  }`}
+                />
+              </div>
+              {completion.missing.length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">Boost matches:</span>
+                  {completion.missing.slice(0, 3).map((tip) => (
+                    <button
+                      key={tip}
+                      type="button"
+                      onClick={() => setEditing(true)}
+                      className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-medium text-rose-200 hover:bg-rose-500/25"
+                    >
+                      + {tip}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-emerald-300">
+                  ✓ Your profile is 100% complete and stands out in Discover.
+                </p>
+              )}
+            </div>
+
             <div className="surface-panel overflow-hidden">
               {state.profile.photo_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -842,7 +994,8 @@ export function DatingExperience() {
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </>
     );
   };
@@ -885,6 +1038,7 @@ export function DatingExperience() {
           onSelect={setTab}
           incomingLikesCount={state.incomingLikesCount || 0}
           viewsCount={state.viewsCount || 0}
+          unreadChatCount={state.unreadChatCount || 0}
         />
       )}
 
