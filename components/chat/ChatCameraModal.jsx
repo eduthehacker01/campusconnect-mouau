@@ -54,8 +54,8 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: mode === "video" ? 640 : 1280 },
+          height: { ideal: mode === "video" ? 480 : 720 },
         },
         audio: mode === "video",
       });
@@ -151,7 +151,23 @@ export function ChatCameraModal({ onClose, onSendItems }) {
     chunksRef.current = [];
     let rec;
     try {
-      rec = new MediaRecorder(stream);
+      const preferredMime =
+        typeof MediaRecorder.isTypeSupported === "function"
+          ? [
+              "video/webm;codecs=vp8,opus",
+              "video/webm",
+              "video/mp4",
+            ].find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
+      try {
+        rec = new MediaRecorder(stream, {
+          ...(preferredMime ? { mimeType: preferredMime } : {}),
+          videoBitsPerSecond: 750_000,
+          audioBitsPerSecond: 64_000,
+        });
+      } catch {
+        rec = new MediaRecorder(stream);
+      }
     } catch {
       setCameraError("Could not start video recorder.");
       return;

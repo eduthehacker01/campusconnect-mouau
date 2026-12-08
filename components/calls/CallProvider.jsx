@@ -685,11 +685,6 @@ function CallOverlay({
               pipIsLocal && camOff ? "opacity-30" : ""
             }`}
           />
-          {canSwap && (
-            <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-medium text-white/90">
-              Tap to swap
-            </span>
-          )}
         </div>
       )}
 
