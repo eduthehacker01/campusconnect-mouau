@@ -1,14 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DATING_REPORT_REASONS, getDatingMedia } from "@/lib/constants/dating";
 import {
+  DATING_REPORT_REASONS,
+  getActiveLabel,
+  getCompatibilitySummary,
+  getDatingMedia,
+} from "@/lib/constants/dating";
+import {
+  blockDatingUser,
   fetchDatingProfileById,
   recordDatingView,
   reportDatingUser,
 } from "@/lib/data/datingClient";
 import { initials } from "@/lib/utils/format";
 import {
+  CheckCircleIcon,
   CloseIcon,
   FlagIcon,
   HeartIcon,
@@ -19,14 +26,16 @@ import {
 /**
  * Full profile & multi-media viewer modal for any dating member.
  * Supports multi-photo carousel, intro video playback, full-screen zoom,
- * rich relationship details, and automatic view recording.
+ * rich relationship details, safety controls, and automatic view recording.
  */
 export function DatingProfileModal({
   person,
+  me = null,
   currentUserId,
   onClose,
   onLike,
   onOpenChat,
+  onBlocked,
   isMatched = false,
   canLike = true,
   likeLabel = "Like",
@@ -62,6 +71,18 @@ export function DatingProfileModal({
   const media = getDatingMedia(p);
   const safeIdx = media.length > 0 ? Math.min(mediaIdx, media.length - 1) : 0;
   const activeSlide = media[safeIdx] || null;
+  const activeStatus = getActiveLabel(p.last_active_at || p.updated_at);
+  const compatibility = getCompatibilitySummary(me, p);
+
+  const handleBlock = async () => {
+    if (!window.confirm(`Block ${p.display_name}? They will no longer see you or appear in Discover.`)) {
+      return;
+    }
+    const { error } = await blockDatingUser(currentUserId, p.user_id);
+    showToast?.(error || `${p.display_name} blocked.`);
+    onBlocked?.(p.user_id);
+    onClose?.();
+  };
 
   const goPrev = (e) => {
     e?.stopPropagation();
@@ -246,10 +267,24 @@ export function DatingProfileModal({
           {/* Bottom Name Overlay */}
           {activeSlide?.type !== "video" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-14">
-              <p className="text-xl font-bold text-white">
-                {p.display_name}
-                {p.age ? `, ${p.age}` : ""}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xl font-bold text-white">
+                  {p.display_name}
+                  {p.age ? `, ${p.age}` : ""}
+                </p>
+                {p.is_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <CheckCircleIcon className="h-3 w-3" />
+                    Verified
+                  </span>
+                )}
+                {activeStatus && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    {activeStatus}
+                  </span>
+                )}
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-200">
                 {p.location && (
                   <span className="inline-flex items-center gap-1">
@@ -317,6 +352,31 @@ export function DatingProfileModal({
                   <span className="text-rose-200">· {p.department_or_job}</span>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* Compatibility Banner */}
+          {(compatibility.sharedInterests.length > 0 ||
+            compatibility.sameArea ||
+            compatibility.sameGoal) && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 py-2.5">
+              {compatibility.sharedInterests.length > 0 && (
+                <span className="text-[11px] font-semibold text-emerald-200">
+                  ✨ {compatibility.sharedInterests.length} shared interest
+                  {compatibility.sharedInterests.length > 1 ? "s" : ""} (
+                  {compatibility.sharedInterests.join(", ")})
+                </span>
+              )}
+              {compatibility.sameArea && (
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                  Same campus area
+                </span>
+              )}
+              {compatibility.sameGoal && (
+                <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-200">
+                  Same relationship goal
+                </span>
+              )}
             </div>
           )}
 
@@ -424,6 +484,13 @@ export function DatingProfileModal({
                   className="px-3 py-1.5 text-left text-[11px] text-slate-400 hover:text-white"
                 >
                   Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBlock}
+                  className="mt-1 border-t border-white/[0.08] px-3 pt-2 text-left text-xs font-semibold text-rose-300 hover:text-rose-200"
+                >
+                  Block {p.display_name} completely
                 </button>
               </div>
             </div>
