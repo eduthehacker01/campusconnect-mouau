@@ -343,17 +343,15 @@ export function DatingAreaMap({
   const maxTileY = Math.floor((topLeftWorldY + viewportSize.height) / TILE_SIZE);
 
   const tiles = [];
-  const subdomains = ["a", "b", "c", "d"];
   for (let ty = minTileY; ty <= maxTileY; ty += 1) {
     if (ty < 0 || ty >= tilesCount) continue;
     for (let tx = minTileX; tx <= maxTileX; tx += 1) {
       const wrappedTx = ((tx % tilesCount) + tilesCount) % tilesCount;
-      const sub = subdomains[Math.abs(wrappedTx + ty) % subdomains.length];
       tiles.push({
         key: `${view.zoom}-${tx}-${ty}`,
         left: tx * TILE_SIZE - topLeftWorldX,
         top: ty * TILE_SIZE - topLeftWorldY,
-        src: `https://${sub}.basemaps.cartocdn.com/dark_all/${view.zoom}/${wrappedTx}/${ty}@2x.png`,
+        src: `https://tile.openstreetmap.org/${view.zoom}/${wrappedTx}/${ty}.png`,
       });
     }
   }
@@ -398,14 +396,23 @@ export function DatingAreaMap({
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
-        {/* Dark Web Mercator map tiles */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0b1622]">
+        {/* Dark Web Mercator map tiles (keyless OpenStreetMap with dark-mode filter) */}
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0b1622]"
+          style={{
+            filter:
+              "invert(100%) hue-rotate(180deg) brightness(88%) contrast(95%) saturate(65%)",
+          }}
+        >
           {tiles.map((tile) => (
             <img
               key={tile.key}
               src={tile.src}
               alt=""
               draggable={false}
+              onError={(e) => {
+                e.currentTarget.style.opacity = "0";
+              }}
               style={{
                 position: "absolute",
                 left: `${tile.left}px`,
@@ -413,11 +420,11 @@ export function DatingAreaMap({
                 width: `${TILE_SIZE}px`,
                 height: `${TILE_SIZE}px`,
               }}
-              className="max-w-none opacity-95 transition-opacity duration-200"
+              className="max-w-none opacity-100 transition-opacity duration-200"
             />
           ))}
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/35" />
         </div>
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/35" />
 
         {/* Circular profile photo bubbles directly on the map */}
         {visiblePins.map(({ person, anchor, sx, sy, online }) => {
@@ -574,7 +581,7 @@ export function DatingAreaMap({
 
         {/* Minimal map attribution */}
         <div className="pointer-events-none absolute bottom-2 left-3 z-20 rounded bg-zinc-950/60 px-1.5 py-0.5 text-[9px] text-zinc-400">
-          © OpenStreetMap · CARTO
+          © OpenStreetMap contributors
         </div>
 
         {/* Empty state overlay only if zero profiles exist */}
