@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useCall } from "@/components/calls/CallProvider";
 import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
 import {
   ATTACHMENT_LABELS,
@@ -9,17 +10,21 @@ import {
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
 import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
+import { ReportUserModal } from "@/components/ui/ReportUserModal";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import {
   blockDatingUser,
   deleteDatingMessageForEveryone,
   deleteDatingMessageForMe,
   editDatingMessage,
+  fetchBlockedDatingUserIds,
   fetchDatingChatsSummary,
   fetchDatingMessages,
   markDatingMessagesRead,
   markDatingViewOnceOpened,
+  reportDatingUser,
   sendDatingMessage,
+  unblockDatingUser,
   unmatchDatingUser,
 } from "@/lib/data/datingClient";
 import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
@@ -91,10 +96,31 @@ export function DatingChat({
   const [showEmojis, setShowEmojis] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [viewingPeer, setViewingPeer] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
   const recorder = useVoiceRecorder();
+  const { startCall, phase: callPhase } = useCall();
+
+  const handleDatingCall = (video) => {
+    if (!peer?.user_id) return;
+    if (callPhase !== "idle") {
+      showToast?.("You are already in a call.");
+      return;
+    }
+    startCall(
+      {
+        id: peer.user_id,
+        name: peer.display_name,
+        username: peer.username || "",
+        avatar_url: peer.photo_url || null,
+        source: "dating",
+      },
+      video
+    );
+  };
 
   // Reply, edit, delete, copy & gesture state
   const [replyingTo, setReplyingTo] = useState(null); // { id, sender, body }
@@ -713,18 +739,30 @@ export function DatingChat({
     onUnmatched?.(peer.user_id);
   };
 
+  useEffect(() => {
+    let active = true;
+    if (!userId || !peer?.user_id) return;
+    fetchBlockedDatingUserIds(userId).then((ids) => {
+      if (active) setIsBlocked((ids || []).includes(peer.user_id));
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, peer?.user_id]);
+
   const handleBlock = async () => {
     setShowMenu(false);
-    if (
-      !window.confirm(
-        `Block ${peer.display_name}? They will be unmatched and hidden from your Discover, Likes, and Chat.`
-      )
-    ) {
+    if (isBlocked) {
+      const { error } = await unblockDatingUser(userId, peer.user_id);
+      if (error) return showToast?.(error);
+      setIsBlocked(false);
+      showToast?.(`Unblocked ${peer.display_name}.`);
       return;
     }
     const { error } = await blockDatingUser(userId, peer.user_id);
-    showToast(error || `${peer.display_name} has been blocked.`);
-    onUnmatched?.(peer.user_id);
+    if (error) return showToast?.(error);
+    setIsBlocked(true);
+    showToast?.(`Blocked ${peer.display_name}. You can unblock anytime.`);
   };
 
   return (
@@ -780,44 +818,108 @@ export function DatingChat({
           </button>
         </div>
 
-        {/* Safety Menu */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowMenu((v) => !v)}
-            aria-label="Chat options"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
-          >
-            ⋮
-          </button>
-          {showMenu && (
-            <div className="surface-panel absolute right-0 top-11 z-30 w-44 overflow-hidden border border-white/[0.12] py-1 shadow-2xl">
+        {/* Voice Call, Video Call & Safety Menu */}
+        <div className="flex shrink-0 items-center gap-1">
+          {!isBlocked && (
+            <>
               <button
                 type="button"
-                onClick={() => {
-                  setShowMenu(false);
-                  setViewingPeer(true);
-                }}
-                className="block w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-white/[0.06]"
+                onClick={() => handleDatingCall(false)}
+                aria-label="Voice call"
+                title="Voice call"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-rose-300"
               >
-                View profile
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
               </button>
               <button
                 type="button"
-                onClick={handleUnmatch}
-                className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-white/[0.06]"
+                onClick={() => handleDatingCall(true)}
+                aria-label="Video call"
+                title="Video call"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-rose-300"
               >
-                Unmatch
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="23 7 16 12 23 17 23 7" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                </svg>
               </button>
-              <button
-                type="button"
-                onClick={handleBlock}
-                className="block w-full px-3.5 py-2 text-left text-xs text-rose-300 hover:bg-rose-500/10"
-              >
-                Block user
-              </button>
-            </div>
+            </>
           )}
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMenu((v) => !v)}
+              aria-label="Chat options"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                <circle cx="12" cy="5" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="12" cy="19" r="1.7" />
+              </svg>
+            </button>
+            {showMenu && (
+              <div className="surface-panel absolute right-0 top-11 z-30 w-44 overflow-hidden border border-white/[0.12] py-1 shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setViewingPeer(true);
+                  }}
+                  className="block w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-white/[0.06]"
+                >
+                  View profile
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUnmatch}
+                  className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-white/[0.06]"
+                >
+                  Unmatch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setReportOpen(true);
+                  }}
+                  className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-amber-500/10"
+                >
+                  Report user
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBlock}
+                  className={`block w-full px-3.5 py-2 text-left text-xs ${
+                    isBlocked
+                      ? "text-emerald-300 hover:bg-emerald-500/10"
+                      : "text-rose-300 hover:bg-rose-500/10"
+                  }`}
+                >
+                  {isBlocked ? "Unblock user" : "Block user"}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -986,11 +1088,82 @@ export function DatingChat({
                           isMe={isMe}
                           onViewOnceOpened={handleViewOnceOpened}
                         />
-                        {!isPlaceholderBody(msg) && (
-                          <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                            {msg.body}
-                          </p>
-                        )}
+                        {!isPlaceholderBody(msg) && (() => {
+                          const missedMatch =
+                            !msg.attachment_url &&
+                            typeof msg.body === "string" &&
+                            msg.body.match(/^📞\s*Missed\s+(voice|video)\s+call/i);
+                          if (missedMatch) {
+                            const isMissedVideo =
+                              missedMatch[1].toLowerCase() === "video";
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => handleDatingCall(isMissedVideo)}
+                                className={`group flex w-full items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition active:scale-[0.98] ${
+                                  isMe
+                                    ? "hover:bg-white/10"
+                                    : "hover:bg-white/[0.06]"
+                                }`}
+                                title={`Tap to call back (${
+                                  isMissedVideo ? "video" : "voice"
+                                })`}
+                              >
+                                <span
+                                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                    isMe
+                                      ? "bg-white/20 text-white"
+                                      : "bg-rose-500/20 text-rose-400"
+                                  }`}
+                                >
+                                  {isMissedVideo ? (
+                                    <svg
+                                      viewBox="0 0 24 24"
+                                      className="h-4 w-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <polygon points="23 7 16 12 23 17 23 7" />
+                                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                                    </svg>
+                                  ) : (
+                                    <svg
+                                      viewBox="0 0 24 24"
+                                      className="h-4 w-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                    </svg>
+                                  )}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block text-[13px] font-semibold leading-snug">
+                                    Missed {isMissedVideo ? "video" : "voice"} call
+                                  </span>
+                                  <span
+                                    className={`block text-[11px] ${
+                                      isMe ? "text-white/80" : "text-slate-400"
+                                    }`}
+                                  >
+                                    Tap to call back
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          }
+                          return (
+                            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                              {msg.body}
+                            </p>
+                          );
+                        })()}
                       </>
                     )}
 
@@ -1225,6 +1398,25 @@ export function DatingChat({
       )}
 
       {/* WhatsApp-style Composer with Emoji, Attach, Camera & Voice Note */}
+      {isBlocked ? (
+        <div
+          className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-forest-900/95 px-4 py-3 text-xs"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        >
+          <p className="text-slate-300">
+            You blocked{" "}
+            <span className="font-semibold text-white">{peer.display_name}</span>.
+            Unblock to send messages or call.
+          </p>
+          <button
+            type="button"
+            onClick={handleBlock}
+            className="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-600/20 px-3 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-600/30"
+          >
+            Unblock
+          </button>
+        </div>
+      ) : (
       <form
         onSubmit={handleSend}
         className="flex shrink-0 items-end gap-1.5 border-t border-white/[0.08] bg-forest-900/95 px-2.5 py-2.5 sm:gap-2 sm:px-3.5"
@@ -1387,6 +1579,7 @@ export function DatingChat({
           </button>
         )}
       </form>
+      )}
 
       {cameraOpen && (
         <ChatCameraModal
@@ -1403,8 +1596,31 @@ export function DatingChat({
           isMatched
           canLike={false}
           onClose={() => setViewingPeer(false)}
-          onBlocked={(blockedId) => onUnmatched?.(blockedId)}
+          onBlocked={() => setIsBlocked(true)}
           showToast={showToast}
+        />
+      )}
+
+      {reportOpen && (
+        <ReportUserModal
+          targetName={peer.display_name}
+          onClose={() => setReportOpen(false)}
+          onSubmit={async ({ formattedReason }) => {
+            const { error } = await reportDatingUser(
+              userId,
+              peer.user_id,
+              formattedReason
+            );
+            if (error) {
+              showToast?.(error);
+              return { error };
+            }
+            await unmatchDatingUser(userId, peer.user_id);
+            setReportOpen(false);
+            showToast?.("Report submitted. User removed from your dating account.");
+            onUnmatched?.(peer.user_id);
+            return {};
+          }}
         />
       )}
     </div>
