@@ -81,7 +81,12 @@ export default function AuthCallbackPage() {
         const params = new URLSearchParams(window.location.search);
         const code = params.get("code");
         const errorDesc = params.get("error_description") || params.get("error");
-        const safeNext = sanitizeNextUrl(params.get("next"), "/dashboard");
+        let storedNext = null;
+        try {
+          storedNext = window.sessionStorage.getItem("mouau_oauth_next");
+          window.sessionStorage.removeItem("mouau_oauth_next");
+        } catch {}
+        const safeNext = sanitizeNextUrl(params.get("next") || storedNext, "/dashboard");
 
         if (errorDesc) {
           if (!mounted) return;
@@ -90,9 +95,15 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        if (code) {
+        // detectSessionInUrl: true may already exchange the PKCE code on init;
+        // check existing session first to avoid a duplicate-exchange error.
+        let { data } = await supabase.auth.getSession();
+
+        if (!data?.session && code) {
           const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
-          if (exchangeErr) {
+          const recheck = await supabase.auth.getSession();
+          data = recheck.data;
+          if (exchangeErr && !data?.session) {
             if (!mounted) return;
             setStatus("error");
             setMessage(exchangeErr.message || "Sign-in link is invalid or expired.");
@@ -100,7 +111,6 @@ export default function AuthCallbackPage() {
           }
         }
 
-        const { data } = await supabase.auth.getSession();
         if (!mounted) return;
 
         if (data?.session?.user) {
@@ -109,7 +119,7 @@ export default function AuthCallbackPage() {
           setStatus("success");
           setMessage("You're signed in! Taking you in now…");
           showToast("Welcome to MOUAU Connect!");
-          setTimeout(() => router.replace(safeNext), 400);
+          setTimeout(() => router.replace(safeNext), 350);
         } else {
           setStatus("success");
           setMessage("Verified. You can now log in to your account.");

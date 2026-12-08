@@ -20,10 +20,16 @@ export function GoogleAuthButton({ nextUrl = "/dashboard", label = "Continue wit
     const safeNext = sanitizeNextUrl(nextUrl, "/dashboard");
     const origin = typeof window !== "undefined" ? window.location.origin : "";
 
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+    try {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("mouau_oauth_next", safeNext);
+      }
+    } catch {}
+
+    const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        redirectTo: `${origin}/auth/callback`,
         queryParams: {
           prompt: "select_account",
         },
@@ -33,10 +39,15 @@ export function GoogleAuthButton({ nextUrl = "/dashboard", label = "Continue wit
     if (oauthErr) {
       setLoading(false);
       setError(
-        /provider is not enabled/i.test(oauthErr.message || "")
-          ? "Google sign-in is being activated. Use email below for now."
+        /provider is not enabled|unsupported provider/i.test(oauthErr.message || "")
+          ? "Google sign-in is not enabled yet in Supabase (Authentication → Providers → Google)."
           : oauthErr.message || "Could not start Google sign-in."
       );
+      return;
+    }
+
+    if (data?.url && typeof window !== "undefined") {
+      window.location.assign(data.url);
     }
   };
 

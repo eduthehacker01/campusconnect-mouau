@@ -27,7 +27,6 @@ import {
   AlertIcon,
   ArrowRightIcon,
   CheckCircleIcon,
-  ChevronDownIcon,
 } from "@/components/ui/Icons";
 
 const MOUAU_COLLEGES = COLLEGES.filter((c) => c !== "Umuahia Community");
@@ -53,7 +52,6 @@ export function SignupForm() {
   });
 
   const [usernameTouched, setUsernameTouched] = useState(false);
-  const [showOptional, setShowOptional] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState("idle");
   const [usernameHint, setUsernameHint] = useState("");
@@ -153,6 +151,19 @@ export function SignupForm() {
     if (!form.password || form.password.length < 6) {
       return setError("Password must be at least 6 characters.");
     }
+    if (!form.accountCategory) {
+      return setError("Select your account category.");
+    }
+    if (!form.location) {
+      return setError("Select your campus location.");
+    }
+    if (categoryMeta.showAcademicFields) {
+      if (!form.faculty) return setError("Select your college.");
+      if (!form.department) return setError("Select your department.");
+      if (categoryMeta.showLevelField && !form.level) {
+        return setError("Select your level.");
+      }
+    }
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -170,20 +181,19 @@ export function SignupForm() {
     }
 
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const academicPayload =
-      showOptional && categoryMeta.showAcademicFields
-        ? {
-            college: form.faculty,
-            faculty: form.faculty,
-            department: form.department,
-            level: categoryMeta.showLevelField ? form.level : null,
-          }
-        : {
-            college: null,
-            faculty: null,
-            department: null,
-            level: null,
-          };
+    const academicPayload = categoryMeta.showAcademicFields
+      ? {
+          college: form.faculty,
+          faculty: form.faculty,
+          department: form.department,
+          level: categoryMeta.showLevelField ? form.level : null,
+        }
+      : {
+          college: null,
+          faculty: null,
+          department: null,
+          level: null,
+        };
 
     const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
       email,
@@ -394,112 +404,127 @@ export function SignupForm() {
           </div>
         </div>
 
-        {/* Optional Student / Campus Details (collapsed by default for speed) */}
-        <div className="rounded-xl border border-white/[0.08] bg-forest-950/60">
-          <button
-            type="button"
-            onClick={() => setShowOptional((v) => !v)}
-            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-slate-300 hover:text-white"
-          >
-            <span>Add student / campus details (optional)</span>
-            <ChevronDownIcon
-              className={`h-4 w-4 text-slate-400 transition-transform ${
-                showOptional ? "rotate-180" : ""
-              }`}
-            />
-          </button>
+        {/* Required Student / Campus Details */}
+        <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5">
+          <p className="text-xs font-semibold text-white">
+            Student / Campus Details
+          </p>
 
-          {showOptional && (
-            <div className="space-y-3 border-t border-white/[0.06] px-3.5 pb-3.5 pt-3">
-              <div>
-                <label htmlFor="signup-category" className="mb-1 block text-xs text-slate-400">
-                  I am a…
-                </label>
-                <select
-                  id="signup-category"
-                  value={form.accountCategory}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, accountCategory: e.target.value }))
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {ACCOUNT_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <div>
+            <label htmlFor="signup-category" className="mb-1 block text-xs text-slate-300">
+              I am a…
+            </label>
+            <select
+              id="signup-category"
+              required
+              value={form.accountCategory}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, accountCategory: e.target.value }))
+              }
+              className={INPUT_CLASS}
+            >
+              {ACCOUNT_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-              <div>
-                <label htmlFor="signup-location" className="mb-1 block text-xs text-slate-400">
-                  Location
-                </label>
-                <select
-                  id="signup-location"
-                  value={form.location}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, location: e.target.value }))
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {USER_LOCATIONS.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <div>
+            <label htmlFor="signup-location" className="mb-1 block text-xs text-slate-300">
+              Location
+            </label>
+            <select
+              id="signup-location"
+              required
+              value={form.location}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, location: e.target.value }))
+              }
+              className={INPUT_CLASS}
+            >
+              {USER_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
 
-              {categoryMeta.showAcademicFields && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
+          {categoryMeta.showAcademicFields && (
+            <div className="space-y-3">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="signup-college" className="mb-1 block text-xs text-slate-300">
+                    College
+                  </label>
+                  <select
+                    id="signup-college"
+                    required
+                    value={form.faculty}
+                    onChange={(e) => {
+                      const col = e.target.value;
+                      setForm((p) => ({
+                        ...p,
+                        faculty: col,
+                        department: COLLEGES_MAP[col]?.[0] || "",
+                      }));
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    {MOUAU_COLLEGES.map((col) => (
+                      <option key={col} value={col}>
+                        {col}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {categoryMeta.showLevelField && (
                   <div>
-                    <label htmlFor="signup-college" className="mb-1 block text-xs text-slate-400">
-                      College
+                    <label htmlFor="signup-level" className="mb-1 block text-xs text-slate-300">
+                      Level
                     </label>
                     <select
-                      id="signup-college"
-                      value={form.faculty}
-                      onChange={(e) => {
-                        const col = e.target.value;
-                        setForm((p) => ({
-                          ...p,
-                          faculty: col,
-                          department: COLLEGES_MAP[col]?.[0] || "",
-                        }));
-                      }}
+                      id="signup-level"
+                      required
+                      value={form.level}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, level: e.target.value }))
+                      }
                       className={INPUT_CLASS}
                     >
-                      {MOUAU_COLLEGES.map((col) => (
-                        <option key={col} value={col}>
-                          {col}
+                      {ACADEMIC_LEVELS.map((lv) => (
+                        <option key={lv} value={lv}>
+                          {lv}
                         </option>
                       ))}
                     </select>
                   </div>
-                  {categoryMeta.showLevelField && (
-                    <div>
-                      <label htmlFor="signup-level" className="mb-1 block text-xs text-slate-400">
-                        Level
-                      </label>
-                      <select
-                        id="signup-level"
-                        value={form.level}
-                        onChange={(e) =>
-                          setForm((p) => ({ ...p, level: e.target.value }))
-                        }
-                        className={INPUT_CLASS}
-                      >
-                        {ACADEMIC_LEVELS.map((lv) => (
-                          <option key={lv} value={lv}>
-                            {lv}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="signup-department" className="mb-1 block text-xs text-slate-300">
+                  Department
+                </label>
+                <select
+                  id="signup-department"
+                  required
+                  value={form.department}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, department: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
+                >
+                  {(COLLEGES_MAP[form.faculty] || []).map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
         </div>
