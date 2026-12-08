@@ -656,8 +656,10 @@ export function DatingExperience() {
 
             {likesSubTab === "matches" && (
               <DatingMatches
+                userId={user.id}
                 refreshKey={refreshKey}
                 onOpenChat={(peer) => setActiveChat(peer)}
+                showToast={showToast}
               />
             )}
           </div>

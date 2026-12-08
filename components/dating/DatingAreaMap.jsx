@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fetchDiscoverProfiles, likeDatingProfile } from "@/lib/data/datingClient";
+import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
 import { HeartIcon, MapPinIcon, ShieldIcon } from "@/components/ui/Icons";
 
@@ -82,6 +83,7 @@ export function DatingAreaMap({
     matchZone(me?.location)
   );
   const [busyId, setBusyId] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -319,44 +321,72 @@ export function DatingAreaMap({
                 key={person.user_id}
                 className="surface-panel overflow-hidden"
               >
-                <div className="h-44 overflow-hidden bg-forest-950">
+                <button
+                  type="button"
+                  onClick={() => setInspecting(person)}
+                  className="group relative block h-44 w-full overflow-hidden bg-forest-950 text-left"
+                >
                   {person.photo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={person.photo_url}
                       alt={person.display_name}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-rose-500/15 text-2xl font-bold text-rose-200">
                       {initials(person.display_name)}
                     </div>
                   )}
-                </div>
+                  <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur">
+                    View
+                  </span>
+                </button>
                 <div className="p-3">
-                  <p className="truncate text-xs font-semibold text-white">
+                  <button
+                    type="button"
+                    onClick={() => setInspecting(person)}
+                    className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200"
+                  >
                     {person.display_name}, {person.age}
-                  </p>
+                  </button>
                   {person.bio && (
                     <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
                       {person.bio}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    disabled={busyId === person.user_id}
-                    onClick={() => handleLike(person)}
-                    className="btn-love mt-2.5 w-full py-2 text-[11px]"
-                  >
-                    <HeartIcon className="h-3.5 w-3.5" />
-                    <span>{busyId === person.user_id ? "…" : "Like"}</span>
-                  </button>
+                  <div className="mt-2.5 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInspecting(person)}
+                      className="btn-secondary flex-1 py-1.5 text-[11px]"
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === person.user_id}
+                      onClick={() => handleLike(person)}
+                      className="btn-love flex-1 py-1.5 text-[11px]"
+                    >
+                      <HeartIcon className="h-3.5 w-3.5" />
+                      <span>{busyId === person.user_id ? "…" : "Like"}</span>
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        onClose={() => setInspecting(null)}
+        onLike={handleLike}
+        showToast={showToast}
+      />
     </div>
   );
 }

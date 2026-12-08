@@ -7,6 +7,7 @@ import {
   markDatingMessagesRead,
   sendDatingMessage,
 } from "@/lib/data/datingClient";
+import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
 import {
   EyeIcon,
@@ -31,6 +32,7 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
+  const [viewingPeer, setViewingPeer] = useState(false);
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -127,29 +129,35 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
             </svg>
           </button>
 
-          {peer.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={peer.photo_url}
-              alt={peer.display_name}
-              className="h-10 w-10 shrink-0 rounded-full border border-rose-400/40 object-cover"
-            />
-          ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
-              {initials(peer.display_name)}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => setViewingPeer(true)}
+            className="flex min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
+          >
+            {peer.photo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={peer.photo_url}
+                alt={peer.display_name}
+                className="h-10 w-10 shrink-0 rounded-full border border-rose-400/40 object-cover"
+              />
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                {initials(peer.display_name)}
+              </div>
+            )}
 
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">
-              {peer.display_name}
-              {peer.age ? `, ${peer.age}` : ""}
-            </p>
-            <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
-              <HeartIcon className="h-3 w-3" />
-              <span>Private Dating Chat</span>
-            </p>
-          </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-white">
+                {peer.display_name}
+                {peer.age ? `, ${peer.age}` : ""}
+              </p>
+              <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
+                <HeartIcon className="h-3 w-3" />
+                <span>Tap to view profile</span>
+              </p>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -271,6 +279,17 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
           </svg>
         </button>
       </form>
+
+      {viewingPeer && (
+        <DatingProfileModal
+          person={peer}
+          currentUserId={userId}
+          isMatched
+          canLike={false}
+          onClose={() => setViewingPeer(false)}
+          showToast={showToast}
+        />
+      )}
     </div>
   );
 }
