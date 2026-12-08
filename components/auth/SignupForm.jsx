@@ -44,6 +44,7 @@ export function SignupForm() {
     email: "",
     username: "",
     password: "",
+    confirmPassword: "",
     accountCategory: "MOUAU Student",
     location: USER_LOCATIONS[0],
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
@@ -53,6 +54,7 @@ export function SignupForm() {
 
   const [usernameTouched, setUsernameTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState("idle");
   const [usernameHint, setUsernameHint] = useState("");
   const [loading, setLoading] = useState(false);
@@ -150,6 +152,9 @@ export function SignupForm() {
     }
     if (!form.password || form.password.length < 6) {
       return setError("Password must be at least 6 characters.");
+    }
+    if (form.confirmPassword !== form.password) {
+      return setError("Passwords do not match.");
     }
     if (!form.accountCategory) {
       return setError("Select your account category.");
@@ -390,6 +395,38 @@ export function SignupForm() {
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="signup-confirm-password" className="mb-1 block text-xs font-medium text-slate-300">
+            Confirm Password
+          </label>
+          <div className="relative">
+            <input
+              id="signup-confirm-password"
+              name="confirmPassword"
+              type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, confirmPassword: e.target.value }))
+              }
+              placeholder="Re-enter your password"
+              className={`${INPUT_CLASS} pr-16`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((s) => !s)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
+            >
+              {showConfirmPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+          {form.confirmPassword && form.confirmPassword !== form.password && (
+            <p className="mt-1 text-[11px] text-rose-400">
+              Passwords do not match.
+            </p>
+          )}
         </div>
 
         {/* Required Student / Campus Details */}
