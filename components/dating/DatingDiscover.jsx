@@ -272,17 +272,15 @@ export function DatingDiscover({
     );
   }
 
-  /* Controls row: Swipe count + Filters drawer + Area strip (Swipe-only) */
+  /* Controls row: compact Filters dropdown button only (Swipe-only, fits viewport) */
   const controlsBar = (
-    <div className="mx-auto mb-3.5 max-w-2xl space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate-300">
-          {queue.length} {queue.length === 1 ? "person" : "people"} nearby
-        </p>
+    <div className="relative mx-auto mb-2.5 flex max-w-sm items-center justify-end">
+      <div className="relative">
         <button
           type="button"
           onClick={() => setShowFilters((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+          aria-expanded={showFilters}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
             showFilters || activeFilterCount > 0
               ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
               : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:text-white"
@@ -294,111 +292,124 @@ export function DatingDiscover({
               {activeFilterCount}
             </span>
           )}
+          <span className="text-[9px] opacity-75">{showFilters ? "▲" : "▼"}</span>
         </button>
-      </div>
 
-      {showFilters && (
-        <div className="surface-panel space-y-3 p-3.5 text-xs">
-          <div className="flex items-center justify-between">
-            <p className="font-semibold text-white">Discovery Preferences</p>
-            {activeFilterCount > 0 && (
+        {showFilters && (
+          <>
+            <div
+              onClick={() => setShowFilters(false)}
+              className="fixed inset-0 z-20"
+            />
+            <div className="surface-panel pop-in absolute right-0 top-9 z-30 w-72 space-y-3 border border-white/[0.14] bg-forest-950/98 p-3.5 text-xs shadow-2xl sm:w-80">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold text-white">Discovery Filters</p>
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="text-[11px] font-semibold text-rose-300 hover:text-rose-200"
+                  >
+                    Reset all
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">
+                  Area
+                </label>
+                <select
+                  value={areaFilter}
+                  onChange={(e) => setAreaFilter(e.target.value)}
+                  className="w-full rounded-lg border border-white/[0.12] bg-forest-900 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {AREA_FILTERS.map((area) => (
+                    <option key={area} value={area}>
+                      {area}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">
+                  Age Range ({minAge} – {maxAge})
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={18}
+                    max={maxAge}
+                    value={minAge}
+                    onChange={(e) =>
+                      setMinAge(Math.max(18, Math.min(maxAge, Number(e.target.value) || 18)))
+                    }
+                    className="w-20 rounded-lg border border-white/[0.12] bg-forest-900 px-2.5 py-1.5 text-xs text-white"
+                  />
+                  <span className="text-slate-500">to</span>
+                  <input
+                    type="number"
+                    min={minAge}
+                    max={70}
+                    value={maxAge}
+                    onChange={(e) =>
+                      setMaxAge(Math.max(minAge, Math.min(70, Number(e.target.value) || 60)))
+                    }
+                    className="w-20 rounded-lg border border-white/[0.12] bg-forest-900 px-2.5 py-1.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">
+                  Looking For
+                </label>
+                <select
+                  value={goalFilter}
+                  onChange={(e) => setGoalFilter(e.target.value)}
+                  className="w-full rounded-lg border border-white/[0.12] bg-forest-900 px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="All">All relationship goals</option>
+                  {DATING_LOOKING_FOR.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5 pt-0.5">
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={onlyVideo}
+                    onChange={(e) => setOnlyVideo(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-rose-500"
+                  />
+                  <span>Has intro video</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={onlyVerified}
+                    onChange={(e) => setOnlyVerified(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-rose-500"
+                  />
+                  <span>Verified MOUAU members only</span>
+                </label>
+              </div>
+
               <button
                 type="button"
-                onClick={resetFilters}
-                className="text-[11px] font-semibold text-rose-300 hover:text-rose-200"
+                onClick={() => setShowFilters(false)}
+                className="btn-love w-full py-2 text-xs"
               >
-                Reset all
+                Done
               </button>
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">
-                Age Range ({minAge} – {maxAge})
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={18}
-                  max={maxAge}
-                  value={minAge}
-                  onChange={(e) =>
-                    setMinAge(Math.max(18, Math.min(maxAge, Number(e.target.value) || 18)))
-                  }
-                  className="w-20 rounded-lg border border-white/[0.12] bg-forest-950 px-2.5 py-1.5 text-xs text-white"
-                />
-                <span className="text-slate-500">to</span>
-                <input
-                  type="number"
-                  min={minAge}
-                  max={70}
-                  value={maxAge}
-                  onChange={(e) =>
-                    setMaxAge(Math.max(minAge, Math.min(70, Number(e.target.value) || 60)))
-                  }
-                  className="w-20 rounded-lg border border-white/[0.12] bg-forest-950 px-2.5 py-1.5 text-xs text-white"
-                />
-              </div>
             </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">
-                Looking For
-              </label>
-              <select
-                value={goalFilter}
-                onChange={(e) => setGoalFilter(e.target.value)}
-                className="w-full rounded-lg border border-white/[0.12] bg-forest-950 px-2.5 py-1.5 text-xs text-white"
-              >
-                <option value="All">All relationship goals</option>
-                {DATING_LOOKING_FOR.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-4 pt-0.5">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyVideo}
-                onChange={(e) => setOnlyVideo(e.target.checked)}
-                className="h-3.5 w-3.5 accent-rose-500"
-              />
-              <span>Has intro video</span>
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyVerified}
-                onChange={(e) => setOnlyVerified(e.target.checked)}
-                className="h-3.5 w-3.5 accent-rose-500"
-              />
-              <span>Verified MOUAU members only</span>
-            </label>
-          </div>
-        </div>
-      )}
-
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-        {AREA_FILTERS.map((area) => (
-          <button
-            key={area}
-            type="button"
-            onClick={() => setAreaFilter(area)}
-            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              areaFilter === area
-                ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/40"
-                : "bg-white/[0.04] text-slate-400 hover:text-white"
-            }`}
-          >
-            {area}
-          </button>
-        ))}
+          </>
+        )}
       </div>
     </div>
   );
@@ -533,7 +544,7 @@ export function DatingDiscover({
               <div
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                className="relative h-[380px] w-full bg-black"
+                className="relative h-[250px] w-full bg-black sm:h-[310px]"
               >
                 <video
                   key={activeMedia.url}
@@ -551,7 +562,7 @@ export function DatingDiscover({
               <Photo
                 url={activeMedia?.url || current.photo_url}
                 name={current.display_name}
-                className="h-[380px] w-full text-5xl"
+                className="h-[250px] w-full text-5xl sm:h-[310px]"
               />
             )}
 
@@ -658,58 +669,41 @@ export function DatingDiscover({
             )}
           </div>
 
-          <div className="space-y-3 p-4">
+          <div className="space-y-2 p-3 sm:p-3.5">
             {(compatibility.sharedInterests.length > 0 ||
-              compatibility.sameArea ||
-              compatibility.sameGoal ||
               current.looking_for ||
               current.love_language) && (
               <div className="flex flex-wrap gap-1.5">
                 {compatibility.sharedInterests.length > 0 && (
-                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
                     ✨ {compatibility.sharedInterests.length} in common
                   </span>
                 )}
-                {compatibility.sameArea && (
-                  <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-                    📍 Nearby
-                  </span>
-                )}
                 {current.looking_for && (
-                  <span className="rounded-full border border-rose-400/25 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-100">
+                  <span className="rounded-full border border-rose-400/25 bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-100">
                     {current.looking_for}
                   </span>
                 )}
                 {current.love_language && (
-                  <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-slate-200">
+                  <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-slate-200">
                     {current.love_language}
                   </span>
                 )}
               </div>
             )}
             {current.bio && (
-              <p className="line-clamp-3 text-[13px] leading-relaxed text-slate-300">
+              <p className="line-clamp-2 text-xs leading-relaxed text-slate-300">
                 {current.bio}
               </p>
             )}
-            {current.what_i_love && (
-              <div className="rounded-lg border border-rose-500/15 bg-rose-500/[0.05] px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
-                  What I love
-                </p>
-                <p className="mt-0.5 line-clamp-2 text-xs text-slate-200">
-                  {current.what_i_love}
-                </p>
-              </div>
-            )}
             {current.interests?.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {current.interests.slice(0, 6).map((t) => {
+              <div className="flex flex-wrap gap-1">
+                {current.interests.slice(0, 3).map((t) => {
                   const isShared = compatibility.sharedInterests.includes(t);
                   return (
                     <span
                       key={t}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         isShared
                           ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/35"
                           : "bg-rose-500/15 text-rose-200"
@@ -748,14 +742,14 @@ export function DatingDiscover({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-3.5 border-t border-white/[0.06] pt-3">
+              <div className="flex items-center justify-center gap-3 border-t border-white/[0.06] pt-2.5">
                 <button
                   type="button"
                   onClick={handleRewind}
                   disabled={skippedHistory.length === 0 || busy}
                   aria-label="Rewind last skip"
                   title="Undo last pass"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/10 text-base font-bold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/10 text-sm font-bold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ↺
                 </button>
@@ -765,9 +759,9 @@ export function DatingDiscover({
                   disabled={busy}
                   aria-label="Skip this profile"
                   title="Pass"
-                  className="flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95"
+                  className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95"
                 >
-                  <CloseIcon className="h-6 w-6" />
+                  <CloseIcon className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
@@ -775,16 +769,16 @@ export function DatingDiscover({
                   disabled={busy}
                   aria-label="Like this profile"
                   title="Like"
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xl shadow-rose-950/60 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
+                  className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xl shadow-rose-950/60 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
                 >
-                  <HeartIcon className="h-7 w-7" />
+                  <HeartIcon className="h-6 w-6" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setReporting(true)}
                   aria-label="Report this profile"
                   title="Report"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.03] text-slate-400 transition hover:border-rose-400/40 hover:text-rose-300"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.03] text-slate-400 transition hover:border-rose-400/40 hover:text-rose-300"
                 >
                   <FlagIcon className="h-4 w-4" />
                 </button>
@@ -792,15 +786,6 @@ export function DatingDiscover({
             )}
           </div>
         </div>
-
-        <p className="mt-2.5 text-center text-[11px] font-medium text-slate-400">
-          ← Slide left to pass · Tap (i) for full profile · Slide right to like →
-        </p>
-        <p className="mt-0.5 text-center text-[11px] text-slate-500">
-          {queue.length} profile(s)
-          {!isPremium &&
-            ` · ${likesLeft} free ${likesLeft === 1 ? "like" : "likes"} left today`}
-        </p>
       </div>
 
       <DatingProfileModal
