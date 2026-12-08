@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DATING_REPORT_REASONS } from "@/lib/constants/dating";
+import { DATING_REPORT_REASONS, getDatingMedia } from "@/lib/constants/dating";
 import {
   fetchDatingProfileById,
   recordDatingView,
@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/Icons";
 
 /**
- * Full profile & large photo viewer modal for any dating member.
- * Automatically records a profile view when opened.
+ * Full profile & multi-media viewer modal for any dating member.
+ * Supports multi-photo carousel, intro video playback, full-screen zoom,
+ * rich relationship details, and automatic view recording.
  */
 export function DatingProfileModal({
   person,
@@ -32,6 +33,7 @@ export function DatingProfileModal({
   showToast,
 }) {
   const [fullProfile, setFullProfile] = useState(person);
+  const [mediaIdx, setMediaIdx] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +41,7 @@ export function DatingProfileModal({
   useEffect(() => {
     if (!person?.user_id) return;
     setFullProfile(person);
+    setMediaIdx(0);
     setZoomed(false);
     setReporting(false);
 
@@ -46,8 +49,7 @@ export function DatingProfileModal({
       recordDatingView(currentUserId, person.user_id);
     }
 
-    // Load full profile fields (bio, interests, gender) if caller only had summary fields
-    if (!person.bio || !person.interests) {
+    if (!person.bio || !person.interests || person.photos === undefined) {
       fetchDatingProfileById(person.user_id).then((loaded) => {
         if (loaded) setFullProfile((prev) => ({ ...prev, ...loaded }));
       });
@@ -57,6 +59,21 @@ export function DatingProfileModal({
   if (!person) return null;
 
   const p = fullProfile || person;
+  const media = getDatingMedia(p);
+  const safeIdx = media.length > 0 ? Math.min(mediaIdx, media.length - 1) : 0;
+  const activeSlide = media[safeIdx] || null;
+
+  const goPrev = (e) => {
+    e?.stopPropagation();
+    if (media.length <= 1) return;
+    setMediaIdx((i) => (i - 1 + media.length) % media.length);
+  };
+
+  const goNext = (e) => {
+    e?.stopPropagation();
+    if (media.length <= 1) return;
+    setMediaIdx((i) => (i + 1) % media.length);
+  };
 
   const handleLikeClick = async () => {
     if (!onLike || busy) return;
@@ -72,7 +89,7 @@ export function DatingProfileModal({
     onClose?.();
   };
 
-  if (zoomed && p.photo_url) {
+  if (zoomed && activeSlide?.type === "image") {
     return (
       <div
         role="dialog"
@@ -88,15 +105,38 @@ export function DatingProfileModal({
         >
           <CloseIcon className="h-5 w-5" />
         </button>
+
+        {media.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous photo"
+              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next photo"
+              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
+            >
+              ›
+            </button>
+          </>
+        )}
+
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={p.photo_url}
-          alt={p.display_name}
-          className="max-h-[85dvh] max-w-full rounded-xl object-contain"
+          src={activeSlide.url}
+          alt={`${p.display_name} photo ${safeIdx + 1}`}
+          onClick={(e) => e.stopPropagation()}
+          className="max-h-[82dvh] max-w-full rounded-xl object-contain"
         />
         <p className="mt-3 text-xs text-slate-300">
           {p.display_name}
-          {p.age ? `, ${p.age}` : ""} · Tap anywhere to go back
+          {p.age ? `, ${p.age}` : ""} · {safeIdx + 1}/{media.length} · Tap outside to close
         </p>
       </div>
     );
@@ -117,69 +157,235 @@ export function DatingProfileModal({
           type="button"
           onClick={onClose}
           aria-label="Close profile"
-          className="absolute right-3.5 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80"
+          className="absolute right-3.5 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition hover:bg-black/85"
         >
           <CloseIcon className="h-4 w-4" />
         </button>
 
-        {/* Tappable Picture */}
-        <div
-          onClick={() => p.photo_url && setZoomed(true)}
-          className={`relative h-[360px] w-full bg-forest-950 ${
-            p.photo_url ? "cursor-zoom-in" : ""
-          }`}
-        >
-          {p.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={p.photo_url}
-              alt={p.display_name}
-              className="h-full w-full object-cover"
-            />
+        {/* Story / Multi-Media Header */}
+        <div className="relative h-[380px] w-full bg-forest-950">
+          {/* Top Story Progress Bars */}
+          {media.length > 1 && (
+            <div className="absolute inset-x-3 top-2.5 z-20 flex gap-1 pr-11">
+              {media.map((m, idx) => (
+                <button
+                  key={`${m.type}-${idx}`}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMediaIdx(idx);
+                  }}
+                  aria-label={`View media ${idx + 1}`}
+                  className={`h-1 flex-1 rounded-full transition ${
+                    idx === safeIdx
+                      ? "bg-white"
+                      : "bg-white/35 hover:bg-white/60"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          {activeSlide?.type === "video" ? (
+            <div className="relative h-full w-full bg-black">
+              <video
+                key={activeSlide.url}
+                src={activeSlide.url}
+                controls
+                playsInline
+                autoPlay
+                className="h-full w-full object-contain"
+              />
+              <span className="pointer-events-none absolute left-3 top-6 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                ▶ Intro Video
+              </span>
+            </div>
+          ) : activeSlide?.type === "image" ? (
+            <div
+              onClick={() => setZoomed(true)}
+              className="relative h-full w-full cursor-zoom-in"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeSlide.url}
+                alt={`${p.display_name} photo ${safeIdx + 1}`}
+                className="h-full w-full object-cover"
+              />
+              <span className="pointer-events-none absolute left-3 top-6 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
+                Tap to zoom · {safeIdx + 1}/{media.length}
+              </span>
+            </div>
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-rose-500/15 text-5xl font-bold text-rose-200">
-              {initials(p.display_name || "?")}
+              {initials(p.display_name)}
             </div>
           )}
 
-          {p.photo_url && (
-            <span className="pointer-events-none absolute left-3.5 top-3.5 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
-              Tap photo to zoom
-            </span>
+          {/* Prev / Next arrows */}
+          {media.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous photo or video"
+                className="absolute left-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next photo or video"
+                className="absolute right-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
+              >
+                ›
+              </button>
+            </>
           )}
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-14">
-            <h2 className="text-xl font-bold text-white">
-              {p.display_name}
-              {p.age ? `, ${p.age}` : ""}
-            </h2>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-200">
-              {p.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPinIcon className="h-3.5 w-3.5 text-rose-300" />
-                  {p.location}
-                </span>
-              )}
-              {p.gender && (
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">
-                  {p.gender}
-                </span>
-              )}
+          {/* Bottom Name Overlay */}
+          {activeSlide?.type !== "video" && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-14">
+              <p className="text-xl font-bold text-white">
+                {p.display_name}
+                {p.age ? `, ${p.age}` : ""}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-200">
+                {p.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPinIcon className="h-3.5 w-3.5" />
+                    {p.location}
+                  </span>
+                )}
+                {p.gender && <span>{p.gender}</span>}
+                {p.department_or_job && (
+                  <span className="text-rose-200">· {p.department_or_job}</span>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Profile Info + Actions */}
+        {/* Thumbnail Strip if more than 1 photo/video */}
+        {media.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto border-b border-white/[0.06] bg-black/25 px-4 py-2.5">
+            {media.map((m, idx) => (
+              <button
+                key={`thumb-${idx}`}
+                type="button"
+                onClick={() => setMediaIdx(idx)}
+                className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                  idx === safeIdx
+                    ? "border-rose-400 ring-2 ring-rose-400/30"
+                    : "border-transparent opacity-65 hover:opacity-100"
+                }`}
+              >
+                {m.type === "video" ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-rose-500/20 text-[9px] font-bold text-rose-200">
+                    <span>▶</span>
+                    <span>Video</span>
+                  </div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={m.url}
+                    alt={`Thumbnail ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Rich Profile Details */}
         <div className="space-y-4 p-4 sm:p-5">
+          {activeSlide?.type === "video" && (
+            <div>
+              <p className="text-lg font-bold text-white">
+                {p.display_name}
+                {p.age ? `, ${p.age}` : ""}
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                {p.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPinIcon className="h-3.5 w-3.5" />
+                    {p.location}
+                  </span>
+                )}
+                {p.department_or_job && (
+                  <span className="text-rose-200">· {p.department_or_job}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Relationship Goal & Love Language Pills */}
+          {(p.looking_for || p.love_language || p.department_or_job) && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {p.looking_for && (
+                <div className="rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                    Interested In
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-white">
+                    {p.looking_for}
+                  </p>
+                </div>
+              )}
+              {p.love_language && (
+                <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                    Love Language
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-white">
+                    {p.love_language}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* About Me */}
           {p.bio ? (
-            <p className="text-[13px] leading-relaxed text-slate-200">{p.bio}</p>
+            <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                About me
+              </p>
+              <p className="text-[13px] leading-relaxed text-slate-200">{p.bio}</p>
+            </div>
           ) : (
             <p className="text-xs italic text-slate-500">No bio added yet.</p>
           )}
 
+          {/* What I Love */}
+          {p.what_i_love && (
+            <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-3.5">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                What I love &amp; enjoy
+              </p>
+              <p className="text-[13px] leading-relaxed text-slate-100">
+                {p.what_i_love}
+              </p>
+            </div>
+          )}
+
+          {/* Ideal Connection / More About Me */}
+          {p.personality_prompt && (
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                What makes a great connection
+              </p>
+              <p className="text-[13px] leading-relaxed text-slate-200">
+                {p.personality_prompt}
+              </p>
+            </div>
+          )}
+
+          {/* Interests */}
           {Array.isArray(p.interests) && p.interests.length > 0 && (
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Interests
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -195,6 +401,7 @@ export function DatingProfileModal({
             </div>
           )}
 
+          {/* Report or Primary Actions */}
           {reporting ? (
             <div className="rounded-xl border border-white/[0.08] bg-forest-950/70 p-3">
               <p className="mb-2 text-xs font-semibold text-white">

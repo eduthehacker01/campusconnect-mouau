@@ -5,6 +5,8 @@ import {
   DATING_FEE_NGN,
   DATING_REPORT_REASONS,
   FREE_DAILY_LIKES,
+  getDatingMedia,
+  getDatingPhotos,
 } from "@/lib/constants/dating";
 import {
   fetchDatingMatches,
@@ -69,6 +71,7 @@ export function DatingDiscover({
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [inspecting, setInspecting] = useState(null);
+  const [cardMediaIdx, setCardMediaIdx] = useState(0);
 
   // Swipe gesture state
   const [dragX, setDragX] = useState(0);
@@ -97,8 +100,9 @@ export function DatingDiscover({
 
   const current = queue[0];
 
-  // Record a profile view whenever a new card appears
+  // Reset media index and record a profile view whenever a new card appears
   useEffect(() => {
+    setCardMediaIdx(0);
     if (!current?.user_id || !userId || viewMode !== "swipe") return;
     if (viewedSetRef.current.has(current.user_id)) return;
     viewedSetRef.current.add(current.user_id);
@@ -290,49 +294,72 @@ export function DatingDiscover({
       <div>
         {controlsBar}
         <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {queue.map((person) => (
-            <li key={person.user_id} className="surface-panel overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setInspecting(person)}
-                className="group relative block h-48 w-full overflow-hidden bg-forest-950 text-left"
-              >
-                <Photo
-                  url={person.photo_url}
-                  name={person.display_name}
-                  className="h-full w-full text-3xl transition duration-300 group-hover:scale-105"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-3 pb-2.5 pt-10">
-                  <p className="truncate text-xs font-bold text-white">
-                    {person.display_name}, {person.age}
-                  </p>
-                  {person.location && (
-                    <p className="truncate text-[10px] text-slate-300">
-                      {person.location}
-                    </p>
-                  )}
-                </div>
-              </button>
-              <div className="flex items-center gap-1.5 p-2.5">
+          {queue.map((person) => {
+            const photoCount = getDatingPhotos(person).length;
+            const hasVideo = Boolean(person.video_url);
+            return (
+              <li key={person.user_id} className="surface-panel overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setInspecting(person)}
-                  className="btn-secondary flex-1 py-1.5 text-[11px]"
+                  className="group relative block h-48 w-full overflow-hidden bg-forest-950 text-left"
                 >
-                  View
+                  <Photo
+                    url={person.photo_url}
+                    name={person.display_name}
+                    className="h-full w-full text-3xl transition duration-300 group-hover:scale-105"
+                  />
+                  {(photoCount > 1 || hasVideo) && (
+                    <div className="pointer-events-none absolute right-2 top-2 flex items-center gap-1">
+                      {photoCount > 1 && (
+                        <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                          {photoCount} photos
+                        </span>
+                      )}
+                      {hasVideo && (
+                        <span className="rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                          ▶ Video
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-3 pb-2.5 pt-10">
+                    <p className="truncate text-xs font-bold text-white">
+                      {person.display_name}, {person.age}
+                    </p>
+                    {person.location && (
+                      <p className="truncate text-[10px] text-slate-300">
+                        {person.location}
+                      </p>
+                    )}
+                    {person.looking_for && (
+                      <p className="mt-0.5 truncate text-[10px] font-medium text-rose-200">
+                        {person.looking_for}
+                      </p>
+                    )}
+                  </div>
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => likeTarget(person)}
-                  className="btn-love flex-1 py-1.5 text-[11px]"
-                >
-                  <HeartIcon className="h-3.5 w-3.5" />
-                  <span>Like</span>
-                </button>
-              </div>
-            </li>
-          ))}
+                <div className="flex items-center gap-1.5 p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setInspecting(person)}
+                    className="btn-secondary flex-1 py-1.5 text-[11px]"
+                  >
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => likeTarget(person)}
+                    className="btn-love flex-1 py-1.5 text-[11px]"
+                  >
+                    <HeartIcon className="h-3.5 w-3.5" />
+                    <span>Like</span>
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
 
         <DatingProfileModal
@@ -378,6 +405,9 @@ export function DatingDiscover({
 
   const likeOpacity = Math.min(1, Math.max(0, (dragX - 25) / 70));
   const skipOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 70));
+  const media = getDatingMedia(current);
+  const safeMediaIdx = media.length > 0 ? Math.min(cardMediaIdx, media.length - 1) : 0;
+  const activeMedia = media[safeMediaIdx] || null;
 
   return (
     <div>
@@ -401,20 +431,93 @@ export function DatingDiscover({
             }}
             className="relative cursor-pointer"
           >
-            <Photo
-              url={current.photo_url}
-              name={current.display_name}
-              className="h-[380px] w-full text-5xl"
-            />
+            {media.length > 1 && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                className="absolute inset-x-3 top-2.5 z-20 flex gap-1"
+              >
+                {media.map((m, idx) => (
+                  <button
+                    key={`${m.type}-${idx}`}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCardMediaIdx(idx);
+                    }}
+                    aria-label={`Show media ${idx + 1}`}
+                    className={`h-1 flex-1 rounded-full transition ${
+                      idx === safeMediaIdx
+                        ? "bg-white"
+                        : "bg-white/35 hover:bg-white/60"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
 
-            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
-              Tap photo to view
+            {activeMedia?.type === "video" ? (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                className="relative h-[380px] w-full bg-black"
+              >
+                <video
+                  key={activeMedia.url}
+                  src={activeMedia.url}
+                  controls
+                  playsInline
+                  muted
+                  className="h-full w-full object-contain"
+                />
+                <span className="pointer-events-none absolute left-3 top-6 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  ▶ Intro Video
+                </span>
+              </div>
+            ) : (
+              <Photo
+                url={activeMedia?.url || current.photo_url}
+                name={current.display_name}
+                className="h-[380px] w-full text-5xl"
+              />
+            )}
+
+            {media.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCardMediaIdx((i) => (i - 1 + media.length) % media.length);
+                  }}
+                  aria-label="Previous media"
+                  className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-base font-bold text-white backdrop-blur transition hover:bg-black/80"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCardMediaIdx((i) => (i + 1) % media.length);
+                  }}
+                  aria-label="Next media"
+                  className="absolute right-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-base font-bold text-white backdrop-blur transition hover:bg-black/80"
+                >
+                  ›
+                </button>
+              </>
+            )}
+
+            <span className="pointer-events-none absolute right-3 top-6 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
+              Tap for full profile{media.length > 1 ? ` · ${safeMediaIdx + 1}/${media.length}` : ""}
             </span>
 
             {likeOpacity > 0.05 && (
               <div
                 style={{ opacity: likeOpacity }}
-                className="pointer-events-none absolute left-4 top-5 -rotate-12 rounded-xl border-2 border-emerald-400 bg-emerald-600/85 px-3.5 py-1 text-sm font-extrabold tracking-wider text-white shadow-lg"
+                className="pointer-events-none absolute left-4 top-8 -rotate-12 rounded-xl border-2 border-emerald-400 bg-emerald-600/85 px-3.5 py-1 text-sm font-extrabold tracking-wider text-white shadow-lg"
               >
                 LIKE ❤️
               </div>
@@ -423,34 +526,65 @@ export function DatingDiscover({
             {skipOpacity > 0.05 && (
               <div
                 style={{ opacity: skipOpacity }}
-                className="pointer-events-none absolute right-4 top-5 rotate-12 rounded-xl border-2 border-slate-300 bg-black/75 px-3.5 py-1 text-sm font-extrabold tracking-wider text-slate-200 shadow-lg"
+                className="pointer-events-none absolute right-4 top-8 rotate-12 rounded-xl border-2 border-slate-300 bg-black/75 px-3.5 py-1 text-sm font-extrabold tracking-wider text-slate-200 shadow-lg"
               >
                 SKIP
               </div>
             )}
 
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3.5 pt-14">
-              <p className="text-lg font-bold text-white">
-                {current.display_name}, {current.age}
-              </p>
-              {current.location && (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-200">
-                  <MapPinIcon className="h-3.5 w-3.5" />
-                  {current.location}
+            {activeMedia?.type !== "video" && (
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3.5 pt-14">
+                <p className="text-lg font-bold text-white">
+                  {current.display_name}, {current.age}
                 </p>
-              )}
-            </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-200">
+                  {current.location && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPinIcon className="h-3.5 w-3.5" />
+                      {current.location}
+                    </span>
+                  )}
+                  {current.department_or_job && (
+                    <span className="text-rose-200">· {current.department_or_job}</span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3 p-4">
+            {(current.looking_for || current.love_language) && (
+              <div className="flex flex-wrap gap-1.5">
+                {current.looking_for && (
+                  <span className="rounded-full border border-rose-400/25 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-100">
+                    {current.looking_for}
+                  </span>
+                )}
+                {current.love_language && (
+                  <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                    {current.love_language}
+                  </span>
+                )}
+              </div>
+            )}
             {current.bio && (
-              <p className="text-[13px] leading-relaxed text-slate-300">
+              <p className="line-clamp-3 text-[13px] leading-relaxed text-slate-300">
                 {current.bio}
               </p>
             )}
+            {current.what_i_love && (
+              <div className="rounded-lg border border-rose-500/15 bg-rose-500/[0.05] px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                  What I love
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-slate-200">
+                  {current.what_i_love}
+                </p>
+              </div>
+            )}
             {current.interests?.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
-                {current.interests.map((t) => (
+                {current.interests.slice(0, 6).map((t) => (
                   <span
                     key={t}
                     className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"

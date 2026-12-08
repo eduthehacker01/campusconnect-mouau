@@ -8,6 +8,7 @@ import {
   DATING_FEE_KOBO,
   DATING_FEE_NGN,
   FREE_DAILY_LIKES,
+  getDatingMedia,
 } from "@/lib/constants/dating";
 import {
   deleteDatingProfile,
@@ -700,28 +701,127 @@ export function DatingExperience() {
                   className="h-72 w-full object-cover"
                 />
               ) : null}
-              <div className="space-y-3 p-4">
+
+              {getDatingMedia(state.profile).length > 1 && (
+                <div className="flex gap-2 overflow-x-auto border-b border-white/[0.06] bg-black/25 px-4 py-2.5">
+                  {getDatingMedia(state.profile).map((m, idx) => (
+                    <div
+                      key={`me-media-${idx}`}
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/[0.12] bg-forest-950"
+                    >
+                      {m.type === "video" ? (
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-rose-500/20 text-[9px] font-bold text-rose-200">
+                          <span>▶</span>
+                          <span>Video</span>
+                        </div>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={m.url}
+                          alt={`Your photo ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-3.5 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-base font-bold text-white">
-                    {state.profile.display_name}, {state.profile.age}
-                  </p>
+                  <div>
+                    <p className="text-base font-bold text-white">
+                      {state.profile.display_name}, {state.profile.age}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-400">
+                      {state.profile.location && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPinIcon className="h-3.5 w-3.5" />
+                          {state.profile.location}
+                        </span>
+                      )}
+                      {state.profile.department_or_job && (
+                        <span className="text-rose-200">
+                          · {state.profile.department_or_job}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                   {isPremium && (
-                    <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200">
+                    <span className="shrink-0 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200">
                       Premium until {formatDate(state.paidUntil)}
                     </span>
                   )}
                 </div>
-                {state.profile.location && (
-                  <p className="inline-flex items-center gap-1 text-xs text-slate-400">
-                    <MapPinIcon className="h-3.5 w-3.5" />
-                    {state.profile.location}
-                  </p>
+
+                {(state.profile.looking_for || state.profile.love_language) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {state.profile.looking_for && (
+                      <span className="rounded-full border border-rose-400/25 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-100">
+                        {state.profile.looking_for}
+                      </span>
+                    )}
+                    {state.profile.love_language && (
+                      <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                        {state.profile.love_language}
+                      </span>
+                    )}
+                  </div>
                 )}
+
+                {state.profile.video_url && (
+                  <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-black">
+                    <video
+                      src={state.profile.video_url}
+                      controls
+                      playsInline
+                      className="max-h-56 w-full object-contain"
+                    />
+                  </div>
+                )}
+
                 {state.profile.bio && (
                   <p className="text-[13px] leading-relaxed text-slate-300">
                     {state.profile.bio}
                   </p>
                 )}
+
+                {state.profile.what_i_love && (
+                  <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-3">
+                    <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                      What I love &amp; enjoy
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-200">
+                      {state.profile.what_i_love}
+                    </p>
+                  </div>
+                )}
+
+                {state.profile.personality_prompt && (
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+                    <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      What makes a great connection
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-200">
+                      {state.profile.personality_prompt}
+                    </p>
+                  </div>
+                )}
+
+                {Array.isArray(state.profile.interests) &&
+                  state.profile.interests.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {state.profile.interests.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                 <p className="text-[11px] text-slate-500">
                   {state.profile.is_visible
                     ? "Visible to other members"
