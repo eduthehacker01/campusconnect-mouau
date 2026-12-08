@@ -113,7 +113,11 @@ export function DashboardShell({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0">
+    <div
+      className={`flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0 ${
+        isMessagesPage ? "lg:h-dvh lg:overflow-hidden" : ""
+      }`}
+    >
       <PublicNavbar />
 
       {/* Compact Mobile Dashboard Strip (replaces tall vertical sidebar on phones) */}
@@ -183,13 +187,23 @@ export function DashboardShell({ children }) {
       </div>
 
       <div
-        className={`mx-auto w-full max-w-7xl flex-1 px-4 sm:py-7 lg:px-6 ${
-          isMessagesPage ? "py-0" : "py-5"
+        className={`mx-auto w-full max-w-7xl flex-1 px-4 lg:px-6 ${
+          isMessagesPage
+            ? "py-0 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:py-4"
+            : "py-5 sm:py-7"
         }`}
       >
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div
+          className={`grid gap-6 lg:grid-cols-12 ${
+            isMessagesPage ? "lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]" : ""
+          }`}
+        >
           {/* Desktop Sidebar Navigation */}
-          <aside className="hidden space-y-4 lg:col-span-3 lg:block">
+          <aside
+            className={`hidden space-y-4 lg:col-span-3 lg:block ${
+              isMessagesPage ? "no-scrollbar lg:h-full lg:overflow-y-auto lg:pr-1" : ""
+            }`}
+          >
             {/* Member Summary Card */}
             <div className="surface-panel p-4">
               <div className="flex items-center gap-3">
@@ -308,17 +322,17 @@ export function DashboardShell({ children }) {
           </aside>
 
           {/* Main Dashboard Content */}
-          <main className="min-w-0 lg:col-span-9">{children}</main>
+          <main
+            className={`min-w-0 lg:col-span-9 ${
+              isMessagesPage ? "lg:h-full lg:min-h-0 lg:overflow-hidden" : ""
+            }`}
+          >
+            {children}
+          </main>
         </div>
       </div>
 
-      {isMessagesPage ? (
-        <div className="hidden lg:block">
-          <PublicFooter />
-        </div>
-      ) : (
-        <PublicFooter />
-      )}
+      {!isMessagesPage && <PublicFooter />}
       <MobileBottomNav />
     </div>
   );

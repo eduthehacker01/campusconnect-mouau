@@ -6,6 +6,7 @@ export const ATTACHMENT_LABELS = {
   image: "📷 Photo",
   view_once_image: "① Photo",
   video: "🎬 Video",
+  view_once_video: "① Video",
   audio: "🎤 Voice note",
 };
 
@@ -35,7 +36,12 @@ export function isPlaceholderBody(msg) {
     );
   }
   if (msg.attachment_type === "audio") return msg.body === ATTACHMENT_LABELS.audio;
-  if (msg.attachment_type === "video") return msg.body === ATTACHMENT_LABELS.video;
+  if (msg.attachment_type === "video") {
+    return (
+      msg.body === ATTACHMENT_LABELS.video ||
+      msg.body === ATTACHMENT_LABELS.view_once_video
+    );
+  }
   return msg.body === `📎 ${msg.attachment_name}`;
 }
 
@@ -254,9 +260,17 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
 
   if (!msg?.attachment_url) return null;
 
-  /* ---------- View Once Photo (WhatsApp style) ---------- */
-  if (msg.attachment_type === "image" && msg.is_view_once) {
+  const isVideoAttachment =
+    msg.attachment_type === "video" ||
+    (msg.attachment_type === "file" &&
+      /\.(mp4|webm|mov|m4v|ogg)$/i.test(
+        String(msg.attachment_name || msg.attachment_url || "")
+      ));
+
+  /* ---------- View Once Photo or Video (WhatsApp style) ---------- */
+  if ((msg.attachment_type === "image" || isVideoAttachment) && msg.is_view_once) {
     const opened = Boolean(msg.view_once_opened);
+    const mediaWord = isVideoAttachment ? "Video" : "Photo";
 
     const handleOpenOnce = () => {
       if (isMe || opened) return;
@@ -285,41 +299,52 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
             {opened
               ? "Opened"
               : isMe
-              ? "Photo (View once)"
-              : "Photo · Tap to view once"}
+              ? `${mediaWord} (View once)`
+              : `${mediaWord} · Tap to view once`}
           </span>
         </button>
 
         {viewingOnce && (
           <div
             role="dialog"
-            aria-label="View once photo"
+            aria-label={`View once ${mediaWord.toLowerCase()}`}
             onContextMenu={(e) => e.preventDefault()}
             className="fixed inset-0 z-[98] flex flex-col items-center justify-center bg-black/95 p-4 select-none"
           >
             <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white">
                 <ViewOnceIcon className="h-3.5 w-3.5 text-brand-400" />
-                <span>View once photo</span>
+                <span>View once {mediaWord.toLowerCase()}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setViewingOnce(false)}
-                aria-label="Close photo"
+                aria-label={`Close ${mediaWord.toLowerCase()}`}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 ✕
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={msg.attachment_url}
-              alt="View once photo"
-              draggable={false}
-              className="max-h-[82dvh] max-w-full rounded-lg object-contain"
-            />
+            {isVideoAttachment ? (
+              <video
+                src={msg.attachment_url}
+                controls
+                autoPlay
+                playsInline
+                controlsList="nodownload"
+                className="max-h-[82dvh] max-w-full rounded-lg bg-black object-contain"
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={msg.attachment_url}
+                alt="View once photo"
+                draggable={false}
+                className="max-h-[82dvh] max-w-full rounded-lg object-contain"
+              />
+            )}
             <p className="mt-4 text-[11px] text-slate-400">
-              This photo will disappear once you close it.
+              This {mediaWord.toLowerCase()} will disappear once you close it.
             </p>
           </div>
         )}
@@ -373,7 +398,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   }
 
   /* ---------- Video ---------- */
-  if (msg.attachment_type === "video") {
+  if (isVideoAttachment) {
     return (
       <div className="-mx-1.5 -mt-0.5 mb-1 overflow-hidden rounded-xl bg-black">
         <video
