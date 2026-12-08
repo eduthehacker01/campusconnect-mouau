@@ -52,12 +52,14 @@ export async function POST(request) {
 
   const messageId = String(body.messageId || "").trim();
   const action = String(body.action || "").trim();
+  const tableName =
+    body.table === "dating_messages" ? "dating_messages" : "direct_messages";
   if (!messageId || !["edit", "delete_everyone"].includes(action)) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
   const { data: existing, error: fetchErr } = await supabase
-    .from("direct_messages")
+    .from(tableName)
     .select("*")
     .eq("id", messageId)
     .maybeSingle();
@@ -92,7 +94,7 @@ export async function POST(request) {
 
     const editedAt = new Date().toISOString();
     let { data, error } = await supabase
-      .from("direct_messages")
+      .from(tableName)
       .update({ body: newBody, edited_at: editedAt })
       .eq("id", messageId)
       .eq("sender_id", caller.id)
@@ -101,7 +103,7 @@ export async function POST(request) {
 
     if (error && /edited_at/i.test(error.message || "")) {
       const retry = await supabase
-        .from("direct_messages")
+        .from(tableName)
         .update({ body: newBody })
         .eq("id", messageId)
         .eq("sender_id", caller.id)
@@ -123,14 +125,18 @@ export async function POST(request) {
 
   // action === "delete_everyone"
   let { data, error } = await supabase
-    .from("direct_messages")
-    .update({
-      body: DELETED_PLACEHOLDER,
-      is_deleted: true,
-      attachment_url: null,
-      attachment_type: null,
-      attachment_name: null,
-    })
+    .from(tableName)
+    .update(
+      tableName === "dating_messages"
+        ? { body: DELETED_PLACEHOLDER, is_deleted: true }
+        : {
+            body: DELETED_PLACEHOLDER,
+            is_deleted: true,
+            attachment_url: null,
+            attachment_type: null,
+            attachment_name: null,
+          }
+    )
     .eq("id", messageId)
     .eq("sender_id", caller.id)
     .select()
@@ -138,7 +144,7 @@ export async function POST(request) {
 
   if (error && /is_deleted|attachment_/i.test(error.message || "")) {
     const retry = await supabase
-      .from("direct_messages")
+      .from(tableName)
       .update({ body: DELETED_PLACEHOLDER })
       .eq("id", messageId)
       .eq("sender_id", caller.id)

@@ -23,6 +23,7 @@ import {
   MessageAttachment,
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
+import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
 import {
   resolveUserIdByUsername,
   uploadChatMedia,
@@ -174,6 +175,7 @@ function MessagesContent() {
   const photoInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const [messages, setMessages] = useState([]);
   const [avatarMap, setAvatarMap] = useState({});
@@ -235,6 +237,18 @@ function MessagesContent() {
     holdTimer: null,
   });
   const menuOpenedAtRef = useRef(0);
+
+  // Lock body scroll on mobile while inside an active chat so only the thread scrolls
+  useEffect(() => {
+    if (typeof window === "undefined" || !activePeer) return;
+    if (window.innerWidth < 1024) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [activePeer]);
 
   // Load per-user "deleted for me" IDs from localStorage
   useEffect(() => {
@@ -629,6 +643,7 @@ function MessagesContent() {
     if (msg.attachment_type === "image") {
       return msg.is_view_once ? "① Photo (View once)" : "📷 Photo";
     }
+    if (msg.attachment_type === "video") return "🎬 Video";
     if (msg.attachment_type === "audio") return "🎤 Voice note";
     if (msg.attachment_type === "file") return `📎 ${msg.attachment_name || "File"}`;
     return String(msg.body || "").slice(0, 120);
@@ -847,6 +862,20 @@ function MessagesContent() {
     inputRef.current?.focus();
   };
 
+  const handleSendCameraItems = async (items, captionText) => {
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      await sendAttachment({
+        blob: it.file,
+        name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
+        kind: it.kind === "video" ? "video" : "image",
+        viewOnce: Boolean(it.viewOnce),
+        caption: i === 0 ? captionText : "",
+        fallbackExt: it.kind === "video" ? "mp4" : "jpg",
+      });
+    }
+  };
+
   /* ---------- photos, files and voice notes ---------- */
   const sendAttachment = async ({
     blob,
@@ -857,7 +886,7 @@ function MessagesContent() {
     caption = "",
     fallbackExt,
   }) => {
-    if (!currentConversation || uploading) return;
+    if (!currentConversation) return;
     setSendError("");
 
     const cleanTo = normalizeUsername(currentConversation.username);
@@ -1196,7 +1225,7 @@ function MessagesContent() {
       )}
 
       {/* WhatsApp / Messenger Two-Pane Shell */}
-      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:h-[620px] lg:grid-cols-12">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:h-[calc(100dvh-10.5rem)] lg:min-h-[560px] lg:grid-cols-12">
         {/* LEFT PANE: Chat History List */}
         <aside
           className={`flex flex-col border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:border-r ${
@@ -1387,11 +1416,11 @@ function MessagesContent() {
           </div>
         </aside>
 
-        {/* RIGHT PANE: Active WhatsApp / Messenger Chat */}
+        {/* RIGHT PANE: Active WhatsApp / Messenger Chat (fixed full-width on mobile so only thread scrolls) */}
         <section
           className={`flex flex-col bg-[#060f08] lg:col-span-8 ${
             activePeer
-              ? "flex h-[calc(100dvh-13.5rem)] min-h-[440px] lg:h-full"
+              ? "fixed inset-x-0 bottom-[57px] top-[61px] z-30 flex lg:static lg:inset-auto lg:z-auto lg:h-full"
               : "hidden lg:flex"
           }`}
         >
@@ -1717,30 +1746,27 @@ function MessagesContent() {
 
                           {/* Action trigger for my messages (left side of bubble) */}
                           {isMe && !msg._optimistic && (
-                            <div className="relative self-center">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (menuOpen) setOpenMenuId(null);
-                                  else openActionsMenu(msg.id);
-                                }}
-                                aria-label="Message actions"
-                                title="Message actions (or hold message)"
-                                className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                                  menuOpen
-                                    ? "bg-white/[0.08] text-white opacity-100"
-                                    : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
-                                }`}
-                              >
-                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                                  <circle cx="12" cy="5" r="1.7" />
-                                  <circle cx="12" cy="12" r="1.7" />
-                                  <circle cx="12" cy="19" r="1.7" />
-                                </svg>
-                              </button>
-                              {menuOpen && renderMenuItems("left-0 sm:left-auto sm:right-0")}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) setOpenMenuId(null);
+                                else openActionsMenu(msg.id);
+                              }}
+                              aria-label="Message actions"
+                              title="Message actions (or hold message)"
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                                menuOpen
+                                  ? "bg-white/[0.08] text-white opacity-100"
+                                  : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                              }`}
+                            >
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                                <circle cx="12" cy="5" r="1.7" />
+                                <circle cx="12" cy="12" r="1.7" />
+                                <circle cx="12" cy="19" r="1.7" />
+                              </svg>
+                            </button>
                           )}
 
                           <div
@@ -1921,31 +1947,31 @@ function MessagesContent() {
 
                           {/* Action trigger for incoming messages (right side of bubble) */}
                           {!isMe && (
-                            <div className="relative self-center">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (menuOpen) setOpenMenuId(null);
-                                  else openActionsMenu(msg.id);
-                                }}
-                                aria-label="Message actions"
-                                title="Message actions (or hold message)"
-                                className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                                  menuOpen
-                                    ? "bg-white/[0.08] text-white opacity-100"
-                                    : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
-                                }`}
-                              >
-                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                                  <circle cx="12" cy="5" r="1.7" />
-                                  <circle cx="12" cy="12" r="1.7" />
-                                  <circle cx="12" cy="19" r="1.7" />
-                                </svg>
-                              </button>
-                              {menuOpen && renderMenuItems("right-0 sm:left-0 sm:right-auto")}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpen) setOpenMenuId(null);
+                                else openActionsMenu(msg.id);
+                              }}
+                              aria-label="Message actions"
+                              title="Message actions (or hold message)"
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                                menuOpen
+                                  ? "bg-white/[0.08] text-white opacity-100"
+                                  : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                              }`}
+                            >
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                                <circle cx="12" cy="5" r="1.7" />
+                                <circle cx="12" cy="12" r="1.7" />
+                                <circle cx="12" cy="19" r="1.7" />
+                              </svg>
+                            </button>
                           )}
+
+                          {/* Action menu anchored to full-width message row so it never overflows on short/wide messages */}
+                          {menuOpen && renderMenuItems(isMe ? "right-2" : "left-2")}
                         </div>
                       </div>
                     );
@@ -2185,10 +2211,10 @@ function MessagesContent() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => photoInputRef.current?.click()}
+                      onClick={() => setCameraOpen(true)}
                       disabled={uploading || recorder.recording}
-                      aria-label="Camera"
-                      title="Camera"
+                      aria-label="Camera or gallery"
+                      title="Camera or gallery"
                       className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
                     >
                       <svg
@@ -2289,6 +2315,14 @@ function MessagesContent() {
           )}
         </section>
       </div>
+
+      {/* WhatsApp-style Camera & Gallery Capture Modal */}
+      {cameraOpen && (
+        <ChatCameraModal
+          onClose={() => setCameraOpen(false)}
+          onSendItems={handleSendCameraItems}
+        />
+      )}
 
       {/* Tap-to-View Profile Picture Modal */}
       {avatarPreview && (

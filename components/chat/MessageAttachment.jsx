@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export const ATTACHMENT_LABELS = {
   image: "📷 Photo",
   view_once_image: "① Photo",
+  video: "🎬 Video",
   audio: "🎤 Voice note",
 };
 
@@ -34,6 +35,7 @@ export function isPlaceholderBody(msg) {
     );
   }
   if (msg.attachment_type === "audio") return msg.body === ATTACHMENT_LABELS.audio;
+  if (msg.attachment_type === "video") return msg.body === ATTACHMENT_LABELS.video;
   return msg.body === `📎 ${msg.attachment_name}`;
 }
 
@@ -367,6 +369,21 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
           </div>
         )}
       </>
+    );
+  }
+
+  /* ---------- Video ---------- */
+  if (msg.attachment_type === "video") {
+    return (
+      <div className="-mx-1.5 -mt-0.5 mb-1 overflow-hidden rounded-xl bg-black">
+        <video
+          src={msg.attachment_url}
+          controls
+          playsInline
+          preload="metadata"
+          className="max-h-72 w-full min-w-[200px] rounded-xl object-contain"
+        />
+      </div>
     );
   }
 
