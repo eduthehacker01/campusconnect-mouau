@@ -19,6 +19,30 @@ export function GoogleAuthButton({ nextUrl = "/dashboard", label = "Continue wit
     setLoading(true);
     const safeNext = sanitizeNextUrl(nextUrl, "/dashboard");
     const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    // Pre-check whether Google provider is enabled in Supabase so users never
+    // get bounced to Supabase's raw {"code":400,"msg":"Unsupported provider"} JSON page.
+    if (supabaseUrl && supabaseAnonKey) {
+      try {
+        const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseAnonKey },
+        });
+        if (res.ok) {
+          const settings = await res.json().catch(() => null);
+          if (settings?.external && settings.external.google === false) {
+            setLoading(false);
+            setError(
+              "Google sign-in is not turned on yet in Supabase (Authentication → Providers → Google). Please use email below for now."
+            );
+            return;
+          }
+        }
+      } catch {
+        // Proceed to standard OAuth flow if settings check is blocked offline
+      }
+    }
 
     try {
       if (typeof window !== "undefined") {
