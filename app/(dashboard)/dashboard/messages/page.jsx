@@ -286,7 +286,9 @@ function MessagesContent() {
     };
   }, [openMenuId]);
 
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const threadEndRef = useRef(null);
+  const threadListRef = useRef(null);
   const inputRef = useRef(null);
   const appliedContextKeyRef = useRef("");
 
@@ -1698,7 +1700,16 @@ function MessagesContent() {
               )}
 
               {/* Clean Message History Thread */}
-              <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <div
+                  ref={threadListRef}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+                    setShowScrollDown(dist > 160);
+                  }}
+                  className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5"
+                >
                 {currentConversation.messages.length === 0 ? (
                   <div className="mx-auto my-10 max-w-xs rounded-2xl border border-white/[0.08] bg-forest-900/90 p-5 text-center">
                     <p className="text-xs font-semibold text-white">
@@ -2077,6 +2088,22 @@ function MessagesContent() {
                   })
                 )}
                 <div ref={threadEndRef} />
+                </div>
+                {showScrollDown && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      threadEndRef.current?.scrollIntoView({ behavior: "smooth" })
+                    }
+                    aria-label="Scroll to latest message"
+                    title="Scroll to latest message"
+                    className="absolute bottom-3 right-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-forest-900/95 text-slate-200 shadow-lg backdrop-blur transition hover:bg-forest-800 hover:text-white active:scale-95"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+                )}
               </div>
 
               {/* Send Error Banner */}

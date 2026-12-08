@@ -130,6 +130,7 @@ export function DatingChat({
   const [hiddenMsgIds, setHiddenMsgIds] = useState(() => new Set());
   const [swipeState, setSwipeState] = useState({ id: null, offset: 0 });
 
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -925,7 +926,15 @@ export function DatingChat({
       </div>
 
       {/* Messages Thread (only this section scrolls) */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+            setShowScrollDown(dist > 160);
+          }}
+          className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+        >
         {loading ? (
           <p className="py-10 text-center text-xs text-slate-400">Loading chat…</p>
         ) : visibleMessages.length === 0 ? (
@@ -1286,6 +1295,20 @@ export function DatingChat({
           })
         )}
         <div ref={endRef} />
+        </div>
+        {showScrollDown && (
+          <button
+            type="button"
+            onClick={() => endRef.current?.scrollIntoView({ behavior: "smooth" })}
+            aria-label="Scroll to latest message"
+            title="Scroll to latest message"
+            className="absolute bottom-3 right-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-forest-900/95 text-slate-200 shadow-lg backdrop-blur transition hover:bg-forest-800 hover:text-white active:scale-95"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* Pending Photo Preview Tray (supports View-Once ① toggle before sending) */}

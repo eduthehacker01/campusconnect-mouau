@@ -36,7 +36,13 @@ export function isPlaceholderBody(msg) {
     );
   }
   if (msg.attachment_type === "audio") return msg.body === ATTACHMENT_LABELS.audio;
-  if (msg.attachment_type === "video") {
+  const isVideo =
+    msg.attachment_type === "video" ||
+    (msg.attachment_type === "file" &&
+      /\.(mp4|webm|mov|m4v|ogg)$/i.test(
+        String(msg.attachment_name || msg.attachment_url || "")
+      ));
+  if (isVideo) {
     return (
       msg.body === ATTACHMENT_LABELS.video ||
       msg.body === ATTACHMENT_LABELS.view_once_video
