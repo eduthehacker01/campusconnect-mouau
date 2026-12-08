@@ -2,12 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  fetchDatingChatsSummary,
   fetchDatingMessages,
   markDatingMessagesRead,
   sendDatingMessage,
 } from "@/lib/data/datingClient";
+import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
-import { EyeIcon, EyeOffIcon, HeartIcon } from "@/components/ui/Icons";
+import {
+  EyeIcon,
+  EyeOffIcon,
+  HeartIcon,
+  MessageSquareIcon,
+} from "@/components/ui/Icons";
 
 const QUICK_EMOJIS = ["❤️", "😍", "😂", "🔥", "👋", "😊", "🙏", "🎉"];
 
@@ -25,6 +32,7 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
+  const [viewingPeer, setViewingPeer] = useState(false);
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -121,29 +129,35 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
             </svg>
           </button>
 
-          {peer.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={peer.photo_url}
-              alt={peer.display_name}
-              className="h-10 w-10 shrink-0 rounded-full border border-rose-400/40 object-cover"
-            />
-          ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
-              {initials(peer.display_name)}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => setViewingPeer(true)}
+            className="flex min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
+          >
+            {peer.photo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={peer.photo_url}
+                alt={peer.display_name}
+                className="h-10 w-10 shrink-0 rounded-full border border-rose-400/40 object-cover"
+              />
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                {initials(peer.display_name)}
+              </div>
+            )}
 
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">
-              {peer.display_name}
-              {peer.age ? `, ${peer.age}` : ""}
-            </p>
-            <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
-              <HeartIcon className="h-3 w-3" />
-              <span>Private Dating Chat</span>
-            </p>
-          </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-white">
+                {peer.display_name}
+                {peer.age ? `, ${peer.age}` : ""}
+              </p>
+              <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
+                <HeartIcon className="h-3 w-3" />
+                <span>Tap to view profile</span>
+              </p>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -265,6 +279,120 @@ export function DatingChat({ userId, peer, onBack, showToast }) {
           </svg>
         </button>
       </form>
+
+      {viewingPeer && (
+        <DatingProfileModal
+          person={peer}
+          currentUserId={userId}
+          isMatched
+          canLike={false}
+          onClose={() => setViewingPeer(false)}
+          showToast={showToast}
+        />
+      )}
+    </div>
+  );
+}
+
+/* --------------------- Dating Chats Inbox (Chat Tab) --------------------- */
+export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
+  const [chats, setChats] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchDatingChatsSummary(userId).then((rows) => {
+      if (active) setChats(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, refreshKey]);
+
+  if (chats === null) {
+    return <div className="surface-panel h-40 animate-pulse bg-white/[0.03]" />;
+  }
+
+  if (chats.length === 0) {
+    return (
+      <div className="surface-panel mx-auto max-w-sm p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+          <MessageSquareIcon className="h-6 w-6" />
+        </div>
+        <p className="mt-3 text-sm font-semibold text-white">No dating chats yet</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+          Match with someone in Discover or Liked You and your private dating chats will appear here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="surface-panel mx-auto max-w-2xl overflow-hidden">
+      <div className="border-b border-white/[0.08] px-4 py-3">
+        <p className="text-xs font-semibold text-white">Private Dating Chats</p>
+        <p className="text-[11px] text-slate-400">
+          Separate from your MOUAU Connect business messages
+        </p>
+      </div>
+      <ul className="divide-y divide-white/[0.05]">
+        {chats.map((chat) => {
+          const lastIsMe = chat.lastMessage?.sender_id === userId;
+          return (
+            <li key={chat.user_id}>
+              <button
+                type="button"
+                onClick={() => onOpenChat?.(chat)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]"
+              >
+                {chat.photo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={chat.photo_url}
+                    alt={chat.display_name}
+                    className="h-12 w-12 shrink-0 rounded-full border border-rose-400/30 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                    {initials(chat.display_name)}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {chat.display_name}
+                      {chat.age ? `, ${chat.age}` : ""}
+                    </p>
+                    <span className="shrink-0 text-[10px] text-slate-500">
+                      {chat.lastMessage
+                        ? formatTime(chat.lastMessage.created_at)
+                        : "New match"}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p
+                      className={`truncate text-xs ${
+                        chat.unreadCount > 0
+                          ? "font-medium text-white"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {chat.lastMessage
+                        ? `${lastIsMe ? "You: " : ""}${chat.lastMessage.body}`
+                        : "Tap to start chatting ❤️"}
+                    </p>
+                    {chat.unreadCount > 0 && (
+                      <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                        {chat.unreadCount}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

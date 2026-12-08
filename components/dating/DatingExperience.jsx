@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -15,7 +15,8 @@ import {
   startDatingCheckout,
 } from "@/lib/data/datingClient";
 import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
-import { DatingChat } from "@/components/dating/DatingChat";
+import { DatingChat, DatingChatsInbox } from "@/components/dating/DatingChat";
+import { DatingAreaMap } from "@/components/dating/DatingAreaMap";
 import {
   DatingDiscover,
   DatingLikedYou,
@@ -26,11 +27,16 @@ import {
 import { initials } from "@/lib/utils/format";
 import {
   AlertIcon,
+  ArrowLeftIcon,
   CheckCircleIcon,
   CloseIcon,
+  EyeIcon,
   HeartIcon,
   LockIcon,
+  MapPinIcon,
+  MessageSquareIcon,
   ShieldIcon,
+  UsersIcon,
 } from "@/components/ui/Icons";
 
 const naira = (n) => `₦${n.toLocaleString("en-NG")}`;
@@ -41,6 +47,170 @@ function formatDate(iso) {
     month: "short",
     year: "numeric",
   });
+}
+
+/* --------------------- Standalone Dating App Top Header -------------------- */
+function DatingTopBar({
+  profile,
+  isPremium,
+  likesLeft,
+  paidUntil,
+  activeTab,
+  onSelectProfile,
+  onSelectDiscover,
+  onOpenUpgrade,
+}) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
+        <button
+          type="button"
+          onClick={onSelectDiscover}
+          className="flex items-center gap-2 text-left transition active:scale-[0.98]"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-md shadow-rose-950/50">
+            <HeartIcon className="h-4 w-4" />
+          </span>
+          <div>
+            <span className="block text-sm font-bold tracking-tight text-white">
+              MOUAU Dating
+            </span>
+            <span className="block text-[10px] font-medium text-rose-300">
+              18+ · Umudike
+            </span>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-2">
+          {profile && (
+            <>
+              {isPremium ? (
+                <span
+                  title={`Active until ${formatDate(paidUntil)}`}
+                  className="hidden rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-200 sm:inline-block"
+                >
+                  Premium
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenUpgrade("")}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition active:scale-95"
+                >
+                  <span>{likesLeft}/{FREE_DAILY_LIKES}</span>
+                  <span className="opacity-70">·</span>
+                  <span>Upgrade</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onSelectProfile}
+                aria-label="My Dating Profile"
+                title="My Dating Profile"
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition active:scale-95 ${
+                  activeTab === "me"
+                    ? "border-rose-400 ring-2 ring-rose-500/40"
+                    : "border-white/15 hover:border-rose-400/50"
+                }`}
+              >
+                {profile.photo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.photo_url}
+                    alt={profile.display_name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-rose-500/20 text-xs font-bold text-rose-200">
+                    {initials(profile.display_name)}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+
+          <Link
+            href="/"
+            aria-label="Back to MOUAU Connect"
+            title="Back to MOUAU Connect"
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11px] font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
+          >
+            <ArrowLeftIcon className="h-3.5 w-3.5" />
+            <span>Exit</span>
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/* --------------------- Fixed Bottom Dating App Navigation ------------------ */
+function DatingBottomDock({
+  activeTab,
+  onSelect,
+  incomingLikesCount,
+  viewsCount,
+}) {
+  const items = [
+    { id: "discover", label: "Discover", Icon: HeartIcon },
+    { id: "map", label: "Map", Icon: MapPinIcon },
+    {
+      id: "likes",
+      label: "Likes",
+      Icon: UsersIcon,
+      badge: incomingLikesCount > 0 ? incomingLikesCount : 0,
+    },
+    {
+      id: "views",
+      label: "Views",
+      Icon: EyeIcon,
+      badge: viewsCount > 0 ? viewsCount : 0,
+    },
+    { id: "chat", label: "Chat", Icon: MessageSquareIcon },
+  ];
+
+  return (
+    <nav
+      aria-label="Dating Navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-forest-950/95 backdrop-blur-xl"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div className="mx-auto grid max-w-lg grid-cols-5">
+        {items.map(({ id, label, Icon, badge }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium transition active:scale-95 ${
+                active ? "text-rose-300" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <span
+                className={`relative flex h-7 w-11 items-center justify-center rounded-full transition ${
+                  active ? "bg-rose-500/20" : ""
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 ${
+                    active ? "text-rose-400" : "text-slate-400"
+                  }`}
+                />
+                {badge > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-forest-950">
+                    {badge > 9 ? "9+" : badge}
+                  </span>
+                )}
+              </span>
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
 }
 
 /* --------------------------- Public landing hero --------------------------- */
@@ -258,106 +428,6 @@ function MatchCelebrationModal({ match, onStartChat, onClose }) {
   );
 }
 
-/* --------------------- Scrollable Tabs With Visual Cues -------------------- */
-function ScrollableDatingTabs({ tabs, activeTab, onSelect }) {
-  const scrollerRef = useRef(null);
-  const [canLeft, setCanLeft] = useState(false);
-  const [canRight, setCanRight] = useState(false);
-
-  const updateScrollHints = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    setCanLeft(el.scrollLeft > 4);
-    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  useEffect(() => {
-    updateScrollHints();
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.addEventListener("scroll", updateScrollHints, { passive: true });
-    window.addEventListener("resize", updateScrollHints);
-    const timer = setTimeout(updateScrollHints, 120);
-    return () => {
-      el.removeEventListener("scroll", updateScrollHints);
-      window.removeEventListener("resize", updateScrollHints);
-      clearTimeout(timer);
-    };
-  }, [updateScrollHints, tabs.length]);
-
-  const scrollByDir = (dir) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir * 160, behavior: "smooth" });
-  };
-
-  const isScrollable = canLeft || canRight;
-
-  return (
-    <div className="space-y-1.5">
-      <div className="relative rounded-xl border border-white/[0.08] bg-forest-900/80 p-1">
-        {canLeft && (
-          <div className="pointer-events-none absolute inset-y-1 left-1 z-10 flex items-center rounded-l-lg bg-gradient-to-r from-forest-950 via-forest-950/90 to-transparent pr-5 pl-0.5">
-            <button
-              type="button"
-              onClick={() => scrollByDir(-1)}
-              aria-label="Scroll tabs left"
-              className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-forest-900/95 text-white shadow-md transition hover:border-rose-400/50 hover:text-rose-200 active:scale-95"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
-            </button>
-          </div>
-        )}
-
-        <div
-          ref={scrollerRef}
-          className="no-scrollbar flex gap-1 overflow-x-auto scroll-smooth"
-        >
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onSelect(t.id)}
-              className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition sm:flex-1 ${
-                activeTab === t.id
-                  ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {canRight && (
-          <div className="pointer-events-none absolute inset-y-1 right-1 z-10 flex items-center rounded-r-lg bg-gradient-to-l from-forest-950 via-forest-950/90 to-transparent pl-5 pr-0.5">
-            <button
-              type="button"
-              onClick={() => scrollByDir(1)}
-              aria-label="Scroll tabs right"
-              className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-rose-400/40 bg-forest-900/95 text-rose-200 shadow-md transition hover:border-rose-400 hover:text-white active:scale-95"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {isScrollable && (
-        <div className="flex items-center justify-between px-1 text-[10px] font-medium text-slate-400">
-          <span className={canLeft ? "text-rose-300" : "opacity-40"}>← Scroll left</span>
-          <span>Swipe tabs</span>
-          <span className={canRight ? "text-rose-300" : "opacity-40"}>Scroll right →</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ----------------------------- Main experience ----------------------------- */
 export function DatingExperience() {
   const { user, isAuthenticated, sessionChecked, showToast } = useAuthGate();
@@ -368,8 +438,9 @@ export function DatingExperience() {
   const [payError, setPayError] = useState("");
   const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: "" });
   const [newMatch, setNewMatch] = useState(null);
-  const [activeChat, setActiveChat] = useState(null); // { user_id, display_name, age, photo_url }
-  const [tab, setTab] = useState("discover");
+  const [activeChat, setActiveChat] = useState(null);
+  const [tab, setTab] = useState("discover"); // discover | map | likes | views | chat | me
+  const [likesSubTab, setLikesSubTab] = useState("liked-you"); // liked-you | you-liked | matches
   const [editing, setEditing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -419,239 +490,304 @@ export function DatingExperience() {
     await load();
   };
 
-  if (!sessionChecked) {
-    return <div className="surface-panel h-64 animate-pulse bg-white/[0.03]" />;
-  }
+  const isPremium = Boolean(state?.hasAccess);
+  const likesLeft = Math.max(0, FREE_DAILY_LIKES - (state?.likesUsedToday || 0));
 
-  if (!isAuthenticated) {
-    return (
-      <Landing
-        action={
-          <>
-            <Link href="/login?next=/dating" className="btn-love px-5 py-3 text-sm">
-              Log in to join free
-            </Link>
-            <Link href="/signup" className="btn-secondary px-5 py-3 text-sm">
-              Create account
-            </Link>
-          </>
-        }
-      />
-    );
-  }
+  const renderContent = () => {
+    if (!sessionChecked || (isAuthenticated && (loading || !state))) {
+      return <div className="surface-panel h-64 animate-pulse bg-white/[0.03]" />;
+    }
 
-  if (loading || !state) {
-    return <div className="surface-panel h-64 animate-pulse bg-white/[0.03]" />;
-  }
-
-  if (!state.profile || editing) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <DatingProfileForm
-          userId={user.id}
-          initial={state.profile}
-          onSaved={(profile) => {
-            setState((s) => ({ ...s, profile }));
-            setEditing(false);
-            showToast("Dating profile saved!");
-          }}
-          onCancel={state.profile ? () => setEditing(false) : undefined}
+    if (!isAuthenticated) {
+      return (
+        <Landing
+          action={
+            <>
+              <Link href="/login?next=/dating" className="btn-love px-5 py-3 text-sm">
+                Log in to join free
+              </Link>
+              <Link href="/signup" className="btn-secondary px-5 py-3 text-sm">
+                Create account
+              </Link>
+            </>
+          }
         />
-      </div>
-    );
-  }
+      );
+    }
 
-  /* Inside Private Dating Chat */
-  if (activeChat) {
-    return (
-      <DatingChat
-        userId={user.id}
-        peer={activeChat}
-        onBack={() => setActiveChat(null)}
-        showToast={showToast}
-      />
-    );
-  }
-
-  const isPremium = Boolean(state.hasAccess);
-  const likesLeft = Math.max(0, FREE_DAILY_LIKES - (state.likesUsedToday || 0));
-
-  const tabs = [
-    { id: "discover", label: "Discover" },
-    {
-      id: "liked-you",
-      label:
-        state.incomingLikesCount > 0
-          ? `Liked You (${state.incomingLikesCount})`
-          : "Liked You",
-    },
-    {
-      id: "views",
-      label: state.viewsCount > 0 ? `Views (${state.viewsCount})` : "Views",
-    },
-    { id: "you-liked", label: "You Liked" },
-    { id: "matches", label: "Matches" },
-    { id: "me", label: "Profile" },
-  ];
-
-  return (
-    <div className="space-y-5">
-      {/* Header + Plan Pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-300">
-            MOUAU Connect Dating
-          </p>
-          <h1 className="mt-0.5 text-xl font-bold tracking-tight text-white sm:text-2xl">
-            Hi {state.profile.display_name}
-          </h1>
+    if (!state.profile || editing) {
+      return (
+        <div className="mx-auto max-w-2xl space-y-4">
+          <DatingProfileForm
+            userId={user.id}
+            initial={state.profile}
+            onSaved={(profile) => {
+              setState((s) => ({ ...s, profile }));
+              setEditing(false);
+              showToast("Dating profile saved!");
+            }}
+            onCancel={state.profile ? () => setEditing(false) : undefined}
+          />
         </div>
+      );
+    }
 
-        {isPremium ? (
-          <span className="rounded-full border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-medium text-rose-200">
-            Premium · Unlimited until {formatDate(state.paidUntil)}
-          </span>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-white/[0.1] bg-forest-900 px-3 py-1 text-[11px] font-medium text-slate-300">
-              {likesLeft}/{FREE_DAILY_LIKES} likes left today
-            </span>
-            <button
-              type="button"
-              onClick={() => setUpgradeModal({ open: true, reason: "" })}
-              className="btn-love px-3 py-1.5 text-[11px]"
-            >
-              Upgrade {naira(DATING_FEE_NGN)}
-            </button>
+    if (activeChat) {
+      return (
+        <DatingChat
+          userId={user.id}
+          peer={activeChat}
+          onBack={() => setActiveChat(null)}
+          showToast={showToast}
+        />
+      );
+    }
+
+    return (
+      <>
+        {tab === "discover" && (
+          <DatingDiscover
+            me={state.profile}
+            userId={user.id}
+            isPremium={isPremium}
+            likesLeft={likesLeft}
+            showToast={showToast}
+            onLikeSent={() =>
+              setState((s) =>
+                s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
+              )
+            }
+            onMatch={(matchData) => {
+              setNewMatch(matchData);
+              setRefreshKey((k) => k + 1);
+            }}
+            onOpenUpgrade={(reason) =>
+              setUpgradeModal({ open: true, reason: reason || "" })
+            }
+          />
+        )}
+
+        {tab === "map" && (
+          <DatingAreaMap
+            me={state.profile}
+            userId={user.id}
+            isPremium={isPremium}
+            likesLeft={likesLeft}
+            showToast={showToast}
+            onLikeSent={() =>
+              setState((s) =>
+                s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
+              )
+            }
+            onMatch={(matchData) => {
+              setNewMatch(matchData);
+              setRefreshKey((k) => k + 1);
+            }}
+            onOpenUpgrade={(reason) =>
+              setUpgradeModal({ open: true, reason: reason || "" })
+            }
+          />
+        )}
+
+        {tab === "likes" && (
+          <div className="space-y-4">
+            <div className="mx-auto flex max-w-md gap-1 rounded-xl border border-white/[0.08] bg-forest-900/80 p-1">
+              {[
+                {
+                  id: "liked-you",
+                  label:
+                    state.incomingLikesCount > 0
+                      ? `Liked You (${state.incomingLikesCount})`
+                      : "Liked You",
+                },
+                { id: "you-liked", label: "You Liked" },
+                { id: "matches", label: "Matches" },
+              ].map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setLikesSubTab(sub.id)}
+                  className={`flex-1 rounded-lg py-2 text-xs font-semibold transition ${
+                    likesSubTab === sub.id
+                      ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            {likesSubTab === "liked-you" && (
+              <DatingLikedYou
+                userId={user.id}
+                isPremium={isPremium}
+                refreshKey={refreshKey}
+                showToast={showToast}
+                onMatch={(matchData) => {
+                  setNewMatch(matchData);
+                  setState((s) =>
+                    s
+                      ? {
+                          ...s,
+                          incomingLikesCount: Math.max(
+                            0,
+                            (s.incomingLikesCount || 1) - 1
+                          ),
+                        }
+                      : s
+                  );
+                  setRefreshKey((k) => k + 1);
+                }}
+                onOpenUpgrade={(reason) =>
+                  setUpgradeModal({ open: true, reason: reason || "" })
+                }
+              />
+            )}
+
+            {likesSubTab === "you-liked" && (
+              <DatingWhoILiked
+                userId={user.id}
+                refreshKey={refreshKey}
+                showToast={showToast}
+                onOpenChat={(peer) => setActiveChat(peer)}
+              />
+            )}
+
+            {likesSubTab === "matches" && (
+              <DatingMatches
+                userId={user.id}
+                refreshKey={refreshKey}
+                onOpenChat={(peer) => setActiveChat(peer)}
+                showToast={showToast}
+              />
+            )}
           </div>
         )}
-      </div>
 
-      {/* Horizontal Scrollable Tabs with Visible Left/Right Indicators */}
-      <ScrollableDatingTabs tabs={tabs} activeTab={tab} onSelect={setTab} />
+        {tab === "views" && (
+          <DatingWhoViewed
+            userId={user.id}
+            isPremium={isPremium}
+            refreshKey={refreshKey}
+            showToast={showToast}
+            onMatch={(matchData) => {
+              setNewMatch(matchData);
+              setRefreshKey((k) => k + 1);
+            }}
+            onOpenUpgrade={(reason) =>
+              setUpgradeModal({ open: true, reason: reason || "" })
+            }
+          />
+        )}
 
-      {tab === "discover" && (
-        <DatingDiscover
-          me={state.profile}
-          userId={user.id}
-          isPremium={isPremium}
-          likesLeft={likesLeft}
-          showToast={showToast}
-          onLikeSent={() =>
-            setState((s) =>
-              s ? { ...s, likesUsedToday: (s.likesUsedToday || 0) + 1 } : s
-            )
-          }
-          onMatch={(matchData) => {
-            setNewMatch(matchData);
-            setRefreshKey((k) => k + 1);
-          }}
-          onOpenUpgrade={(reason) =>
-            setUpgradeModal({ open: true, reason: reason || "" })
-          }
-        />
-      )}
+        {tab === "chat" && (
+          <DatingChatsInbox
+            userId={user.id}
+            refreshKey={refreshKey}
+            onOpenChat={(peer) => setActiveChat(peer)}
+          />
+        )}
 
-      {tab === "liked-you" && (
-        <DatingLikedYou
-          userId={user.id}
-          isPremium={isPremium}
-          refreshKey={refreshKey}
-          showToast={showToast}
-          onMatch={(matchData) => {
-            setNewMatch(matchData);
-            setState((s) =>
-              s
-                ? {
-                    ...s,
-                    incomingLikesCount: Math.max(
-                      0,
-                      (s.incomingLikesCount || 1) - 1
-                    ),
-                  }
-                : s
-            );
-            setRefreshKey((k) => k + 1);
-          }}
-          onOpenUpgrade={(reason) =>
-            setUpgradeModal({ open: true, reason: reason || "" })
-          }
-        />
-      )}
-
-      {tab === "views" && (
-        <DatingWhoViewed
-          userId={user.id}
-          isPremium={isPremium}
-          refreshKey={refreshKey}
-          showToast={showToast}
-          onMatch={(matchData) => {
-            setNewMatch(matchData);
-            setRefreshKey((k) => k + 1);
-          }}
-          onOpenUpgrade={(reason) =>
-            setUpgradeModal({ open: true, reason: reason || "" })
-          }
-        />
-      )}
-
-      {tab === "you-liked" && (
-        <DatingWhoILiked
-          userId={user.id}
-          refreshKey={refreshKey}
-          showToast={showToast}
-          onOpenChat={(peer) => setActiveChat(peer)}
-        />
-      )}
-
-      {tab === "matches" && (
-        <DatingMatches
-          refreshKey={refreshKey}
-          onOpenChat={(peer) => setActiveChat(peer)}
-        />
-      )}
-
-      {tab === "me" && (
-        <div className="surface-panel mx-auto max-w-sm overflow-hidden sm:mx-0">
-          {state.profile.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={state.profile.photo_url}
-              alt="Your dating profile"
-              className="h-72 w-full object-cover"
-            />
-          ) : null}
-          <div className="space-y-3 p-4">
-            <p className="text-base font-bold text-white">
-              {state.profile.display_name}, {state.profile.age}
-            </p>
-            {state.profile.bio && (
-              <p className="text-[13px] leading-relaxed text-slate-300">
-                {state.profile.bio}
-              </p>
-            )}
-            <p className="text-[11px] text-slate-500">
-              {state.profile.is_visible
-                ? "Visible to other members"
-                : "Hidden. Only you can see this profile."}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="btn-love px-4 py-2"
-              >
-                Edit profile
-              </button>
-              <button type="button" onClick={handleDelete} className="btn-danger">
-                Delete profile
-              </button>
+        {tab === "me" && (
+          <div className="mx-auto max-w-sm space-y-4">
+            <div className="surface-panel overflow-hidden">
+              {state.profile.photo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={state.profile.photo_url}
+                  alt="Your dating profile"
+                  className="h-72 w-full object-cover"
+                />
+              ) : null}
+              <div className="space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-base font-bold text-white">
+                    {state.profile.display_name}, {state.profile.age}
+                  </p>
+                  {isPremium && (
+                    <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200">
+                      Premium until {formatDate(state.paidUntil)}
+                    </span>
+                  )}
+                </div>
+                {state.profile.location && (
+                  <p className="inline-flex items-center gap-1 text-xs text-slate-400">
+                    <MapPinIcon className="h-3.5 w-3.5" />
+                    {state.profile.location}
+                  </p>
+                )}
+                {state.profile.bio && (
+                  <p className="text-[13px] leading-relaxed text-slate-300">
+                    {state.profile.bio}
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-500">
+                  {state.profile.is_visible
+                    ? "Visible to other members"
+                    : "Hidden. Only you can see this profile."}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    className="btn-love px-4 py-2"
+                  >
+                    Edit profile
+                  </button>
+                  <button type="button" onClick={handleDelete} className="btn-danger">
+                    Delete profile
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
+      </>
+    );
+  };
+
+  const showBottomDock =
+    isAuthenticated && Boolean(state?.profile) && !editing && !activeChat;
+
+  return (
+    <div
+      className={`flex min-h-screen flex-col overflow-x-clip bg-forest-950 ${
+        showBottomDock ? "pb-24" : "pb-8"
+      }`}
+    >
+      <DatingTopBar
+        profile={isAuthenticated && state?.profile ? state.profile : null}
+        isPremium={isPremium}
+        likesLeft={likesLeft}
+        paidUntil={state?.paidUntil}
+        activeTab={tab}
+        onSelectProfile={() => {
+          setActiveChat(null);
+          setEditing(false);
+          setTab("me");
+        }}
+        onSelectDiscover={() => {
+          setActiveChat(null);
+          setEditing(false);
+          setTab("discover");
+        }}
+        onOpenUpgrade={(reason) => setUpgradeModal({ open: true, reason })}
+      />
+
+      <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 px-3.5 pt-4 sm:px-5 sm:pt-6">
+        {renderContent()}
+      </main>
+
+      {showBottomDock && (
+        <DatingBottomDock
+          activeTab={tab}
+          onSelect={setTab}
+          incomingLikesCount={state.incomingLikesCount || 0}
+          viewsCount={state.viewsCount || 0}
+        />
       )}
 
-      {/* Upgrade Modal */}
       {upgradeModal.open && (
         <UpgradeModal
           reason={upgradeModal.reason}
@@ -665,7 +801,6 @@ export function DatingExperience() {
         />
       )}
 
-      {/* Instant Match Celebration Modal (opens PRIVATE Dating Chat!) */}
       <MatchCelebrationModal
         match={newMatch}
         onStartChat={(peer) => {

@@ -17,6 +17,7 @@ import {
   reportDatingUser,
   unlikeDatingProfile,
 } from "@/lib/data/datingClient";
+import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
 import {
   EyeIcon,
@@ -50,7 +51,7 @@ function Photo({ url, name, className }) {
   );
 }
 
-/* ------------------------------- DISCOVER (SWIPEABLE) ------------------------------- */
+/* ------------------------------- DISCOVER (SWIPE + BROWSE GRID) ------------------------------- */
 export function DatingDiscover({
   me,
   userId,
@@ -63,14 +64,17 @@ export function DatingDiscover({
 }) {
   const [allProfiles, setAllProfiles] = useState([]);
   const [areaFilter, setAreaFilter] = useState("All Areas");
+  const [viewMode, setViewMode] = useState("swipe"); // swipe | grid
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [inspecting, setInspecting] = useState(null);
 
   // Swipe gesture state
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startXRef = useRef(0);
+  const movedRef = useRef(false);
   const viewedSetRef = useRef(new Set());
 
   const load = useCallback(async () => {
@@ -95,22 +99,21 @@ export function DatingDiscover({
 
   // Record a profile view whenever a new card appears
   useEffect(() => {
-    if (!current?.user_id || !userId) return;
+    if (!current?.user_id || !userId || viewMode !== "swipe") return;
     if (viewedSetRef.current.has(current.user_id)) return;
     viewedSetRef.current.add(current.user_id);
     recordDatingView(userId, current.user_id);
-  }, [current?.user_id, userId]);
+  }, [current?.user_id, userId, viewMode]);
 
-  const popCurrent = () => {
-    if (!current) return;
+  const removeProfile = (targetId) => {
     setReporting(false);
     setDragX(0);
     setDragging(false);
-    setAllProfiles((prev) => prev.filter((p) => p.user_id !== current.user_id));
+    setAllProfiles((prev) => prev.filter((p) => p.user_id !== targetId));
   };
 
-  const handleLike = async () => {
-    if (!current || busy) return;
+  const likeTarget = async (target) => {
+    if (!target || busy) return;
     if (!isPremium && likesLeft <= 0) {
       setDragX(0);
       setDragging(false);
@@ -119,7 +122,6 @@ export function DatingDiscover({
     }
 
     setBusy(true);
-    const target = current;
     const { matched, limitReached, error } = await likeDatingProfile(
       userId,
       target.user_id
@@ -150,31 +152,34 @@ export function DatingDiscover({
     } else {
       showToast(`You liked ${target.display_name} ❤️`);
     }
-    popCurrent();
+    removeProfile(target.user_id);
   };
 
   const handleSkip = () => {
     if (!current || busy) return;
-    popCurrent();
+    removeProfile(current.user_id);
   };
 
   /* Pointer swipe handlers (works on phone touch & laptop mouse!) */
   const onPointerDown = (e) => {
     if (reporting || busy) return;
     startXRef.current = e.clientX;
+    movedRef.current = false;
     setDragging(true);
   };
 
   const onPointerMove = (e) => {
     if (!dragging) return;
-    setDragX(e.clientX - startXRef.current);
+    const dx = e.clientX - startXRef.current;
+    if (Math.abs(dx) > 8) movedRef.current = true;
+    setDragX(dx);
   };
 
   const onPointerUp = () => {
     if (!dragging) return;
     setDragging(false);
     if (dragX >= SWIPE_THRESHOLD) {
-      handleLike();
+      likeTarget(current);
     } else if (dragX <= -SWIPE_THRESHOLD) {
       handleSkip();
     } else {
@@ -185,7 +190,7 @@ export function DatingDiscover({
   const handleReport = async (reason) => {
     const { error } = await reportDatingUser(userId, current.user_id, reason);
     showToast(error ? error : "Thanks. Our team will review this profile.");
-    popCurrent();
+    removeProfile(current.user_id);
   };
 
   if (loading) {
@@ -194,57 +199,62 @@ export function DatingDiscover({
     );
   }
 
-  /* Area filter pills */
-  const areaBar = (
-    <div className="no-scrollbar mx-auto mb-3 flex max-w-sm gap-1.5 overflow-x-auto pb-1">
-      {AREA_FILTERS.map((area) => (
-        <button
-          key={area}
-          type="button"
-          onClick={() => setAreaFilter(area)}
-          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition ${
-            areaFilter === area
-              ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/40"
-              : "bg-white/[0.04] text-slate-400 hover:text-white"
-          }`}
-        >
-          {area}
-        </button>
-      ))}
-    </div>
-  );
-
-  if (!isPremium && likesLeft <= 0) {
-    return (
-      <div className="surface-panel mx-auto max-w-sm overflow-hidden text-center">
-        <div className="bg-gradient-to-br from-rose-500/20 via-pink-600/10 to-transparent p-7">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-rose-200">
-            <HeartIcon className="h-6 w-6" />
-          </div>
-          <h2 className="mt-3 text-base font-bold text-white">
-            Daily free likes used ({FREE_DAILY_LIKES}/{FREE_DAILY_LIKES})
-          </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-            Your {FREE_DAILY_LIKES} free likes refresh every 24 hours — or
-            upgrade to Premium for unlimited likes, Who Liked You &amp; Who
-            Viewed Your Profile.
-          </p>
+  /* Controls row: Swipe/Grid toggle + Area filter pills */
+  const controlsBar = (
+    <div className="mx-auto mb-3 max-w-2xl space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-300">
+          {queue.length} {queue.length === 1 ? "person" : "people"} nearby
+        </p>
+        <div className="inline-flex rounded-full border border-white/[0.1] bg-forest-900/90 p-0.5">
           <button
             type="button"
-            onClick={() => onOpenUpgrade?.()}
-            className="btn-love mt-5 w-full py-3 text-sm"
+            onClick={() => setViewMode("swipe")}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              viewMode === "swipe"
+                ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white"
+                : "text-slate-400 hover:text-white"
+            }`}
           >
-            Unlock Unlimited · ₦{DATING_FEE_NGN}/month
+            Swipe
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              viewMode === "grid"
+                ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            Browse All
           </button>
         </div>
       </div>
-    );
-  }
 
-  if (!current) {
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+        {AREA_FILTERS.map((area) => (
+          <button
+            key={area}
+            type="button"
+            onClick={() => setAreaFilter(area)}
+            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition ${
+              areaFilter === area
+                ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/40"
+                : "bg-white/[0.04] text-slate-400 hover:text-white"
+            }`}
+          >
+            {area}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (queue.length === 0) {
     return (
       <div>
-        {areaBar}
+        {controlsBar}
         <div className="surface-panel mx-auto max-w-sm p-8 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
             <HeartIcon className="h-6 w-6" />
@@ -274,12 +284,104 @@ export function DatingDiscover({
     );
   }
 
+  /* Browse All Grid Mode — tap any picture to view full profile */
+  if (viewMode === "grid") {
+    return (
+      <div>
+        {controlsBar}
+        <ul className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {queue.map((person) => (
+            <li key={person.user_id} className="surface-panel overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setInspecting(person)}
+                className="group relative block h-48 w-full overflow-hidden bg-forest-950 text-left"
+              >
+                <Photo
+                  url={person.photo_url}
+                  name={person.display_name}
+                  className="h-full w-full text-3xl transition duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-3 pb-2.5 pt-10">
+                  <p className="truncate text-xs font-bold text-white">
+                    {person.display_name}, {person.age}
+                  </p>
+                  {person.location && (
+                    <p className="truncate text-[10px] text-slate-300">
+                      {person.location}
+                    </p>
+                  )}
+                </div>
+              </button>
+              <div className="flex items-center gap-1.5 p-2.5">
+                <button
+                  type="button"
+                  onClick={() => setInspecting(person)}
+                  className="btn-secondary flex-1 py-1.5 text-[11px]"
+                >
+                  View
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => likeTarget(person)}
+                  className="btn-love flex-1 py-1.5 text-[11px]"
+                >
+                  <HeartIcon className="h-3.5 w-3.5" />
+                  <span>Like</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <DatingProfileModal
+          person={inspecting}
+          currentUserId={userId}
+          onClose={() => setInspecting(null)}
+          onLike={likeTarget}
+          showToast={showToast}
+        />
+      </div>
+    );
+  }
+
+  /* Free user hit daily 5-like cap in Swipe mode */
+  if (!isPremium && likesLeft <= 0) {
+    return (
+      <div>
+        {controlsBar}
+        <div className="surface-panel mx-auto max-w-sm overflow-hidden text-center">
+          <div className="bg-gradient-to-br from-rose-500/20 via-pink-600/10 to-transparent p-7">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-rose-200">
+              <HeartIcon className="h-6 w-6" />
+            </div>
+            <h2 className="mt-3 text-base font-bold text-white">
+              Daily free likes used ({FREE_DAILY_LIKES}/{FREE_DAILY_LIKES})
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+              Your {FREE_DAILY_LIKES} free likes refresh every 24 hours — or
+              upgrade to Premium for unlimited likes, Who Liked You &amp; Views.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenUpgrade?.()}
+              className="btn-love mt-5 w-full py-3 text-sm"
+            >
+              Unlock Unlimited · ₦{DATING_FEE_NGN}/month
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const likeOpacity = Math.min(1, Math.max(0, (dragX - 25) / 70));
   const skipOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 70));
 
   return (
     <div>
-      {areaBar}
+      {controlsBar}
       <div className="mx-auto max-w-sm">
         <div
           onPointerDown={onPointerDown}
@@ -293,14 +395,22 @@ export function DatingDiscover({
           }}
           className="surface-panel relative cursor-grab overflow-hidden active:cursor-grabbing"
         >
-          <div className="relative">
+          <div
+            onClick={() => {
+              if (!movedRef.current) setInspecting(current);
+            }}
+            className="relative cursor-pointer"
+          >
             <Photo
               url={current.photo_url}
               name={current.display_name}
               className="h-[380px] w-full text-5xl"
             />
 
-            {/* Slide Right LIKE Stamp */}
+            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
+              Tap photo to view
+            </span>
+
             {likeOpacity > 0.05 && (
               <div
                 style={{ opacity: likeOpacity }}
@@ -310,7 +420,6 @@ export function DatingDiscover({
               </div>
             )}
 
-            {/* Slide Left SKIP Stamp */}
             {skipOpacity > 0.05 && (
               <div
                 style={{ opacity: skipOpacity }}
@@ -389,7 +498,7 @@ export function DatingDiscover({
                 </button>
                 <button
                   type="button"
-                  onClick={handleLike}
+                  onClick={() => likeTarget(current)}
                   disabled={busy}
                   className="btn-love flex-[1.4] py-3 text-sm"
                   aria-label="Like this profile"
@@ -411,7 +520,6 @@ export function DatingDiscover({
           </div>
         </div>
 
-        {/* Clear Slide Instruction Hint */}
         <p className="mt-2.5 text-center text-[11px] font-medium text-slate-400">
           ← Slide left to skip · Slide right to like →
         </p>
@@ -421,6 +529,14 @@ export function DatingDiscover({
             ` · ${likesLeft} free ${likesLeft === 1 ? "like" : "likes"} left today`}
         </p>
       </div>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        onClose={() => setInspecting(null)}
+        onLike={likeTarget}
+        showToast={showToast}
+      />
     </div>
   );
 }
@@ -436,6 +552,7 @@ export function DatingLikedYou({
 }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
     fetchWhoLikedMe().then(setItems);
@@ -507,7 +624,12 @@ export function DatingLikedYou({
               key={person.user_id || `locked-like-${idx}`}
               className="surface-panel overflow-hidden"
             >
-              <div className="relative h-48 overflow-hidden bg-forest-950">
+              <div
+                onClick={() => !locked && setInspecting(person)}
+                className={`relative h-48 overflow-hidden bg-forest-950 ${
+                  !locked ? "cursor-pointer" : ""
+                }`}
+              >
                 <Photo
                   url={person.photo_url}
                   name={person.display_name || "?"}
@@ -532,11 +654,16 @@ export function DatingLikedYou({
               </div>
 
               <div className="p-3">
-                <p className="truncate text-xs font-semibold text-white">
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => !locked && setInspecting(person)}
+                  className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200 disabled:hover:text-white"
+                >
                   {locked
                     ? "Someone nearby"
                     : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
-                </p>
+                </button>
                 <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {person.location || "MOUAU · Umudike"}
                 </p>
@@ -556,6 +683,15 @@ export function DatingLikedYou({
           );
         })}
       </ul>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        onClose={() => setInspecting(null)}
+        onLike={handleLikeBack}
+        likeLabel="Like Back"
+        showToast={showToast}
+      />
     </div>
   );
 }
@@ -571,6 +707,7 @@ export function DatingWhoViewed({
 }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
     fetchWhoViewedMe().then(setItems);
@@ -642,7 +779,12 @@ export function DatingWhoViewed({
               key={person.user_id || `locked-view-${idx}`}
               className="surface-panel overflow-hidden"
             >
-              <div className="relative h-48 overflow-hidden bg-forest-950">
+              <div
+                onClick={() => !locked && setInspecting(person)}
+                className={`relative h-48 overflow-hidden bg-forest-950 ${
+                  !locked ? "cursor-pointer" : ""
+                }`}
+              >
                 <Photo
                   url={person.photo_url}
                   name={person.display_name || "?"}
@@ -667,11 +809,16 @@ export function DatingWhoViewed({
               </div>
 
               <div className="p-3">
-                <p className="truncate text-xs font-semibold text-white">
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => !locked && setInspecting(person)}
+                  className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200 disabled:hover:text-white"
+                >
                   {locked
                     ? "Someone nearby"
                     : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
-                </p>
+                </button>
                 <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {person.location || "MOUAU · Umudike"}
                 </p>
@@ -691,6 +838,14 @@ export function DatingWhoViewed({
           );
         })}
       </ul>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        onClose={() => setInspecting(null)}
+        onLike={handleLikeViewer}
+        showToast={showToast}
+      />
     </div>
   );
 }
@@ -699,6 +854,7 @@ export function DatingWhoViewed({
 export function DatingWhoILiked({ userId, refreshKey, showToast, onOpenChat }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
     fetchWhoILiked().then(setItems);
@@ -732,56 +888,77 @@ export function DatingWhoILiked({ userId, refreshKey, showToast, onOpenChat }) {
   }
 
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-      {items.map((person) => (
-        <li key={person.user_id} className="surface-panel overflow-hidden">
-          <div className="relative h-44 overflow-hidden bg-forest-950">
-            <Photo
-              url={person.photo_url}
-              name={person.display_name}
-              className="h-full w-full text-3xl"
-            />
-            {person.is_match && (
-              <span className="absolute right-2 top-2 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                Matched ❤️
-              </span>
-            )}
-          </div>
-          <div className="p-3">
-            <p className="truncate text-xs font-semibold text-white">
-              {person.display_name}, {person.age}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
-              {person.location || "MOUAU · Umudike"}
-            </p>
-            {person.is_match ? (
+    <>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {items.map((person) => (
+          <li key={person.user_id} className="surface-panel overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setInspecting(person)}
+              className="relative block h-44 w-full overflow-hidden bg-forest-950 text-left"
+            >
+              <Photo
+                url={person.photo_url}
+                name={person.display_name}
+                className="h-full w-full text-3xl transition duration-300 hover:scale-105"
+              />
+              {person.is_match && (
+                <span className="absolute right-2 top-2 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                  Matched ❤️
+                </span>
+              )}
+            </button>
+            <div className="p-3">
               <button
                 type="button"
-                onClick={() => onOpenChat?.(person)}
-                className="btn-love mt-2.5 w-full py-2 text-[11px]"
+                onClick={() => setInspecting(person)}
+                className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200"
               >
-                Open Chat
+                {person.display_name}, {person.age}
               </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busyId === person.user_id}
-                onClick={() => handleUnlike(person.user_id)}
-                className="btn-secondary mt-2.5 w-full py-1.5 text-[11px]"
-              >
-                {busyId === person.user_id ? "…" : "Unlike"}
-              </button>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
+              <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                {person.location || "MOUAU · Umudike"}
+              </p>
+              {person.is_match ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenChat?.(person)}
+                  className="btn-love mt-2.5 w-full py-2 text-[11px]"
+                >
+                  Open Chat
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busyId === person.user_id}
+                  onClick={() => handleUnlike(person.user_id)}
+                  className="btn-secondary mt-2.5 w-full py-1.5 text-[11px]"
+                >
+                  {busyId === person.user_id ? "…" : "Unlike"}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        isMatched={Boolean(inspecting?.is_match)}
+        canLike={false}
+        onClose={() => setInspecting(null)}
+        onOpenChat={onOpenChat}
+        showToast={showToast}
+      />
+    </>
   );
 }
 
 /* -------------------------------- MATCHES -------------------------------- */
-export function DatingMatches({ refreshKey, onOpenChat }) {
+export function DatingMatches({ userId, refreshKey, onOpenChat, showToast }) {
   const [matches, setMatches] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
     let mounted = true;
@@ -812,35 +989,53 @@ export function DatingMatches({ refreshKey, onOpenChat }) {
   }
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {matches.map((m) => (
-        <li key={m.user_id} className="surface-panel flex items-center gap-3 p-3.5">
-          <Photo
-            url={m.photo_url}
-            name={m.display_name}
-            className="h-16 w-16 shrink-0 rounded-xl text-lg"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">
-              {m.display_name}, {m.age}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Matched{" "}
-              {new Date(m.matched_at).toLocaleDateString("en-NG", {
-                month: "short",
-                day: "numeric",
-              })}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenChat?.(m)}
-            className="btn-love px-3.5 py-2"
-          >
-            Chat
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {matches.map((m) => (
+          <li key={m.user_id} className="surface-panel flex items-center gap-3 p-3.5">
+            <button
+              type="button"
+              onClick={() => setInspecting(m)}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Photo
+                url={m.photo_url}
+                name={m.display_name}
+                className="h-16 w-16 shrink-0 rounded-xl text-lg"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-white hover:text-rose-200">
+                  {m.display_name}, {m.age}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Matched{" "}
+                  {new Date(m.matched_at).toLocaleDateString("en-NG", {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenChat?.(m)}
+              className="btn-love shrink-0 px-3.5 py-2"
+            >
+              Chat
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <DatingProfileModal
+        person={inspecting}
+        currentUserId={userId}
+        isMatched
+        canLike={false}
+        onClose={() => setInspecting(null)}
+        onOpenChat={onOpenChat}
+        showToast={showToast}
+      />
+    </>
   );
 }

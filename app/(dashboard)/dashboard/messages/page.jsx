@@ -1739,7 +1739,7 @@ function MessagesContent() {
                                   <circle cx="12" cy="19" r="1.7" />
                                 </svg>
                               </button>
-                              {menuOpen && renderMenuItems("left-0")}
+                              {menuOpen && renderMenuItems("left-0 sm:left-auto sm:right-0")}
                             </div>
                           )}
 
@@ -1943,7 +1943,7 @@ function MessagesContent() {
                                   <circle cx="12" cy="19" r="1.7" />
                                 </svg>
                               </button>
-                              {menuOpen && renderMenuItems("right-0")}
+                              {menuOpen && renderMenuItems("right-0 sm:left-0 sm:right-auto")}
                             </div>
                           )}
                         </div>
