@@ -1,70 +1,122 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchDiscoverProfiles, likeDatingProfile } from "@/lib/data/datingClient";
-import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
-import { initials } from "@/lib/utils/format";
-import { HeartIcon, MapPinIcon, ShieldIcon } from "@/components/ui/Icons";
+import { DatingProfileModal } from "./DatingProfileModal";
 
-/**
- * Privacy-safe Campus & Neighbourhood Zone Map around MOUAU, Umudike.
- * Profiles are grouped by approximate neighbourhood zone — never exact GPS room/lodge.
- */
-const UMUDIKE_ZONES = [
-  {
-    id: "umudike",
-    label: "MOUAU Campus",
-    matchKey: "umudike",
-    subtitle: "Umudike Main Campus",
-    distance: "Campus center",
-    x: 52,
-    y: 44,
-  },
-  {
-    id: "82-bus-stop",
-    label: "82 Bus Stop",
-    matchKey: "82",
-    subtitle: "Off-campus lodges",
-    distance: "~0.8 km from gate",
-    x: 34,
-    y: 56,
-  },
-  {
-    id: "ndoro",
-    label: "Ndoro",
-    matchKey: "ndoro",
-    subtitle: "Ndoro Market & lodges",
-    distance: "~1.8 km east",
-    x: 74,
-    y: 62,
-  },
-  {
-    id: "ahiaeke",
-    label: "Ahiaeke",
-    matchKey: "ahiaeke",
-    subtitle: "Ahiaeke Junction",
-    distance: "~3.5 km west",
-    x: 22,
-    y: 36,
-  },
-  {
-    id: "umuahia",
-    label: "Umuahia",
-    matchKey: "umuahia",
-    subtitle: "Umuahia Town",
-    distance: "~9 km west",
-    x: 16,
-    y: 74,
-  },
+const TILE_SIZE = 256;
+const MIN_ZOOM = 2;
+const MAX_ZOOM = 15;
+
+// Approximate geographic anchors so exact GPS is never exposed.
+const LOCATION_ANCHORS = [
+  { key: "82", match: ["82", "bus stop"], lat: 5.4835, lng: 7.526, spread: 0.008, label: "82" },
+  { key: "ndoro", match: ["ndoro", "market", "oru"], lat: 5.4705, lng: 7.5565, spread: 0.008, label: "Ndoro" },
+  { key: "ahiaeke", match: ["ahiaeke", "timber"], lat: 5.5045, lng: 7.5085, spread: 0.009, label: "Ahiaeke" },
+  { key: "umuahia", match: ["umuahia", "isigate", "world bank"], lat: 5.5249, lng: 7.4922, spread: 0.014, label: "Umuahia" },
+  { key: "umudike", match: ["umudike", "mouau", "campus", "main gate", "hostel", "amaba", "aba road"], lat: 5.4795, lng: 7.5425, spread: 0.011, label: "MOUAU" },
+  { key: "aba", match: ["aba", "ariaria"], lat: 5.1066, lng: 7.3667, spread: 0.03, label: "Aba" },
+  { key: "owerri", match: ["owerri", "imo"], lat: 5.4891, lng: 7.0176, spread: 0.04, label: "Owerri" },
+  { key: "port harcourt", match: ["port harcourt", "rivers", "ph"], lat: 4.8156, lng: 7.0498, spread: 0.05, label: "PH" },
+  { key: "enugu", match: ["enugu", "nsukka"], lat: 6.4584, lng: 7.5464, spread: 0.05, label: "Enugu" },
+  { key: "lagos", match: ["lagos", "lekki", "yaba", "ikeja"], lat: 6.5244, lng: 3.3792, spread: 0.08, label: "Lagos" },
+  { key: "abuja", match: ["abuja", "fct", "gwarinpa"], lat: 9.0765, lng: 7.3986, spread: 0.08, label: "Abuja" },
+  { key: "uk", match: ["uk", "london", "united kingdom", "manchester"], lat: 51.5072, lng: -0.1276, spread: 0.4, label: "UK" },
+  { key: "usa", match: ["usa", "united states", "new york", "america"], lat: 39.8283, lng: -98.5795, spread: 1.5, label: "USA" },
+  { key: "canada", match: ["canada", "toronto"], lat: 43.6532, lng: -79.3832, spread: 0.6, label: "CA" },
 ];
 
-function matchZone(locationText) {
-  const loc = (locationText || "").toLowerCase();
-  if (loc.includes("82")) return "82-bus-stop";
-  if (loc.includes("ndoro")) return "ndoro";
-  if (loc.includes("ahiaeke")) return "ahiaeke";
-  if (loc.includes("umuahia")) return "umuahia";
-  return "umudike";
+const DEFAULT_ANCHOR = LOCATION_ANCHORS[4]; // MOUAU / Umudike
+
+const VIEW_PRESETS = [
+  { id: "campus", label: "Campus", lat: 5.493, lng: 7.523, zoom: 12 },
+  { id: "nigeria", label: "Nigeria", lat: 6.45, lng: 6.9, zoom: 6 },
+  { id: "world", label: "World", lat: 20, lng: 10, zoom: 2 },
+];
+
+function clampLat(lat) {
+  return Math.max(-76, Math.min(78, lat));
+}
+
+function wrapLng(lng) {
+  let n = ((lng + 180) % 360 + 360) % 360 - 180;
+  if (n === -180 && lng > 0) n = 180;
+  return n;
+}
+
+function latLngToWorldPx(lat, lng, zoom) {
+  const scale = TILE_SIZE * 2 ** zoom;
+  const x = ((lng + 180) / 360) * scale;
+  const sinLat = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
+  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+  return { x, y };
+}
+
+function worldPxToLatLng(px, py, zoom) {
+  const scale = TILE_SIZE * 2 ** zoom;
+  const lng = wrapLng((px / scale) * 360 - 180);
+  const n = Math.PI - (2 * Math.PI * Math.max(0, Math.min(scale, py))) / scale;
+  const lat = clampLat((180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))));
+  return { lat, lng };
+}
+
+function hashId(str = "") {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+function resolveAnchor(location) {
+  const normalized = (location || "").toLowerCase();
+  if (normalized) {
+    for (const anchor of LOCATION_ANCHORS) {
+      if (anchor.match.some((m) => normalized.includes(m))) {
+        return anchor;
+      }
+    }
+  }
+  return DEFAULT_ANCHOR;
+}
+
+function buildMapPins(profiles) {
+  const zoneCounts = new Map();
+  return profiles.map((person) => {
+    const anchor = resolveAnchor(person.location);
+    const idx = zoneCounts.get(anchor.key) || 0;
+    zoneCounts.set(anchor.key, idx + 1);
+
+    const seed = hashId(person.user_id || person.display_name || String(idx));
+    // Golden-angle spiral + deterministic jitter keeps same-area bubbles cleanly separated.
+    const angle = idx * 2.399963 + seed * Math.PI * 0.65;
+    const radiusFactor = idx === 0 ? 0.18 : 0.45 + Math.sqrt(idx) * 0.42;
+    const dLat = Math.sin(angle) * anchor.spread * radiusFactor * 0.85;
+    const dLng = Math.cos(angle) * anchor.spread * radiusFactor * 1.15;
+
+    return {
+      person,
+      anchor,
+      lat: clampLat(anchor.lat + dLat),
+      lng: wrapLng(anchor.lng + dLng),
+    };
+  });
+}
+
+function isOnlineRecently(ts) {
+  if (!ts) return false;
+  const diffMs = Date.now() - new Date(ts).getTime();
+  return diffMs >= 0 && diffMs < 15 * 60 * 1000;
+}
+
+function getInitials(name) {
+  if (!name) return "?";
+  const parts = String(name).trim().split(/\s+/);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
 }
 
 export function DatingAreaMap({
@@ -79,17 +131,29 @@ export function DatingAreaMap({
 }) {
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedZoneId, setSelectedZoneId] = useState(() =>
-    matchZone(me?.location)
-  );
-  const [busyId, setBusyId] = useState(null);
   const [inspecting, setInspecting] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const [view, setView] = useState({ lat: 5.493, lng: 7.523, zoom: 12 });
+  const [viewportSize, setViewportSize] = useState({ width: 800, height: 560 });
+  const [isDragging, setIsDragging] = useState(false);
+
+  const mapRef = useRef(null);
+  const dragRef = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    originWorldX: 0,
+    originWorldY: 0,
+    zoom: 12,
+  });
 
   useEffect(() => {
     let active = true;
     fetchDiscoverProfiles(me).then((list) => {
       if (!active) return;
-      setProfiles(list);
+      setProfiles(list || []);
       setLoading(false);
     });
     return () => {
@@ -97,20 +161,22 @@ export function DatingAreaMap({
     };
   }, [me]);
 
-  const byZone = useMemo(() => {
-    const map = {};
-    for (const z of UMUDIKE_ZONES) map[z.id] = [];
-    for (const p of profiles) {
-      const zid = matchZone(p.location);
-      map[zid].push(p);
-    }
-    return map;
-  }, [profiles]);
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const updateSize = () => {
+      setViewportSize({
+        width: el.clientWidth || 800,
+        height: el.clientHeight || 560,
+      });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  const selectedZone =
-    UMUDIKE_ZONES.find((z) => z.id === selectedZoneId) || UMUDIKE_ZONES[0];
-  const zoneProfiles = byZone[selectedZone.id] || [];
-  const myZoneId = matchZone(me?.location);
+  const pins = useMemo(() => buildMapPins(profiles), [profiles]);
 
   const handleLike = async (person) => {
     if (busyId) return;
@@ -118,23 +184,19 @@ export function DatingAreaMap({
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
-
     setBusyId(person.user_id);
     const { matched, limitReached, error } = await likeDatingProfile(
       userId,
       person.user_id
     );
     setBusyId(null);
-
     if (limitReached) {
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
-    if (error) return showToast(error);
-
+    if (error) return showToast?.(error);
     onLikeSent?.();
     setProfiles((prev) => prev.filter((p) => p.user_id !== person.user_id));
-
     if (matched) {
       onMatch?.({
         user_id: person.user_id,
@@ -143,243 +205,303 @@ export function DatingAreaMap({
         photo_url: person.photo_url,
       });
     } else {
-      showToast(`You liked ${person.display_name} ❤️`);
+      showToast?.(`You liked ${person.display_name} ❤️`);
     }
   };
 
+  const adjustZoom = useCallback((delta) => {
+    setView((prev) => ({
+      ...prev,
+      zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.zoom + delta)),
+    }));
+  }, []);
+
+  const applyPreset = (preset) => {
+    setView({ lat: preset.lat, lng: preset.lng, zoom: preset.zoom });
+  };
+
+  const handlePointerDown = (e) => {
+    // Ignore drag start on interactive UI buttons/pins so taps trigger cleanly.
+    if (e.target.closest("[data-map-control='true']")) return;
+    const centerPx = latLngToWorldPx(view.lat, view.lng, view.zoom);
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originWorldX: centerPx.x,
+      originWorldY: centerPx.y,
+      zoom: view.zoom,
+    };
+    setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Safe fallback if capture is unavailable.
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag.active) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+    }
+    if (!drag.moved) return;
+    const nextCenter = worldPxToLatLng(
+      drag.originWorldX - dx,
+      drag.originWorldY - dy,
+      drag.zoom
+    );
+    setView((prev) => ({ ...prev, lat: nextCenter.lat, lng: nextCenter.lng }));
+  };
+
+  const handlePointerUp = (e) => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+    setIsDragging(false);
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore cleanup errors.
+    }
+  };
+
+  const handleWheel = (e) => {
+    if (Math.abs(e.deltaY) < 4) return;
+    adjustZoom(e.deltaY < 0 ? 1 : -1);
+  };
+
+  // Compute visible Slippy Map tiles for current center & zoom.
+  const centerWorld = latLngToWorldPx(view.lat, view.lng, view.zoom);
+  const topLeftWorldX = centerWorld.x - viewportSize.width / 2;
+  const topLeftWorldY = centerWorld.y - viewportSize.height / 2;
+
+  const tilesCount = 2 ** view.zoom;
+  const minTileX = Math.floor(topLeftWorldX / TILE_SIZE);
+  const maxTileX = Math.floor((topLeftWorldX + viewportSize.width) / TILE_SIZE);
+  const minTileY = Math.floor(topLeftWorldY / TILE_SIZE);
+  const maxTileY = Math.floor((topLeftWorldY + viewportSize.height) / TILE_SIZE);
+
+  const tiles = [];
+  const subdomains = ["a", "b", "c", "d"];
+  for (let ty = minTileY; ty <= maxTileY; ty += 1) {
+    if (ty < 0 || ty >= tilesCount) continue;
+    for (let tx = minTileX; tx <= maxTileX; tx += 1) {
+      const wrappedTx = ((tx % tilesCount) + tilesCount) % tilesCount;
+      const sub = subdomains[Math.abs(wrappedTx + ty) % subdomains.length];
+      tiles.push({
+        key: `${view.zoom}-${tx}-${ty}`,
+        left: tx * TILE_SIZE - topLeftWorldX,
+        top: ty * TILE_SIZE - topLeftWorldY,
+        src: `https://${sub}.basemaps.cartocdn.com/dark_all/${view.zoom}/${wrappedTx}/${ty}@2x.png`,
+      });
+    }
+  }
+
+  // Project pins onto viewport coordinates (handle world wrap cleanly).
+  const worldWidth = TILE_SIZE * tilesCount;
+  const visiblePins = [];
+  for (const pin of pins) {
+    const pos = latLngToWorldPx(pin.lat, pin.lng, view.zoom);
+    let sx = pos.x - topLeftWorldX;
+    if (sx < -80) sx += worldWidth;
+    if (sx > viewportSize.width + 80) sx -= worldWidth;
+    const sy = pos.y - topLeftWorldY;
+
+    if (
+      sx < -64 ||
+      sx > viewportSize.width + 64 ||
+      sy < -64 ||
+      sy > viewportSize.height + 64
+    ) {
+      continue;
+    }
+
+    visiblePins.push({
+      ...pin,
+      sx,
+      sy,
+      online: isOnlineRecently(pin.person.last_active_at || pin.person.updated_at),
+    });
+  }
+
   return (
-    <div className="space-y-4">
-      {/* Interactive Campus & Umudike Zone Map */}
-      <div className="surface-panel relative overflow-hidden">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold text-white">
-              MOUAU &amp; Umudike Area Map
-            </p>
-            <p className="text-[11px] text-slate-400">
-              Tap any area pin to see people nearby
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-slate-300">
-            <ShieldIcon className="h-3 w-3 text-brand-400" />
-            Approximate zones only
-          </span>
+    <div className="w-full">
+      <div
+        ref={mapRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleWheel}
+        className={`relative h-[calc(100dvh-9.6rem)] min-h-[480px] w-full overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#0b1622] select-none touch-none ${
+          isDragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
+      >
+        {/* Dark Web Mercator map tiles */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0b1622]">
+          {tiles.map((tile) => (
+            <img
+              key={tile.key}
+              src={tile.src}
+              alt=""
+              draggable={false}
+              style={{
+                position: "absolute",
+                left: `${tile.left}px`,
+                top: `${tile.top}px`,
+                width: `${TILE_SIZE}px`,
+                height: `${TILE_SIZE}px`,
+              }}
+              className="max-w-none opacity-95 transition-opacity duration-200"
+            />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/35" />
         </div>
 
-        {/* Map Canvas */}
-        <div className="relative h-[300px] w-full overflow-hidden bg-[#071109] sm:h-[340px]">
-          {/* Subtle Stylized Umudike Road & Radar Grid SVG */}
-          <svg
-            viewBox="0 0 1000 500"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full opacity-45"
-          >
-            {/* Subtle map grid */}
-            <defs>
-              <pattern
-                id="umudike-grid"
-                width="50"
-                height="50"
-                patternUnits="userSpaceOnUse"
+        {/* Circular profile photo bubbles directly on the map */}
+        {visiblePins.map(({ person, anchor, sx, sy, online }) => {
+          const isCampusZoom = view.zoom >= 11;
+          const sizeClass = isCampusZoom ? "h-14 w-14 sm:h-16 sm:w-16" : "h-12 w-12 sm:h-14 sm:w-14";
+
+          return (
+            <button
+              key={person.user_id}
+              type="button"
+              data-map-control="true"
+              onClick={() => setInspecting(person)}
+              style={{
+                left: `${sx}px`,
+                top: `${sy}px`,
+              }}
+              title={`${person.display_name}, ${person.age} · ${person.location || anchor.label}`}
+              className="group absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:z-20 focus:outline-none hover:z-20"
+            >
+              <span
+                className={`relative flex ${sizeClass} items-center justify-center rounded-full border-2 border-emerald-400 bg-zinc-900 p-[2px] shadow-[0_0_18px_rgba(16,185,129,0.45)] ring-4 ring-emerald-500/25 transition-transform duration-150 group-hover:scale-110 group-active:scale-95`}
               >
-                <path
-                  d="M 50 0 L 0 0 0 50"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.06)"
-                  strokeWidth="1"
-                />
-              </pattern>
-            </defs>
-            <rect width="1000" height="500" fill="url(#umudike-grid)" />
-
-            {/* Radar rings centered on MOUAU */}
-            <circle
-              cx="520"
-              cy="220"
-              r="95"
-              fill="rgba(244,63,94,0.05)"
-              stroke="rgba(244,63,94,0.2)"
-              strokeWidth="1.5"
-              strokeDasharray="6 6"
-            />
-            <circle
-              cx="520"
-              cy="220"
-              r="195"
-              fill="none"
-              stroke="rgba(29,157,33,0.16)"
-              strokeWidth="1.5"
-              strokeDasharray="8 8"
-            />
-            <circle
-              cx="520"
-              cy="220"
-              r="310"
-              fill="none"
-              stroke="rgba(255,255,255,0.07)"
-              strokeWidth="1"
-            />
-
-            {/* Umuahia - Ikot Ekpene Highway */}
-            <path
-              d="M 60 400 Q 220 260, 350 280 T 520 220 T 760 310 L 960 350"
-              fill="none"
-              stroke="rgba(29,157,33,0.35)"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            {/* Ahiaeke - Campus link road */}
-            <path
-              d="M 220 180 Q 380 190, 520 220"
-              fill="none"
-              stroke="rgba(255,255,255,0.14)"
-              strokeWidth="3"
-              strokeDasharray="5 5"
-            />
-          </svg>
-
-          {/* Interactive Zone Pins */}
-          {UMUDIKE_ZONES.map((zone) => {
-            const count = byZone[zone.id]?.length || 0;
-            const active = zone.id === selectedZone.id;
-            const isMine = zone.id === myZoneId;
-
-            return (
-              <button
-                key={zone.id}
-                type="button"
-                onClick={() => setSelectedZoneId(zone.id)}
-                style={{ left: `${zone.x}%`, top: `${zone.y}%` }}
-                className="group absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none"
-              >
-                {/* Pulsing ring for active pin */}
-                {active && (
-                  <span className="pointer-events-none absolute -inset-2 animate-ping rounded-full bg-rose-500/30" />
+                {person.photo_url ? (
+                  <img
+                    src={person.photo_url}
+                    alt={person.display_name}
+                    draggable={false}
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center rounded-full bg-zinc-800 text-xs font-bold text-white">
+                    {getInitials(person.display_name)}
+                  </span>
                 )}
 
-                <div
-                  className={`relative flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold shadow-xl transition ${
+                {/* Top-right badge (verified / active / heart) */}
+                {person.is_verified ? (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-950 bg-sky-500 text-[9px] font-bold text-white shadow"
+                    title="Verified profile"
+                  >
+                    ✓
+                  </span>
+                ) : online ? (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-zinc-950 bg-emerald-400 shadow"
+                    title="Active recently"
+                  />
+                ) : (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-950 bg-pink-500 text-[8px] text-white shadow">
+                    ♥
+                  </span>
+                )}
+
+                {/* Bottom-left compact area tag */}
+                <span className="absolute -bottom-1 -left-1 rounded-full border border-zinc-900 bg-zinc-950/90 px-1.5 py-0.5 text-[8px] font-bold leading-none text-zinc-200 shadow">
+                  {anchor.label}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Floating top controls */}
+        <div
+          data-map-control="true"
+          className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-1 backdrop-blur-md shadow-lg">
+            {VIEW_PRESETS.map((preset) => {
+              const active = Math.abs(view.zoom - preset.zoom) <= 1 &&
+                Math.abs(view.lat - preset.lat) < 6;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                     active
-                      ? "scale-105 bg-gradient-to-r from-rose-500 to-pink-600 text-white ring-2 ring-white/40"
-                      : "border border-white/15 bg-forest-900/95 text-slate-200 hover:border-rose-400/50 hover:text-white"
+                      ? "bg-emerald-500 text-zinc-950"
+                      : "text-zinc-300 hover:text-white"
                   }`}
                 >
-                  <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="whitespace-nowrap">{zone.label}</span>
-                  <span
-                    className={`flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                      active
-                        ? "bg-black/25 text-white"
-                        : count > 0
-                        ? "bg-rose-500/25 text-rose-200"
-                        : "bg-white/10 text-slate-400"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </div>
-
-                {isMine && (
-                  <span className="mt-1 block text-center text-[9px] font-semibold text-brand-400">
-                    Your area
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selected Zone Profiles */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-white">
-              {selectedZone.label}{" "}
-              <span className="font-normal text-slate-400">
-                ({zoneProfiles.length})
-              </span>
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              {selectedZone.subtitle} · {selectedZone.distance}
-            </p>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="surface-panel h-32 animate-pulse bg-white/[0.03]" />
-        ) : zoneProfiles.length === 0 ? (
-          <div className="surface-panel p-6 text-center text-xs text-slate-400">
-            No new profiles in <strong>{selectedZone.label}</strong> right now.
-            Tap another pin on the map to explore nearby areas!
-          </div>
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {zoneProfiles.map((person) => (
-              <li
-                key={person.user_id}
-                className="surface-panel overflow-hidden"
-              >
-                <button
-                  type="button"
-                  onClick={() => setInspecting(person)}
-                  className="group relative block h-44 w-full overflow-hidden bg-forest-950 text-left"
-                >
-                  {person.photo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={person.photo_url}
-                      alt={person.display_name}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-rose-500/15 text-2xl font-bold text-rose-200">
-                      {initials(person.display_name)}
-                    </div>
-                  )}
-                  <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur">
-                    View
-                  </span>
+                  {preset.label}
                 </button>
-                <div className="p-3">
-                  <button
-                    type="button"
-                    onClick={() => setInspecting(person)}
-                    className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200"
-                  >
-                    {person.display_name}, {person.age}
-                  </button>
-                  {person.bio && (
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
-                      {person.bio}
-                    </p>
-                  )}
-                  <div className="mt-2.5 flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setInspecting(person)}
-                      className="btn-secondary flex-1 py-1.5 text-[11px]"
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === person.user_id}
-                      onClick={() => handleLike(person)}
-                      className="btn-love flex-1 py-1.5 text-[11px]"
-                    >
-                      <HeartIcon className="h-3.5 w-3.5" />
-                      <span>{busyId === person.user_id ? "…" : "Like"}</span>
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+              );
+            })}
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-950/85 px-3 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md shadow-lg">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            {loading ? "Loading map…" : `${profiles.length} on map · Tap a photo`}
+          </div>
+        </div>
+
+        {/* Bottom-right zoom controls */}
+        <div
+          data-map-control="true"
+          className="absolute bottom-3 right-3 z-20 flex flex-col overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/85 backdrop-blur-md shadow-lg"
+        >
+          <button
+            type="button"
+            onClick={() => adjustZoom(1)}
+            disabled={view.zoom >= MAX_ZOOM}
+            aria-label="Zoom in"
+            className="flex h-9 w-9 items-center justify-center border-b border-zinc-800 text-base font-bold text-white transition hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustZoom(-1)}
+            disabled={view.zoom <= MIN_ZOOM}
+            aria-label="Zoom out"
+            className="flex h-9 w-9 items-center justify-center text-base font-bold text-white transition hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+          >
+            −
+          </button>
+        </div>
+
+        {/* Minimal map attribution */}
+        <div className="pointer-events-none absolute bottom-2 left-3 z-20 rounded bg-zinc-950/60 px-1.5 py-0.5 text-[9px] text-zinc-400">
+          © OpenStreetMap · CARTO
+        </div>
+
+        {/* Empty state overlay only if zero profiles exist */}
+        {!loading && profiles.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+            <div className="rounded-2xl border border-zinc-700/80 bg-zinc-950/85 px-5 py-4 text-center backdrop-blur-md">
+              <p className="text-sm font-semibold text-white">No profiles on the map yet</p>
+              <p className="mt-1 text-xs text-zinc-400">
+                New students nearby will appear here automatically.
+              </p>
+            </div>
+          </div>
         )}
       </div>
 
+      {/* Tap any photo bubble to inspect full profile & like */}
       <DatingProfileModal
         person={inspecting}
         me={me}
