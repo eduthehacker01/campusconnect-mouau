@@ -159,49 +159,6 @@ function ChatAvatar({ url, name, sizeClass = "h-11 w-11" }) {
       className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30`}
     >
       {initials((name || "?").replace(/^@/, ""))}
-      {reportModalOpen && currentConversation && (
-        <ReportUserModal
-          targetName={currentConversation.name}
-          onClose={() => setReportModalOpen(false)}
-          onSubmit={async ({ reason, details }) => {
-            const { error } = await reportChatUser({
-              reporterId: user?.id,
-              targetUsername: currentConversation.username,
-              targetName: currentConversation.name,
-              reason,
-              details,
-            });
-            if (error) {
-              showToast(error);
-              return { error };
-            }
-            const convMsgs = currentConversation.messages || [];
-            if (user?.id && convMsgs.length > 0) {
-              const idsToHide = convMsgs.map((m) => m.id).filter(Boolean);
-              setHiddenMsgIds((prev) => {
-                const next = new Set(prev);
-                idsToHide.forEach((id) => next.add(id));
-                try {
-                  window.localStorage.setItem(
-                    `mouau_hidden_msgs_${user.id}`,
-                    JSON.stringify(Array.from(next))
-                  );
-                } catch {}
-                return next;
-              });
-              Promise.allSettled(
-                convMsgs.map((m) =>
-                  deleteMessageForMe(m.id, user.id, m.sender_id === user.id)
-                )
-              );
-            }
-            setActivePeer(null);
-            setReportModalOpen(false);
-            showToast("Report submitted. User removed from your chats.");
-            return {};
-          }}
-        />
-      )}
     </div>
   );
 }
