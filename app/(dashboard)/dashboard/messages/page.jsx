@@ -876,17 +876,18 @@ function MessagesContent() {
   };
 
   const handleSendCameraItems = async (items, captionText) => {
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      await sendAttachment({
-        blob: it.file,
-        name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
-        kind: it.kind === "video" ? "video" : "image",
-        viewOnce: Boolean(it.viewOnce),
-        caption: i === 0 ? captionText : "",
-        fallbackExt: it.kind === "video" ? "mp4" : "jpg",
-      });
-    }
+    await Promise.all(
+      items.map((it, i) =>
+        sendAttachment({
+          blob: it.file,
+          name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
+          kind: it.kind === "video" ? "video" : "image",
+          viewOnce: Boolean(it.viewOnce),
+          caption: i === 0 ? captionText : "",
+          fallbackExt: it.kind === "video" ? "mp4" : "jpg",
+        })
+      )
+    );
   };
 
   /* ---------- photos, files and voice notes ---------- */

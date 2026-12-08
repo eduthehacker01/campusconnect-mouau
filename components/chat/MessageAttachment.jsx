@@ -253,9 +253,170 @@ function ViewOnceIcon({ opened = false, className = "h-4 w-4" }) {
   );
 }
 
+/* --------------------- Fullscreen WhatsApp-Style Video --------------------- */
+function FullscreenVideoModal({ src, label, onClose }) {
+  const videoRef = useRef(null);
+  const [playing, setPlaying] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [speed, setSpeed] = useState(1);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const togglePlay = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+      setPlaying(true);
+    } else {
+      el.pause();
+      setPlaying(false);
+    }
+  };
+
+  const handleSeek = (e) => {
+    const next = Number(e.target.value);
+    if (videoRef.current && Number.isFinite(next)) {
+      videoRef.current.currentTime = next;
+      setCurrentTime(next);
+    }
+  };
+
+  const cycleSpeed = () => {
+    const speeds = [1, 1.5, 2];
+    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    setSpeed(next);
+    if (videoRef.current) videoRef.current.playbackRate = next;
+  };
+
+  const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Video player"
+      className="fixed inset-0 z-[95] flex flex-col bg-black select-none"
+    >
+      {/* Top Bar */}
+      <div className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-b from-black/80 to-transparent px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close video"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-white">
+              {label || "Video"}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close video"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Main Video Canvas */}
+      <div
+        onClick={togglePlay}
+        className="relative flex min-h-0 flex-1 cursor-pointer items-center justify-center overflow-hidden"
+      >
+        <video
+          ref={videoRef}
+          src={src}
+          autoPlay
+          playsInline
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d)) setDuration(d);
+          }}
+          onTimeUpdate={(e) => {
+            setCurrentTime(e.currentTarget.currentTime || 0);
+          }}
+          className="max-h-full max-w-full object-contain"
+        />
+        {!playing && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white shadow-xl backdrop-blur-sm">
+              <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1.5px]" fill="currentColor">
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Scrubber Controls */}
+      <div
+        className="flex shrink-0 items-center gap-3 bg-gradient-to-t from-black/85 to-transparent px-4 pb-5 pt-3"
+        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+      >
+        <span className="w-10 shrink-0 text-[11px] font-medium tabular-nums text-white/90">
+          {formatDuration(currentTime)}
+        </span>
+        <div className="relative flex flex-1 items-center">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-white/30">
+            <div
+              style={{ width: `${pct}%` }}
+              className="h-full rounded-full bg-emerald-400"
+            />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={currentTime}
+            onChange={handleSeek}
+            aria-label="Video progress"
+            className="absolute inset-0 h-5 w-full cursor-pointer opacity-0"
+          />
+          <span
+            style={{ left: `calc(${pct}% - 7px)` }}
+            className="pointer-events-none absolute h-3.5 w-3.5 rounded-full bg-emerald-400 shadow"
+          />
+        </div>
+        <span className="w-10 shrink-0 text-right text-[11px] font-medium tabular-nums text-white/90">
+          {formatDuration(duration)}
+        </span>
+        <button
+          type="button"
+          onClick={cycleSpeed}
+          aria-label="Playback speed"
+          className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white transition hover:bg-white/25"
+        >
+          {speed.toFixed(1)}x
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* -------------------------- Main Attachment View ------------------------- */
 export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   const [lightbox, setLightbox] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const [viewingOnce, setViewingOnce] = useState(false);
 
   if (!msg?.attachment_url) return null;
@@ -400,15 +561,36 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   /* ---------- Video ---------- */
   if (isVideoAttachment) {
     return (
-      <div className="-mx-1.5 -mt-0.5 mb-1 overflow-hidden rounded-xl bg-black">
-        <video
-          src={msg.attachment_url}
-          controls
-          playsInline
-          preload="metadata"
-          className="max-h-72 w-full min-w-[200px] rounded-xl object-contain"
-        />
-      </div>
+      <>
+        <button
+          type="button"
+          onClick={() => setVideoOpen(true)}
+          aria-label="Play video full screen"
+          className="group relative -mx-1.5 -mt-0.5 mb-1 block w-[calc(100%+0.75rem)] overflow-hidden rounded-xl bg-black text-left"
+        >
+          <video
+            src={msg.attachment_url}
+            playsInline
+            muted
+            preload="metadata"
+            className="max-h-72 w-full min-w-[200px] rounded-xl object-contain"
+          />
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm transition group-hover:scale-105">
+              <svg viewBox="0 0 24 24" className="h-5 w-5 translate-x-[1px]" fill="currentColor">
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+            </span>
+          </span>
+        </button>
+        {videoOpen && (
+          <FullscreenVideoModal
+            src={msg.attachment_url}
+            label={isMe ? "You" : msg.sender_name || "Video"}
+            onClose={() => setVideoOpen(false)}
+          />
+        )}
+      </>
     );
   }
 
