@@ -79,7 +79,7 @@ function DatingTopBar({
               MOUAU Dating
             </span>
             <span className="block text-[10px] font-medium text-rose-300">
-              18+ · Umudike
+              18+
             </span>
           </div>
         </button>
