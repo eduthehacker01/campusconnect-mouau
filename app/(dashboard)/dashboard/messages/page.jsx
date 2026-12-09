@@ -28,6 +28,7 @@ import {
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
 import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
+import { ForwardModal } from "@/components/chat/ForwardModal";
 import { ReportUserModal } from "@/components/ui/ReportUserModal";
 import {
   resolveUserIdByUsername,
@@ -189,6 +190,8 @@ function MessagesContent() {
   const [blockedUsernames, setBlockedUsernames] = useState(() => new Set());
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [selectedMsgIds, setSelectedMsgIds] = useState(() => new Set());
+  const [forwardItems, setForwardItems] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -245,6 +248,11 @@ function MessagesContent() {
     holdTimer: null,
   });
   const menuOpenedAtRef = useRef(0);
+
+  // Clear multi-select when switching conversations
+  useEffect(() => {
+    setSelectedMsgIds(new Set());
+  }, [activePeer?.username]);
 
   // Lock body scroll on mobile while inside an active chat so only the thread scrolls
   useEffect(() => {
@@ -1121,6 +1129,140 @@ function MessagesContent() {
     }
   };
 
+  const selectionMode = selectedMsgIds.size > 0;
+  const selectedMessages = useMemo(() => {
+    if (!currentConversation || selectedMsgIds.size === 0) return [];
+    return (currentConversation.messages || []).filter((m) =>
+      selectedMsgIds.has(m.id)
+    );
+  }, [currentConversation, selectedMsgIds]);
+
+  const canBulkForward = selectedMessages.some(
+    (m) =>
+      !m.is_deleted &&
+      m.body !== "🚫 This message was deleted" &&
+      !m.is_view_once
+  );
+
+  const canBulkDeleteEveryone =
+    selectedMessages.length > 0 &&
+    selectedMessages.every(
+      (m) =>
+        m.sender_id === user?.id &&
+        !m.is_deleted &&
+        m.body !== "🚫 This message was deleted"
+    );
+
+  const toggleSelectMsg = (msgId) => {
+    setSelectedMsgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(msgId)) next.delete(msgId);
+      else next.add(msgId);
+      return next;
+    });
+  };
+
+  const handleBulkDeleteForMe = async () => {
+    if (!user?.id || selectedMessages.length === 0) return;
+    const targets = [...selectedMessages];
+    const ids = targets.map((m) => m.id).filter(Boolean);
+    setHiddenMsgIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.add(id));
+      try {
+        window.localStorage.setItem(
+          `mouau_hidden_msgs_${user.id}`,
+          JSON.stringify(Array.from(next))
+        );
+      } catch {}
+      return next;
+    });
+    setSelectedMsgIds(new Set());
+    await Promise.allSettled(
+      targets.map((m) =>
+        deleteMessageForMe(m.id, user.id, m.sender_id === user.id)
+      )
+    );
+    showToast(`Deleted ${targets.length} message${targets.length > 1 ? "s" : ""} for you`);
+  };
+
+  const handleBulkDeleteForEveryone = async () => {
+    if (!user?.id || selectedMessages.length === 0) return;
+    const targets = [...selectedMessages];
+    setSelectedMsgIds(new Set());
+    const results = await Promise.allSettled(
+      targets.map((m) => deleteMessageForEveryone(m.id, user.id))
+    );
+    const updatedIds = new Set();
+    results.forEach((res, idx) => {
+      if (res.status === "fulfilled" && !res.value?.error) {
+        updatedIds.add(targets[idx].id);
+      }
+    });
+    if (updatedIds.size > 0) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          updatedIds.has(m.id)
+            ? {
+                ...m,
+                body: "🚫 This message was deleted",
+                is_deleted: true,
+                attachment_url: null,
+                attachment_type: null,
+                attachment_name: null,
+              }
+            : m
+        )
+      );
+      showToast(
+        `Deleted ${updatedIds.size} message${updatedIds.size > 1 ? "s" : ""} for everyone`
+      );
+    } else {
+      showToast("Could not delete selected messages for everyone.");
+    }
+  };
+
+  const handleForwardConfirm = async (chosenTargets) => {
+    if (!user?.id || !forwardItems?.length || !chosenTargets?.length) return;
+    const senderName =
+      profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
+    const senderUsername =
+      profile?.username || user?.user_metadata?.username || null;
+    const validItems = forwardItems.filter(
+      (m) =>
+        !m.is_deleted &&
+        m.body !== "🚫 This message was deleted" &&
+        !m.is_view_once
+    );
+    for (const target of chosenTargets) {
+      for (const item of validItems) {
+        await sendDirectMessage({
+          senderId: user.id,
+          senderName,
+          senderUsername,
+          recipientUsername: target.username,
+          recipientName: target.name || `@${target.username}`,
+          body: item.body || "",
+          attachment: item.attachment_url
+            ? {
+                url: item.attachment_url,
+                type: item.attachment_type || "file",
+                name: item.attachment_name || null,
+                duration: item.attachment_duration || null,
+                viewOnce: false,
+              }
+            : null,
+        });
+      }
+    }
+    setForwardItems(null);
+    setSelectedMsgIds(new Set());
+    loadMessages();
+    showToast(
+      `Forwarded to ${chosenTargets.length} chat${chosenTargets.length > 1 ? "s" : ""}`
+    );
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -1490,7 +1632,51 @@ function MessagesContent() {
         >
           {currentConversation ? (
             <>
-              {/* WhatsApp-Style Chat Header with Call, Video & Profile Icons */}
+              {/* WhatsApp-Style Chat Header (or Bulk Selection Bar) */}
+              {selectionMode ? (
+                <div className="flex items-center justify-between gap-2 border-b border-brand-500/30 bg-forest-900/95 px-3 py-2.5 sm:px-4">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMsgIds(new Set())}
+                      aria-label="Cancel selection"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <CloseIcon className="h-4 w-4" />
+                    </button>
+                    <span className="text-sm font-semibold text-white">
+                      {selectedMsgIds.size} selected
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {canBulkForward && (
+                      <button
+                        type="button"
+                        onClick={() => setForwardItems(selectedMessages)}
+                        className="rounded-xl bg-brand-600/20 px-3 py-1.5 text-xs font-semibold text-brand-200 ring-1 ring-inset ring-brand-500/40 hover:bg-brand-600/30"
+                      >
+                        ↪ Forward
+                      </button>
+                    )}
+                    {canBulkDeleteEveryone && (
+                      <button
+                        type="button"
+                        onClick={handleBulkDeleteForEveryone}
+                        className="rounded-xl bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-300 ring-1 ring-inset ring-rose-500/35 hover:bg-rose-500/25"
+                      >
+                        Delete all
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleBulkDeleteForMe}
+                      className="rounded-xl bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.14]"
+                    >
+                      Delete for me
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-forest-900/95 px-3 py-2.5 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <button
@@ -1666,6 +1852,7 @@ function MessagesContent() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Contextual Listing / Service Enquiry Card */}
               {enquiryContext && (
@@ -1770,6 +1957,32 @@ function MessagesContent() {
                             <span>Reply</span>
                           </button>
                         )}
+                        {!isDeleted && !isMissedCall && !msg.is_view_once && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setForwardItems([msg]);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                          >
+                            <span>↪</span>
+                            <span>Forward</span>
+                          </button>
+                        )}
+                        {!msg._optimistic && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              toggleSelectMsg(msg.id);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                          >
+                            <span>☑</span>
+                            <span>Select</span>
+                          </button>
+                        )}
                         {canCopy && (
                           <button
                             type="button"
@@ -1826,20 +2039,44 @@ function MessagesContent() {
                         )}
 
                         <div
-                          onPointerDown={(e) => handleBubblePointerDown(e, msg, canReply)}
+                          onClick={(e) => {
+                            if (selectionMode && !msg._optimistic) {
+                              e.stopPropagation();
+                              toggleSelectMsg(msg.id);
+                            }
+                          }}
+                          onPointerDown={(e) => {
+                            if (selectionMode) return;
+                            handleBubblePointerDown(e, msg, canReply);
+                          }}
                           onPointerMove={handleBubblePointerMove}
                           onPointerUp={handleBubblePointerEnd}
                           onPointerCancel={handleBubblePointerEnd}
                           onContextMenu={(e) => {
-                            if (msg._optimistic) return;
+                            if (msg._optimistic || selectionMode) return;
                             e.preventDefault();
                             openActionsMenu(msg.id);
                           }}
                           style={{ touchAction: "pan-y" }}
-                          className={`group relative flex select-none items-end gap-1.5 ${
-                            isMe ? "justify-end" : "justify-start"
-                          }`}
+                          className={`group relative flex select-none items-end gap-1.5 rounded-xl transition ${
+                            selectionMode ? "cursor-pointer px-1.5 py-1" : ""
+                          } ${
+                            selectedMsgIds.has(msg.id)
+                              ? "bg-brand-600/20 ring-1 ring-brand-500/40"
+                              : ""
+                          } ${isMe ? "justify-end" : "justify-start"}`}
                         >
+                          {selectionMode && !msg._optimistic && (
+                            <span
+                              className={`mr-1 flex h-5 w-5 shrink-0 items-center justify-center self-center rounded-full border text-[10px] font-bold transition ${
+                                selectedMsgIds.has(msg.id)
+                                  ? "border-brand-400 bg-brand-600 text-white"
+                                  : "border-white/30 bg-black/20 text-transparent"
+                              }`}
+                            >
+                              ✓
+                            </span>
+                          )}
                           {/* Swipe-Right Reply Visual Cue */}
                           {swipeOffset > 6 && (
                             <div
@@ -2533,6 +2770,23 @@ function MessagesContent() {
             </div>
           </div>
         </div>
+      )}
+      {forwardItems && (
+        <ForwardModal
+          items={forwardItems}
+          targets={conversations
+            .filter((c) => !c.isSelf)
+            .map((c) => ({
+              key: c.username.toLowerCase(),
+              username: c.username,
+              name: c.name,
+              avatar_url: avatarMap[c.username?.toLowerCase()]?.avatar_url || null,
+            }))}
+          allowCustomUsername
+          accent="brand"
+          onClose={() => setForwardItems(null)}
+          onConfirm={handleForwardConfirm}
+        />
       )}
       {reportModalOpen && currentConversation && (
         <ReportUserModal

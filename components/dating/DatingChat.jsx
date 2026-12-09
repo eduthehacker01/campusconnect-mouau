@@ -10,6 +10,7 @@ import {
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
 import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
+import { ForwardModal } from "@/components/chat/ForwardModal";
 import { ReportUserModal } from "@/components/ui/ReportUserModal";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import {
@@ -128,6 +129,9 @@ export function DatingChat({
   const [openMenuId, setOpenMenuId] = useState(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState(null);
   const [hiddenMsgIds, setHiddenMsgIds] = useState(() => new Set());
+  const [selectedMsgIds, setSelectedMsgIds] = useState(() => new Set());
+  const [forwardItems, setForwardItems] = useState(null);
+  const [forwardTargets, setForwardTargets] = useState([]);
   const [swipeState, setSwipeState] = useState({ id: null, offset: 0 });
 
   const [showScrollDown, setShowScrollDown] = useState(false);
@@ -767,9 +771,187 @@ export function DatingChat({
     showToast?.(`Blocked ${peer.display_name}. You can unblock anytime.`);
   };
 
+  useEffect(() => {
+    setSelectedMsgIds(new Set());
+  }, [peer?.user_id]);
+
+  useEffect(() => {
+    if (!forwardItems || !userId) return;
+    fetchDatingChatsSummary(userId).then((rows) => {
+      setForwardTargets(
+        (rows || []).map((r) => ({
+          key: r.user_id,
+          id: r.user_id,
+          name: r.display_name,
+          avatar_url: r.photo_url || null,
+        }))
+      );
+    });
+  }, [forwardItems, userId]);
+
+  const selectionMode = selectedMsgIds.size > 0;
+  const selectedMessages = useMemo(
+    () => visibleMessages.filter((m) => selectedMsgIds.has(m.id)),
+    [visibleMessages, selectedMsgIds]
+  );
+
+  const canBulkForward = selectedMessages.some(
+    (m) => !m.is_deleted && m.body !== DELETED_TEXT && !m.is_view_once
+  );
+
+  const canBulkDeleteEveryone =
+    selectedMessages.length > 0 &&
+    selectedMessages.every(
+      (m) => m.sender_id === userId && !m.is_deleted && m.body !== DELETED_TEXT
+    );
+
+  const toggleSelectMsg = (msgId) => {
+    setSelectedMsgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(msgId)) next.delete(msgId);
+      else next.add(msgId);
+      return next;
+    });
+  };
+
+  const handleBulkDeleteForMe = async () => {
+    if (!userId || selectedMessages.length === 0) return;
+    const targets = [...selectedMessages];
+    const ids = targets.map((m) => m.id).filter(Boolean);
+    setHiddenMsgIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.add(id));
+      try {
+        window.localStorage.setItem(
+          `mouau_hidden_dating_msgs_${userId}`,
+          JSON.stringify(Array.from(next))
+        );
+      } catch {}
+      return next;
+    });
+    setSelectedMsgIds(new Set());
+    await Promise.allSettled(
+      targets.map((m) =>
+        deleteDatingMessageForMe(m.id, userId, m.sender_id === userId)
+      )
+    );
+    showToast?.(`Deleted ${targets.length} message${targets.length > 1 ? "s" : ""} for you`);
+  };
+
+  const handleBulkDeleteForEveryone = async () => {
+    if (!userId || selectedMessages.length === 0) return;
+    const targets = [...selectedMessages];
+    setSelectedMsgIds(new Set());
+    const results = await Promise.allSettled(
+      targets.map((m) => deleteDatingMessageForEveryone(m.id, userId))
+    );
+    const updatedIds = new Set();
+    results.forEach((res, idx) => {
+      if (res.status === "fulfilled" && !res.value?.error) {
+        updatedIds.add(targets[idx].id);
+      }
+    });
+    if (updatedIds.size > 0) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          updatedIds.has(m.id)
+            ? {
+                ...m,
+                body: DELETED_TEXT,
+                is_deleted: true,
+                attachment_url: null,
+                attachment_type: null,
+                attachment_name: null,
+              }
+            : m
+        )
+      );
+      showToast?.(
+        `Deleted ${updatedIds.size} message${updatedIds.size > 1 ? "s" : ""} for everyone`
+      );
+    } else {
+      showToast?.("Could not delete selected messages for everyone.");
+    }
+  };
+
+  const handleForwardConfirm = async (chosenTargets) => {
+    if (!userId || !forwardItems?.length || !chosenTargets?.length) return;
+    const validItems = forwardItems.filter(
+      (m) => !m.is_deleted && m.body !== DELETED_TEXT && !m.is_view_once
+    );
+    for (const target of chosenTargets) {
+      for (const item of validItems) {
+        await sendDatingMessage(
+          userId,
+          target.id,
+          item.body || "",
+          null,
+          item.attachment_url
+            ? {
+                url: item.attachment_url,
+                type: item.attachment_type || "file",
+                name: item.attachment_name || null,
+                duration: item.attachment_duration || null,
+                viewOnce: false,
+              }
+            : null
+        );
+      }
+    }
+    setForwardItems(null);
+    setSelectedMsgIds(new Set());
+    showToast?.(
+      `Forwarded to ${chosenTargets.length} match${chosenTargets.length > 1 ? "es" : ""}`
+    );
+  };
+
   return (
     <div className="fixed inset-x-0 bottom-0 top-[57px] z-40 flex flex-col overflow-hidden bg-forest-950 sm:static sm:inset-auto sm:z-auto sm:mx-auto sm:h-[calc(100dvh-10rem)] sm:min-h-[540px] sm:max-h-[820px] sm:w-full sm:max-w-5xl sm:rounded-2xl sm:border sm:border-rose-400/20 sm:shadow-2xl">
-      {/* Dating Chat Header */}
+      {/* Dating Chat Header (or Bulk Selection Bar) */}
+      {selectionMode ? (
+        <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-rose-400/30 bg-gradient-to-r from-forest-900 via-forest-900 to-rose-950/40 px-3.5 py-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSelectedMsgIds(new Set())}
+              aria-label="Cancel selection"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-300 hover:bg-white/[0.08] hover:text-white"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+            <span className="text-sm font-semibold text-white">
+              {selectedMsgIds.size} selected
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {canBulkForward && (
+              <button
+                type="button"
+                onClick={() => setForwardItems(selectedMessages)}
+                className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-400/40 hover:bg-rose-500/30"
+              >
+                ↪ Forward
+              </button>
+            )}
+            {canBulkDeleteEveryone && (
+              <button
+                type="button"
+                onClick={handleBulkDeleteForEveryone}
+                className="rounded-xl bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-300 ring-1 ring-inset ring-rose-500/35 hover:bg-rose-500/25"
+              >
+                Delete all
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleBulkDeleteForMe}
+              className="rounded-xl bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.14]"
+            >
+              Delete for me
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-gradient-to-r from-forest-900 via-forest-900 to-rose-950/40 px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
@@ -924,6 +1106,7 @@ export function DatingChat({
           </div>
         </div>
       </div>
+      )}
 
       {/* Messages Thread (only this section scrolls) */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -993,20 +1176,44 @@ export function DatingChat({
 
                 <div
                   id={`dating-msg-${msg.id}`}
-                  onPointerDown={(e) => handlePointerDown(e, msg, canReply)}
+                  onClick={(e) => {
+                    if (selectionMode && !msg._optimistic) {
+                      e.stopPropagation();
+                      toggleSelectMsg(msg.id);
+                    }
+                  }}
+                  onPointerDown={(e) => {
+                    if (selectionMode) return;
+                    handlePointerDown(e, msg, canReply);
+                  }}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerEnd}
                   onPointerCancel={handlePointerEnd}
                   onContextMenu={(e) => {
-                    if (msg._optimistic) return;
+                    if (msg._optimistic || selectionMode) return;
                     e.preventDefault();
                     openActionsMenu(msg.id);
                   }}
                   style={{ touchAction: "pan-y" }}
-                  className={`group relative flex select-none items-end gap-1.5 ${
-                    isMe ? "justify-end" : "justify-start"
-                  }`}
+                  className={`group relative flex select-none items-end gap-1.5 rounded-xl transition ${
+                    selectionMode ? "cursor-pointer px-1.5 py-1" : ""
+                  } ${
+                    selectedMsgIds.has(msg.id)
+                      ? "bg-rose-500/20 ring-1 ring-rose-400/40"
+                      : ""
+                  } ${isMe ? "justify-end" : "justify-start"}`}
                 >
+                  {selectionMode && !msg._optimistic && (
+                    <span
+                      className={`mr-1 flex h-5 w-5 shrink-0 items-center justify-center self-center rounded-full border text-[10px] font-bold transition ${
+                        selectedMsgIds.has(msg.id)
+                          ? "border-rose-400 bg-rose-500 text-white"
+                          : "border-white/30 bg-black/20 text-transparent"
+                      }`}
+                    >
+                      ✓
+                    </span>
+                  )}
                   {swipeOffset > 6 && (
                     <div
                       aria-hidden="true"
@@ -1247,6 +1454,32 @@ export function DatingChat({
                         >
                           <span>↩</span>
                           <span>Reply</span>
+                        </button>
+                      )}
+                      {!isDeleted && !msg.is_view_once && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setForwardItems([msg]);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                        >
+                          <span>↪</span>
+                          <span>Forward</span>
+                        </button>
+                      )}
+                      {!msg._optimistic && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            toggleSelectMsg(msg.id);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
+                        >
+                          <span>☑</span>
+                          <span>Select</span>
                         </button>
                       )}
                       {!isDeleted && (
@@ -1622,6 +1855,17 @@ export function DatingChat({
           onClose={() => setViewingPeer(false)}
           onBlocked={() => setIsBlocked(true)}
           showToast={showToast}
+        />
+      )}
+
+      {forwardItems && (
+        <ForwardModal
+          items={forwardItems}
+          targets={forwardTargets}
+          allowCustomUsername={false}
+          accent="rose"
+          onClose={() => setForwardItems(null)}
+          onConfirm={handleForwardConfirm}
         />
       )}
 
