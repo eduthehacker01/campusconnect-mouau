@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { usePresence } from "@/components/auth/PresenceProvider";
 import { evaluatePasswordStrength, formatMemberSince } from "@/lib/utils/auth";
 import {
   logAccountActivity,
@@ -46,6 +47,7 @@ export default function DashboardAccountPage() {
   const router = useRouter();
   const { user, profile, isEmailVerified, refreshProfile, showToast, signOut } =
     useAuthGate();
+  const { showOnlineStatus, setShowOnlineStatus } = usePresence();
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -529,6 +531,20 @@ export default function DashboardAccountPage() {
             your email are never shown publicly.
           </p>
           <div className="mt-3 space-y-2.5">
+            <ToggleRow
+              id="pref-online-status"
+              label="Show Online Status"
+              description="Show a green active dot on your profile when you are inside the app. Turn this off if you don't want anyone to see when you're online."
+              checked={showOnlineStatus}
+              onChange={(v) => {
+                setShowOnlineStatus(v);
+                showToast(
+                  v
+                    ? "Online status enabled. Members can see when you're active."
+                    : "Online status hidden. You will appear offline."
+                );
+              }}
+            />
             <ToggleRow
               id="pref-public"
               label="Public Profile Visibility"

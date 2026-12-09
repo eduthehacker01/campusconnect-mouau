@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { usePresence } from "@/components/auth/PresenceProvider";
 import {
   fetchDirectMessages,
   sendDirectMessage,
@@ -139,29 +140,36 @@ function formatBubbleTime(iso) {
   });
 }
 
-function ChatAvatar({ url, name, sizeClass = "h-11 w-11" }) {
+function ChatAvatar({ url, name, sizeClass = "h-11 w-11", online = false }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
   }, [url]);
 
-  if (url && !failed) {
-    return (
-      <img
-        src={url}
-        alt={name || "Member avatar"}
-        onError={() => setFailed(true)}
-        className={`${sizeClass} shrink-0 rounded-full object-cover ring-1 ring-brand-500/35`}
-      />
-    );
-  }
-
   return (
-    <div
-      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30`}
-    >
-      {initials((name || "?").replace(/^@/, ""))}
+    <div className="relative shrink-0">
+      {url && !failed ? (
+        <img
+          src={url}
+          alt={name || "Member avatar"}
+          onError={() => setFailed(true)}
+          className={`${sizeClass} rounded-full object-cover ring-1 ring-brand-500/35`}
+        />
+      ) : (
+        <div
+          className={`flex ${sizeClass} items-center justify-center rounded-full bg-brand-600/25 text-xs font-bold text-brand-200 ring-1 ring-brand-500/30`}
+        >
+          {initials((name || "?").replace(/^@/, ""))}
+        </div>
+      )}
+      {online && (
+        <span
+          aria-label="Online"
+          title="Online now"
+          className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-forest-950"
+        />
+      )}
     </div>
   );
 }
@@ -177,6 +185,7 @@ function getPeerKey(msg, currentUserId) {
 function MessagesContent() {
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
+  const { onlineUsernames } = usePresence();
   const { startCall, phase: callPhase } = useCall();
   const recorder = useVoiceRecorder();
   const fileInputRef = useRef(null);
@@ -1369,14 +1378,27 @@ function MessagesContent() {
             )}
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowNewChat((v) => !v)}
-          className="btn-primary px-3.5 py-2"
-        >
-          <PlusIcon className="h-4 w-4" />
-          <span>New Chat</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/account"
+            aria-label="Chat & Privacy Settings"
+            title="Settings (Online Status & Privacy)"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-slate-300 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setShowNewChat((v) => !v)}
+            className="btn-primary px-3.5 py-2"
+          >
+            <PlusIcon className="h-4 w-4" />
+            <span>New Chat</span>
+          </button>
+        </div>
       </div>
 
       {/* 1-tap Background Pop-up Notification Opt-in */}
@@ -1493,6 +1515,7 @@ function MessagesContent() {
                     url={p.avatar_url}
                     name={p.full_name || p.username}
                     sizeClass="h-8 w-8"
+                    online={onlineUsernames.has(normalizeUsername(p.username))}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-white">
@@ -1654,6 +1677,7 @@ function MessagesContent() {
                           url={avatarMap[conv.username?.toLowerCase()]?.avatar_url}
                           name={conv.name}
                           sizeClass="h-11 w-11"
+                          online={!conv.isSelf && onlineUsernames.has(normalizeUsername(conv.username))}
                         />
 
                         <div className="min-w-0 flex-1">
@@ -1814,6 +1838,12 @@ function MessagesContent() {
                             url={activeAvatarUrl}
                             name={currentConversation.name}
                             sizeClass="h-9 w-9"
+                            online={
+                              !currentConversation.isSelf &&
+                              onlineUsernames.has(
+                                normalizeUsername(currentConversation.username)
+                              )
+                            }
                           />
                         </button>
                       );
@@ -1823,6 +1853,12 @@ function MessagesContent() {
                         url={null}
                         name={currentConversation.name}
                         sizeClass="h-9 w-9"
+                        online={
+                          !currentConversation.isSelf &&
+                          onlineUsernames.has(
+                            normalizeUsername(currentConversation.username)
+                          )
+                        }
                       />
                     );
                   })()}
@@ -1831,12 +1867,22 @@ function MessagesContent() {
                     <p className="truncate text-sm font-semibold text-white">
                       {currentConversation.name}
                     </p>
-                    <Link
-                      href={`/people/${currentConversation.username}`}
-                      className="block truncate text-[11px] text-brand-400 hover:underline"
-                    >
-                      @{currentConversation.username}
-                    </Link>
+                    <div className="flex items-center gap-1.5 truncate text-[11px]">
+                      <Link
+                        href={`/people/${currentConversation.username}`}
+                        className="truncate text-brand-400 hover:underline"
+                      >
+                        @{currentConversation.username}
+                      </Link>
+                      {!currentConversation.isSelf &&
+                        onlineUsernames.has(
+                          normalizeUsername(currentConversation.username)
+                        ) && (
+                          <span className="shrink-0 font-medium text-emerald-400">
+                            · Online
+                          </span>
+                        )}
+                    </div>
                   </div>
                 </div>
 
