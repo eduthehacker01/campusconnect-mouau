@@ -211,8 +211,8 @@ export function EventCard({ event }) {
     !coverImage ? mediaList.find((m) => m?.type === "video" && m?.url)?.url : null;
 
   return (
-    <article className="surface-card flex flex-col justify-between overflow-hidden">
-      <div>
+    <article className="surface-card flex h-full flex-col overflow-hidden">
+      <div className="flex-1">
         {coverImage ? (
           <Link href={`/events/${event.slug}`} className="block overflow-hidden border-b border-white/[0.06]">
             <img
@@ -231,7 +231,19 @@ export function EventCard({ event }) {
               className="h-36 w-full object-cover"
             />
           </Link>
-        ) : null}
+        ) : (
+          <Link
+            href={`/events/${event.slug}`}
+            className="flex h-36 w-full flex-col items-center justify-center gap-2 border-b border-white/[0.06] bg-gradient-to-br from-forest-900 via-forest-950 to-brand-950/60 px-4 text-center transition hover:brightness-110"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-500/30 bg-brand-600/15 text-brand-400">
+              <CalendarIcon className="h-5 w-5" />
+            </div>
+            <span className="line-clamp-1 text-[11px] font-medium text-brand-300/80">
+              {event.category}
+            </span>
+          </Link>
+        )}
         <div className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -269,13 +281,15 @@ export function EventCard({ event }) {
         </div>
       </div>
 
-      <div className="flex gap-2 px-5 pb-5">
-        <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
-          Event Details
-        </Link>
-        {!event.is_past && <EventRsvpButton event={event} />}
+      <div className="mt-auto">
+        <div className="flex gap-2 px-5 pb-4">
+          <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
+            Event Details
+          </Link>
+          {!event.is_past && <EventRsvpButton event={event} />}
+        </div>
+        <EventOwnerControls event={event} />
       </div>
-      <EventOwnerControls event={event} />
     </article>
   );
 }

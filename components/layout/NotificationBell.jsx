@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   fetchNotifications,
   markNotificationRead,
@@ -42,7 +43,28 @@ export function NotificationBell() {
     }
     load();
     const interval = setInterval(load, 45000);
-    return () => clearInterval(interval);
+    const supabase = getSupabaseBrowserClient();
+    const channel = supabase
+      ? supabase
+          .channel(`notif:${user.id}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${user.id}`,
+            },
+            () => {
+              load();
+            }
+          )
+          .subscribe()
+      : null;
+    return () => {
+      clearInterval(interval);
+      if (supabase && channel) supabase.removeChannel(channel);
+    };
   }, [isAuthenticated, user?.id, load]);
 
   useEffect(() => {
@@ -115,7 +137,7 @@ export function NotificationBell() {
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
-            className="fixed left-0 top-[61px] z-40 h-[calc(100dvh-61px)] w-screen bg-black/60 sm:hidden"
+            className="fixed inset-x-0 top-[61px] z-40 h-[calc(100dvh-61px)] bg-black/60 sm:hidden"
           />
 
           <div

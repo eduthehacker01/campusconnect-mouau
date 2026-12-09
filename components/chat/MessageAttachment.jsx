@@ -161,7 +161,7 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
-      className="flex min-w-[168px] max-w-[215px] select-none items-center gap-2"
+      className="flex w-full max-w-[215px] select-none items-center gap-2 sm:min-w-[168px]"
     >
       {/* Hidden audio element — no browser controls, no volume bar, no download */}
       <audio
@@ -384,7 +384,7 @@ function FullscreenVideoModal({ src, label, initialDuration, filename, onClose }
       role="dialog"
       aria-modal="true"
       aria-label="Video player"
-      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col bg-black select-none"
+      className="fixed inset-0 z-[9999] flex h-[100dvh] w-full flex-col bg-black select-none"
     >
       {/* Top Bar */}
       <div
@@ -634,7 +634,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
             src={msg.attachment_url}
             alt={msg.attachment_name || "Shared photo"}
             loading="lazy"
-            className="max-h-72 w-full min-w-[160px] object-cover"
+            className="max-h-72 w-full max-w-full object-cover"
           />
         </button>
         {lightbox &&
@@ -644,7 +644,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
               role="dialog"
               aria-label="Photo preview"
               onClick={() => setLightbox(false)}
-              className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen items-center justify-center bg-black/95 p-4"
+              className="fixed inset-0 z-[9999] flex h-[100dvh] w-full items-center justify-center bg-black/95 p-4"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -707,7 +707,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
             playsInline
             muted
             preload="metadata"
-            className="max-h-72 w-full min-w-[200px] rounded-xl object-contain"
+            className="max-h-72 w-full max-w-full rounded-xl object-contain"
           />
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm transition group-hover:scale-105">

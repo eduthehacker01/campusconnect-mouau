@@ -17,6 +17,7 @@ import {
   blockChatUser,
   unblockChatUser,
   reportChatUser,
+  searchPublicProfiles,
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
@@ -222,6 +223,34 @@ function MessagesContent() {
   const [showNewChat, setShowNewChat] = useState(false);
   const [newChatUsername, setNewChatUsername] = useState("");
   const [newChatError, setNewChatError] = useState("");
+  const [newChatResults, setNewChatResults] = useState([]);
+  const [searchingNewChat, setSearchingNewChat] = useState(false);
+
+  useEffect(() => {
+    if (!showNewChat) {
+      setNewChatResults([]);
+      return;
+    }
+    const q = newChatUsername.trim().replace(/^@+/, "");
+    if (q.length < 2) {
+      setNewChatResults([]);
+      setSearchingNewChat(false);
+      return;
+    }
+    let active = true;
+    setSearchingNewChat(true);
+    const timer = setTimeout(() => {
+      searchPublicProfiles(q, 8).then((rows) => {
+        if (!active) return;
+        setNewChatResults(rows);
+        setSearchingNewChat(false);
+      });
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [showNewChat, newChatUsername]);
 
   // Composer state
   const [draft, setDraft] = useState("");
@@ -535,20 +564,47 @@ function MessagesContent() {
     threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [currentConversation?.username, currentConversation?.messages.length]);
 
-  const handleStartNewChat = (e) => {
-    e.preventDefault();
-    setNewChatError("");
-    const clean = normalizeUsername(newChatUsername);
-    if (!clean) {
-      return setNewChatError("Enter a member's username (without @).");
-    }
+  const openNewChatWithUser = (targetUsername, targetName) => {
+    const clean = normalizeUsername(targetUsername);
+    if (!clean) return;
     const isSelf = Boolean(myUsername && clean === myUsername);
     setActivePeer({
       username: clean,
-      name: isSelf ? `${myDisplayName} (You)` : `@${clean}`,
+      name: isSelf ? `${myDisplayName} (You)` : targetName || `@${clean}`,
     });
     setNewChatUsername("");
+    setNewChatResults([]);
     setShowNewChat(false);
+  };
+
+  const handleStartNewChat = async (e) => {
+    e.preventDefault();
+    setNewChatError("");
+    const raw = newChatUsername.trim().replace(/^@+/, "");
+    const clean = normalizeUsername(raw);
+    if (!raw) {
+      return setNewChatError("Enter a member's name or username.");
+    }
+    const exactMatch = newChatResults.find(
+      (p) => normalizeUsername(p.username) === clean
+    );
+    if (exactMatch) {
+      openNewChatWithUser(exactMatch.username, exactMatch.full_name);
+      return;
+    }
+    if (newChatResults.length > 0) {
+      openNewChatWithUser(newChatResults[0].username, newChatResults[0].full_name);
+      return;
+    }
+    const fetched = await searchPublicProfiles(raw, 5);
+    if (fetched.length > 0) {
+      openNewChatWithUser(fetched[0].username, fetched[0].full_name);
+      return;
+    }
+    if (!clean) {
+      return setNewChatError("No member found matching that name.");
+    }
+    openNewChatWithUser(clean, `@${clean}`);
   };
 
   const handleSend = async (e) => {
@@ -1391,44 +1447,86 @@ function MessagesContent() {
 
       {/* Inline New Chat Bar */}
       {showNewChat && (
-        <form
-          onSubmit={handleStartNewChat}
-          className="surface-panel flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center"
-        >
-          <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-              @
-            </span>
-            <input
-              type="text"
-              value={newChatUsername}
-              onChange={(e) => {
-                setNewChatUsername(normalizeUsername(e.target.value));
-                setNewChatError("");
-              }}
-              placeholder="Enter MOUAU member username (e.g. chinedu_dev)"
-              className="w-full rounded-xl border border-white/[0.12] bg-forest-950 py-2 pl-7 pr-3 text-xs text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none"
-              autoFocus
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="submit" className="btn-primary px-4 py-2">
-              Open Chat
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowNewChat(false)}
-              className="btn-ghost px-3 py-2"
-            >
-              Cancel
-            </button>
-          </div>
+        <div className="surface-panel space-y-2.5 p-3.5">
+          <form
+            onSubmit={handleStartNewChat}
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          >
+            <div className="relative flex-1">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={newChatUsername}
+                onChange={(e) => {
+                  setNewChatUsername(e.target.value);
+                  setNewChatError("");
+                }}
+                placeholder="Type a member's name or @username (e.g. Chinedu or eduofdubai)"
+                className="w-full rounded-xl border border-white/[0.12] bg-forest-950 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none"
+                autoFocus
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="submit" className="btn-primary px-4 py-2">
+                Open Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewChat(false)}
+                className="btn-ghost px-3 py-2"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+
           {newChatError && (
-            <p className="w-full text-xs text-rose-300 sm:basis-full">
-              {newChatError}
-            </p>
+            <p className="text-xs text-rose-300">{newChatError}</p>
           )}
-        </form>
+
+          {searchingNewChat && (
+            <p className="text-[11px] text-slate-400">Searching members…</p>
+          )}
+
+          {!searchingNewChat && newChatResults.length > 0 && (
+            <div className="max-h-52 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08] bg-forest-950/90">
+              {newChatResults.map((p) => (
+                <button
+                  key={p.id || p.username}
+                  type="button"
+                  onClick={() => openNewChatWithUser(p.username, p.full_name)}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-white/[0.06]"
+                >
+                  <ChatAvatar
+                    url={p.avatar_url}
+                    name={p.full_name || p.username}
+                    sizeClass="h-8 w-8"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white">
+                      {p.full_name || `@${p.username}`}
+                    </p>
+                    <p className="truncate text-[11px] text-brand-400">
+                      @{p.username}
+                      {p.department ? ` · ${p.department}` : ""}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-medium text-brand-300">
+                    Message →
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!searchingNewChat &&
+            newChatUsername.trim().replace(/^@+/, "").length >= 2 &&
+            newChatResults.length === 0 && (
+              <p className="text-[11px] text-slate-400">
+                No matching members found. Check the spelling or click Open Chat to try anyway.
+              </p>
+            )}
+        </div>
       )}
 
       {/* WhatsApp / Messenger Two-Pane Shell */}
@@ -1896,7 +1994,7 @@ function MessagesContent() {
                     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
                     setShowScrollDown(dist > 160);
                   }}
-                  className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5"
+                  className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4 sm:px-5"
                 >
                 {currentConversation.messages.length === 0 ? (
                   <div className="mx-auto my-10 max-w-xs rounded-2xl border border-white/[0.08] bg-forest-900/90 p-5 text-center">
@@ -2262,7 +2360,7 @@ function MessagesContent() {
                                       );
                                     }
                                     return (
-                                      <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                                      <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[13px] leading-relaxed">
                                         {msg.body}
                                       </p>
                                     );
