@@ -81,6 +81,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/_next/")) return;
 
   // Cache-first only for static app icons/images
   if (url.pathname.startsWith("/icons/") || url.pathname === "/mouau-admin-block.jpg") {
@@ -90,5 +91,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(fetch(request).catch(() => caches.match(request)));
+  event.respondWith(
+    fetch(request).catch(() =>
+      caches.match(request).then((cached) => cached || Response.error())
+    )
+  );
 });

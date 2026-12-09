@@ -287,18 +287,6 @@ function MessagesContent() {
     setSelectedMsgIds(new Set());
   }, [activePeer?.username]);
 
-  // Lock body scroll on mobile while inside an active chat so only the thread scrolls
-  useEffect(() => {
-    if (typeof window === "undefined" || !activePeer) return;
-    if (window.innerWidth < 1024) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prev;
-      };
-    }
-  }, [activePeer]);
-
   // Load per-user "deleted for me" IDs from localStorage
   useEffect(() => {
     if (!user?.id || typeof window === "undefined") return;
