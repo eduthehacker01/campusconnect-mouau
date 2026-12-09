@@ -44,8 +44,10 @@ export function NotificationBell() {
     load();
     const interval = setInterval(load, 45000);
     const supabase = getSupabaseBrowserClient();
-    const channel = supabase
-      ? supabase
+    let channel = null;
+    try {
+      if (supabase) {
+        channel = supabase
           .channel(`notif:${user.id}`)
           .on(
             "postgres_changes",
@@ -59,11 +61,18 @@ export function NotificationBell() {
               load();
             }
           )
-          .subscribe()
-      : null;
+          .subscribe();
+      }
+    } catch {
+      channel = null;
+    }
     return () => {
       clearInterval(interval);
-      if (supabase && channel) supabase.removeChannel(channel);
+      if (supabase && channel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
     };
   }, [isAuthenticated, user?.id, load]);
 

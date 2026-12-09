@@ -31,7 +31,7 @@ export default function GlobalError({ error, reset }) {
   }, [error]);
 
   const handleRetry = () => {
-    if (isChunkLoadError(error) && typeof window !== "undefined") {
+    if (typeof window !== "undefined") {
       window.location.reload();
       return;
     }

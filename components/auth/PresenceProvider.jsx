@@ -66,45 +66,58 @@ export function PresenceProvider({ children }) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
-    const channel = supabase.channel("mouau:presence", {
-      config: { presence: { key: user.id } },
-    });
-    channelRef.current = channel;
-
-    const syncPresence = () => {
-      const state = channel.presenceState();
-      const ids = new Set();
-      const names = new Set();
-      Object.values(state || {}).forEach((entries) => {
-        if (!Array.isArray(entries)) return;
-        entries.forEach((entry) => {
-          if (entry?.user_id) ids.add(entry.user_id);
-          const uname = normalizeUsername(entry?.username || "");
-          if (uname) names.add(uname);
-        });
+    let channel = null;
+    try {
+      channel = supabase.channel("mouau:presence", {
+        config: { presence: { key: user.id } },
       });
-      setOnlineUserIds(ids);
-      setOnlineUsernames(names);
-    };
+      channelRef.current = channel;
 
-    channel.on("presence", { event: "sync" }, syncPresence);
-
-    channel.subscribe(async (status) => {
-      if (status === "SUBSCRIBED") {
-        if (showOnlineStatus) {
-          await channel.track({
-            user_id: user.id,
-            username: myUsername,
-            online_at: new Date().toISOString(),
+      const syncPresence = () => {
+        try {
+          const state = channel.presenceState();
+          const ids = new Set();
+          const names = new Set();
+          Object.values(state || {}).forEach((entries) => {
+            if (!Array.isArray(entries)) return;
+            entries.forEach((entry) => {
+              if (entry?.user_id) ids.add(entry.user_id);
+              const uname = normalizeUsername(entry?.username || "");
+              if (uname) names.add(uname);
+            });
           });
+          setOnlineUserIds(ids);
+          setOnlineUsernames(names);
+        } catch {}
+      };
+
+      channel.on("presence", { event: "sync" }, syncPresence);
+
+      channel.subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          try {
+            if (showOnlineStatus) {
+              await channel.track({
+                user_id: user.id,
+                username: myUsername,
+                online_at: new Date().toISOString(),
+              });
+            }
+            syncPresence();
+          } catch {}
         }
-        syncPresence();
-      }
-    });
+      });
+    } catch {
+      channel = null;
+    }
 
     return () => {
       channelRef.current = null;
-      supabase.removeChannel(channel);
+      if (channel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
     };
   }, [isAuthenticated, user?.id, myUsername, showOnlineStatus]);
 
