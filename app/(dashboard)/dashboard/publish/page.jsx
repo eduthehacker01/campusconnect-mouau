@@ -5,10 +5,12 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
+  fetchEventBySlugForEdit,
   publishEventListing,
   publishServiceListing,
   publishAccommodationListing,
   publishLostFoundListing,
+  updateEventListing,
 } from "@/lib/data/publishingClient";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import {
@@ -74,7 +76,8 @@ function PublishHubContent() {
     entryFee: "Free",
     description: "",
   });
-  const [eventMedia, setEventMedia] = useState([]); // [{ id, file, kind: 'image'|'video', previewUrl }]
+  const [eventMedia, setEventMedia] = useState([]); // [{ id, file?, url?, existing?, kind: 'image'|'video', previewUrl }]
+  const [editingEventId, setEditingEventId] = useState(null);
   const eventMediaInputRef = useRef(null);
   const planStatus = getPublishingPlanStatus();
 
@@ -111,6 +114,58 @@ function PublishHubContent() {
       setActiveTab(t);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    const editSlug = searchParams.get("edit");
+    if (!editSlug || !user?.id) return;
+    let active = true;
+    fetchEventBySlugForEdit(editSlug, user.id).then((ev) => {
+      if (!active || !ev) return;
+      setActiveTab("event");
+      setEditingEventId(ev.id);
+      const isPresetCat = EVENT_CATS.slice(0, -1).includes(ev.category);
+      let formattedStart = "";
+      if (ev.starts_at) {
+        const d = new Date(ev.starts_at);
+        if (!Number.isNaN(d.getTime())) {
+          const pad = (n) => String(n).padStart(2, "0");
+          formattedStart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+            d.getDate()
+          )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+      setEventForm({
+        title: ev.title || "",
+        category: isPresetCat ? ev.category : "Other",
+        customCategory: isPresetCat ? "" : ev.category || "",
+        startsAt: formattedStart,
+        dateLabel: ev.date_label || "",
+        venue: ev.venue || "",
+        campusLocation: ev.campus_location || "",
+        entryFee: ev.entry_fee || "Free",
+        description: ev.description || "",
+      });
+      const existingList = Array.isArray(ev.media_urls) && ev.media_urls.length > 0
+        ? ev.media_urls
+        : ev.flyer_url
+        ? [{ url: ev.flyer_url, type: "image" }]
+        : [];
+      setEventMedia(
+        existingList
+          .filter((m) => m?.url)
+          .map((m, idx) => ({
+            id: `existing-${idx}-${Date.now()}`,
+            url: m.url,
+            existing: true,
+            kind: m.type === "video" ? "video" : "image",
+            previewUrl: m.url,
+          }))
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [searchParams, user?.id]);
 
   const displayName =
     profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
@@ -153,7 +208,9 @@ function PublishHubContent() {
   const removeEventMediaItem = (id) => {
     setEventMedia((prev) => {
       const target = prev.find((m) => m.id === id);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      if (target?.previewUrl && !target.existing) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
       return prev.filter((m) => m.id !== id);
     });
   };
@@ -203,7 +260,7 @@ function PublishHubContent() {
       return;
     }
 
-    if (activeTab === "event" || activeTab === "accommodation") {
+    if (!editingEventId && (activeTab === "event" || activeTab === "accommodation")) {
       const feeNgn =
         activeTab === "event" ? EVENT_PUBLISH_FEE_NGN : ACCOMMODATION_PUBLISH_FEE_NGN;
       try {
@@ -225,6 +282,10 @@ function PublishHubContent() {
     if (activeTab === "event") {
       const uploadedMedia = [];
       for (const item of eventMedia) {
+        if (item.existing && item.url) {
+          uploadedMedia.push({ url: item.url, type: item.kind });
+          continue;
+        }
         const { url, error: upErr } = await uploadChatMedia(user.id, item.file, {
           name: item.file.name,
           fallbackExt: item.kind === "video" ? "mp4" : "jpg",
@@ -241,13 +302,23 @@ function PublishHubContent() {
           ? eventForm.customCategory.trim()
           : eventForm.category;
 
-      result = await publishEventListing({
-        userId: user.id,
-        organiserName: displayName,
-        ...eventForm,
-        category: resolvedCategory,
-        mediaItems: uploadedMedia,
-      });
+      if (editingEventId) {
+        result = await updateEventListing({
+          eventId: editingEventId,
+          userId: user.id,
+          ...eventForm,
+          category: resolvedCategory,
+          mediaItems: uploadedMedia,
+        });
+      } else {
+        result = await publishEventListing({
+          userId: user.id,
+          organiserName: displayName,
+          ...eventForm,
+          category: resolvedCategory,
+          mediaItems: uploadedMedia,
+        });
+      }
       href = `/events/${result.item?.slug || ""}`;
     } else if (activeTab === "service") {
       result = await publishServiceListing({
@@ -827,7 +898,11 @@ function PublishHubContent() {
         <div className="flex justify-end border-t border-white/[0.06] pt-4">
           <button type="submit" disabled={submitting} className="btn-primary px-6">
             {submitting
-              ? "Publishing…"
+              ? editingEventId
+                ? "Saving…"
+                : "Publishing…"
+              : editingEventId
+              ? "Save Event Changes"
               : !planStatus.isFreePromoActive &&
                 (activeTab === "event" || activeTab === "accommodation")
               ? `Pay ₦${(activeTab === "event"

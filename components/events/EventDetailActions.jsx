@@ -145,6 +145,15 @@ export function EventDetailActions({ event }) {
             View in My Events →
           </Link>
         )}
+
+        {user?.id && event?.organiser_id === user.id && (
+          <Link
+            href={`/dashboard/publish?type=event&edit=${encodeURIComponent(event.slug)}`}
+            className="btn-secondary w-full border-brand-500/40 text-brand-200"
+          >
+            Edit This Event
+          </Link>
+        )}
       </div>
     </div>
   );
