@@ -54,8 +54,9 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode,
-          width: { ideal: mode === "video" ? 640 : 1280 },
-          height: { ideal: mode === "video" ? 480 : 720 },
+          width: { ideal: mode === "video" ? 1280 : 1920 },
+          height: { ideal: mode === "video" ? 720 : 1080 },
+          frameRate: { ideal: 30 },
         },
         audio: mode === "video",
       });
@@ -128,7 +129,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
         ]);
       },
       "image/jpeg",
-      0.92
+      0.97
     );
   };
 
@@ -162,8 +163,8 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       try {
         rec = new MediaRecorder(stream, {
           ...(preferredMime ? { mimeType: preferredMime } : {}),
-          videoBitsPerSecond: 750_000,
-          audioBitsPerSecond: 64_000,
+          videoBitsPerSecond: 2_500_000,
+          audioBitsPerSecond: 128_000,
         });
       } catch {
         rec = new MediaRecorder(stream);
