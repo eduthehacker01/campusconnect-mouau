@@ -21,6 +21,7 @@ import {
 } from "@/lib/data/socialClient";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
 import { initials } from "@/lib/utils/format";
+import { useMobileChatViewport } from "@/lib/hooks/useMobileChatViewport";
 import { useCall } from "@/components/calls/CallProvider";
 import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
 import {
@@ -207,6 +208,9 @@ function MessagesContent() {
       name: searchParams.get("name") || `@${to}`,
     };
   });
+
+  const { style: mobileChatStyle, syncViewport: syncMobileChatViewport } =
+    useMobileChatViewport(Boolean(activePeer), 1024);
 
   // Incoming listing/service enquiry context from URL parameters
   const [enquiryContext, setEnquiryContext] = useState(() => {
@@ -1723,9 +1727,10 @@ function MessagesContent() {
 
         {/* RIGHT PANE: Active WhatsApp / Messenger Chat (fixed full-width on mobile, fixed inside viewport on desktop) */}
         <section
+          style={activePeer ? mobileChatStyle : undefined}
           className={`flex flex-col bg-[#060f08] lg:col-span-8 lg:min-h-0 lg:overflow-hidden ${
             activePeer
-              ? "fixed inset-x-0 bottom-[57px] top-[61px] z-30 flex lg:static lg:inset-auto lg:z-auto lg:h-full"
+              ? "fixed inset-x-0 bottom-0 top-0 z-[60] flex lg:static lg:inset-auto lg:z-auto lg:h-full"
               : "hidden lg:flex"
           }`}
         >
@@ -1733,7 +1738,7 @@ function MessagesContent() {
             <>
               {/* WhatsApp-Style Chat Header (or Bulk Selection Bar) */}
               {selectionMode ? (
-                <div className="flex items-center justify-between gap-2 border-b border-brand-500/30 bg-forest-900/95 px-3 py-2.5 sm:px-4">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-500/30 bg-forest-900/95 px-3 py-2.5 sm:px-4">
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
@@ -1776,7 +1781,7 @@ function MessagesContent() {
                   </div>
                 </div>
               ) : (
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-forest-900/95 px-3 py-2.5 sm:px-4">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-forest-900/95 px-3 py-2.5 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
@@ -2679,6 +2684,16 @@ function MessagesContent() {
                     maxLength={1000}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
+                    onFocus={() => {
+                      syncMobileChatViewport();
+                      setTimeout(() => {
+                        syncMobileChatViewport();
+                        if (threadListRef.current) {
+                          threadListRef.current.scrollTop =
+                            threadListRef.current.scrollHeight;
+                        }
+                      }, 180);
+                    }}
                     onKeyDown={handleKeyDown}
                     placeholder="Message"
                     className="max-h-24 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-xs text-white placeholder-slate-400 focus:outline-none sm:text-sm"

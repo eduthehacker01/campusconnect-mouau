@@ -30,6 +30,7 @@ import {
 } from "@/lib/data/datingClient";
 import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
 import { initials } from "@/lib/utils/format";
+import { useMobileChatViewport } from "@/lib/hooks/useMobileChatViewport";
 import {
   CloseIcon,
   EyeIcon,
@@ -150,17 +151,8 @@ export function DatingChat({
     holdTimer: null,
   });
 
-  // Lock body scroll on mobile while Dating Chat is open so only the thread scrolls
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.innerWidth < 640) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prev;
-      };
-    }
-  }, []);
+  const { style: mobileChatStyle, syncViewport: syncMobileChatViewport } =
+    useMobileChatViewport(true, 640);
 
   useEffect(() => {
     if (!userId || typeof window === "undefined") return;
@@ -907,7 +899,10 @@ export function DatingChat({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-[57px] z-40 flex flex-col overflow-hidden bg-forest-950 sm:static sm:inset-auto sm:z-auto sm:mx-auto sm:h-[calc(100dvh-10rem)] sm:min-h-[540px] sm:max-h-[820px] sm:w-full sm:max-w-5xl sm:rounded-2xl sm:border sm:border-rose-400/20 sm:shadow-2xl">
+    <div
+      style={mobileChatStyle}
+      className="fixed inset-x-0 bottom-0 top-0 z-[60] flex flex-col overflow-hidden bg-forest-950 sm:static sm:inset-auto sm:z-auto sm:mx-auto sm:h-[calc(100dvh-10rem)] sm:min-h-[540px] sm:max-h-[820px] sm:w-full sm:max-w-5xl sm:rounded-2xl sm:border sm:border-rose-400/20 sm:shadow-2xl"
+    >
       {/* Dating Chat Header (or Bulk Selection Bar) */}
       {selectionMode ? (
         <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-rose-400/30 bg-gradient-to-r from-forest-900 via-forest-900 to-rose-950/40 px-3.5 py-3">
@@ -1733,6 +1728,13 @@ export function DatingChat({
             maxLength={1500}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onFocus={() => {
+              syncMobileChatViewport();
+              setTimeout(() => {
+                syncMobileChatViewport();
+                endRef.current?.scrollIntoView({ behavior: "auto" });
+              }, 180);
+            }}
             onKeyDown={handleKeyDown}
             placeholder={pendingPhoto ? "Add a caption…" : `Message ${peer.display_name}…`}
             className="max-h-24 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-xs text-white placeholder-slate-400 focus:outline-none sm:text-sm"
