@@ -1,15 +1,23 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
+  fetchEventBySlugForEdit,
   publishEventListing,
   publishServiceListing,
   publishAccommodationListing,
   publishLostFoundListing,
+  updateEventListing,
 } from "@/lib/data/publishingClient";
+import { uploadChatMedia } from "@/lib/data/chatMediaClient";
+import {
+  ACCOMMODATION_PUBLISH_FEE_NGN,
+  EVENT_PUBLISH_FEE_NGN,
+  getPublishingPlanStatus,
+} from "@/lib/constants/publishingPlan";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
@@ -26,7 +34,9 @@ const EVENT_CATS = [
   "Tech Conference",
   "Departmental Event",
   "Fellowship & Faith",
+  "Other",
 ];
+const MAX_EVENT_VIDEOS = 4;
 const SERVICE_CATS = [
   "Website Development",
   "Laundry",
@@ -58,13 +68,18 @@ function PublishHubContent() {
   const [eventForm, setEventForm] = useState({
     title: "",
     category: EVENT_CATS[0],
+    customCategory: "",
     startsAt: "",
     dateLabel: "",
     venue: "",
-    campusLocation: USER_LOCATIONS[0],
+    campusLocation: "",
     entryFee: "Free",
     description: "",
   });
+  const [eventMedia, setEventMedia] = useState([]); // [{ id, file?, url?, existing?, kind: 'image'|'video', previewUrl }]
+  const [editingEventId, setEditingEventId] = useState(null);
+  const eventMediaInputRef = useRef(null);
+  const planStatus = getPublishingPlanStatus();
 
   const [serviceForm, setServiceForm] = useState({
     title: "",
@@ -100,9 +115,139 @@ function PublishHubContent() {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    const editSlug = searchParams.get("edit");
+    if (!editSlug || !user?.id) return;
+    let active = true;
+    fetchEventBySlugForEdit(editSlug, user.id).then((ev) => {
+      if (!active || !ev) return;
+      setActiveTab("event");
+      setEditingEventId(ev.id);
+      const isPresetCat = EVENT_CATS.slice(0, -1).includes(ev.category);
+      let formattedStart = "";
+      if (ev.starts_at) {
+        const d = new Date(ev.starts_at);
+        if (!Number.isNaN(d.getTime())) {
+          const pad = (n) => String(n).padStart(2, "0");
+          formattedStart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+            d.getDate()
+          )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+      setEventForm({
+        title: ev.title || "",
+        category: isPresetCat ? ev.category : "Other",
+        customCategory: isPresetCat ? "" : ev.category || "",
+        startsAt: formattedStart,
+        dateLabel: ev.date_label || "",
+        venue: ev.venue || "",
+        campusLocation: ev.campus_location || "",
+        entryFee: ev.entry_fee || "Free",
+        description: ev.description || "",
+      });
+      const existingList = Array.isArray(ev.media_urls) && ev.media_urls.length > 0
+        ? ev.media_urls
+        : ev.flyer_url
+        ? [{ url: ev.flyer_url, type: "image" }]
+        : [];
+      setEventMedia(
+        existingList
+          .filter((m) => m?.url)
+          .map((m, idx) => ({
+            id: `existing-${idx}-${Date.now()}`,
+            url: m.url,
+            existing: true,
+            kind: m.type === "video" ? "video" : "image",
+            previewUrl: m.url,
+          }))
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [searchParams, user?.id]);
+
   const displayName =
     profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
   const isVerified = profile?.kyc_status === "approved";
+
+  const handlePickEventMedia = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const currentVideos = eventMedia.filter((m) => m.kind === "video").length;
+    let addedVideos = 0;
+    const accepted = [];
+
+    for (const file of files) {
+      const isVideo = file.type.startsWith("video/");
+      const isImage = file.type.startsWith("image/");
+      if (!isVideo && !isImage) continue;
+      if (isVideo) {
+        if (currentVideos + addedVideos >= MAX_EVENT_VIDEOS) {
+          setError(`You can upload a maximum of ${MAX_EVENT_VIDEOS} videos per event.`);
+          continue;
+        }
+        addedVideos += 1;
+      }
+      accepted.push({
+        id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        kind: isVideo ? "video" : "image",
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+
+    if (accepted.length > 0) {
+      setError("");
+      setEventMedia((prev) => [...prev, ...accepted]);
+    }
+  };
+
+  const removeEventMediaItem = (id) => {
+    setEventMedia((prev) => {
+      const target = prev.find((m) => m.id === id);
+      if (target?.previewUrl && !target.existing) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((m) => m.id !== id);
+    });
+  };
+
+  const payListingFeeIfRequired = async (feeNgn, label) => {
+    if (planStatus.isFreePromoActive) return { ok: true };
+    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
+    if (!publicKey) {
+      return {
+        ok: false,
+        error: "Your 1-month free plan has ended. Paystack checkout is required to publish.",
+      };
+    }
+    if (!window.PaystackPop) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://js.paystack.co/v1/inline.js";
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("Could not load Paystack."));
+        document.head.appendChild(s);
+      });
+    }
+    return new Promise((resolve) => {
+      const handler = window.PaystackPop.setup({
+        key: publicKey,
+        email: user?.email || "member@mouauconnect.com",
+        amount: feeNgn * 100,
+        currency: "NGN",
+        ref: `CC-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        metadata: { listing_type: label },
+        callback: () => resolve({ ok: true }),
+        onClose: () => resolve({ ok: false, error: "Payment cancelled." }),
+      });
+      handler.openIframe();
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,16 +255,70 @@ function PublishHubContent() {
     setPublishedLink(null);
     if (!user?.id) return;
 
+    if (activeTab === "event" && eventForm.category === "Other" && eventForm.customCategory.trim().length < 2) {
+      setError("Please enter your custom event category.");
+      return;
+    }
+
+    if (!editingEventId && (activeTab === "event" || activeTab === "accommodation")) {
+      const feeNgn =
+        activeTab === "event" ? EVENT_PUBLISH_FEE_NGN : ACCOMMODATION_PUBLISH_FEE_NGN;
+      try {
+        const payRes = await payListingFeeIfRequired(feeNgn, activeTab);
+        if (!payRes.ok) {
+          setError(payRes.error || "Payment is required to publish.");
+          return;
+        }
+      } catch (err) {
+        setError(err?.message || "Payment failed.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     let result = { item: null, error: "Unsupported type" };
     let href = "/";
 
     if (activeTab === "event") {
-      result = await publishEventListing({
-        userId: user.id,
-        organiserName: displayName,
-        ...eventForm,
-      });
+      const uploadedMedia = [];
+      for (const item of eventMedia) {
+        if (item.existing && item.url) {
+          uploadedMedia.push({ url: item.url, type: item.kind });
+          continue;
+        }
+        const { url, error: upErr } = await uploadChatMedia(user.id, item.file, {
+          name: item.file.name,
+          fallbackExt: item.kind === "video" ? "mp4" : "jpg",
+        });
+        if (upErr) {
+          setSubmitting(false);
+          setError(upErr);
+          return;
+        }
+        if (url) uploadedMedia.push({ url, type: item.kind });
+      }
+      const resolvedCategory =
+        eventForm.category === "Other"
+          ? eventForm.customCategory.trim()
+          : eventForm.category;
+
+      if (editingEventId) {
+        result = await updateEventListing({
+          eventId: editingEventId,
+          userId: user.id,
+          ...eventForm,
+          category: resolvedCategory,
+          mediaItems: uploadedMedia,
+        });
+      } else {
+        result = await publishEventListing({
+          userId: user.id,
+          organiserName: displayName,
+          ...eventForm,
+          category: resolvedCategory,
+          mediaItems: uploadedMedia,
+        });
+      }
       href = `/events/${result.item?.slug || ""}`;
     } else if (activeTab === "service") {
       result = await publishServiceListing({
@@ -155,12 +354,16 @@ function PublishHubContent() {
     showToast("Published live on MOUAU Connect!");
 
     if (activeTab === "event") {
+      eventMedia.forEach((m) => m.previewUrl && URL.revokeObjectURL(m.previewUrl));
+      setEventMedia([]);
       setEventForm((p) => ({
         ...p,
         title: "",
+        customCategory: "",
         startsAt: "",
         dateLabel: "",
         venue: "",
+        campusLocation: "",
         description: "",
       }));
     } else if (activeTab === "service") {
@@ -222,6 +425,43 @@ function PublishHubContent() {
       )}
 
       <form onSubmit={handleSubmit} className="surface-panel space-y-4 p-6" noValidate>
+        {(activeTab === "event" || activeTab === "accommodation") && (
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              planStatus.isFreePromoActive
+                ? "border-emerald-500/30 bg-emerald-600/10 text-emerald-200"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-200"
+            }`}
+          >
+            {planStatus.isFreePromoActive ? (
+              <p>
+                <strong>Free for {planStatus.freeMonths} Month:</strong> Publish Events &amp;
+                Accommodation for free until{" "}
+                <strong>{planStatus.promoEndDateLabel}</strong> ({planStatus.daysRemaining}{" "}
+                day{planStatus.daysRemaining === 1 ? "" : "s"} left). After 1 month, a ₦
+                {(activeTab === "event"
+                  ? EVENT_PUBLISH_FEE_NGN
+                  : ACCOMMODATION_PUBLISH_FEE_NGN
+                ).toLocaleString()}{" "}
+                publishing fee applies.
+              </p>
+            ) : (
+              <p>
+                Your <strong>1-month free plan</strong> has ended. Publishing{" "}
+                {activeTab === "event" ? "an Event" : "Accommodation"} now costs{" "}
+                <strong>
+                  ₦
+                  {(activeTab === "event"
+                    ? EVENT_PUBLISH_FEE_NGN
+                    : ACCOMMODATION_PUBLISH_FEE_NGN
+                  ).toLocaleString()}
+                </strong>
+                .
+              </p>
+            )}
+          </div>
+        )}
+
         {activeTab === "event" && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -249,6 +489,16 @@ function PublishHubContent() {
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
+                {eventForm.category === "Other" && (
+                  <input
+                    value={eventForm.customCategory}
+                    onChange={(e) =>
+                      setEventForm((p) => ({ ...p, customCategory: e.target.value }))
+                    }
+                    placeholder="Type your custom category (e.g. Sports Tournament)"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -319,15 +569,73 @@ function PublishHubContent() {
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
                 Location
               </label>
-              <select
+              <input
+                type="text"
                 value={eventForm.campusLocation}
                 onChange={(e) => setEventForm((p) => ({ ...p, campusLocation: e.target.value }))}
+                placeholder="Type event location (e.g. MOUAU Main Gate, Umudike)"
                 className={INPUT_CLASS}
-              >
-                {USER_LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc}>{loc}</option>
-                ))}
-              </select>
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Event Photos &amp; Videos (Optional — multiple photos, max 4 videos)
+              </label>
+              <input
+                ref={eventMediaInputRef}
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                onChange={handlePickEventMedia}
+                className="sr-only"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => eventMediaInputRef.current?.click()}
+                  className="btn-secondary px-4 py-2 text-xs"
+                >
+                  + Add Photos or Videos
+                </button>
+                <span className="text-[11px] text-slate-400">
+                  Photos: {eventMedia.filter((m) => m.kind === "image").length} · Videos:{" "}
+                  {eventMedia.filter((m) => m.kind === "video").length}/{MAX_EVENT_VIDEOS}
+                </span>
+              </div>
+              {eventMedia.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                  {eventMedia.map((m) => (
+                    <div
+                      key={m.id}
+                      className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-black"
+                    >
+                      {m.kind === "video" ? (
+                        <video
+                          src={m.previewUrl}
+                          muted
+                          playsInline
+                          className="h-24 w-full object-cover"
+                        />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={m.previewUrl}
+                          alt="Event preview"
+                          className="h-24 w-full object-cover"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeEventMediaItem(m.id)}
+                        aria-label="Remove media"
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-xs text-white hover:bg-rose-600"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
@@ -589,7 +897,19 @@ function PublishHubContent() {
 
         <div className="flex justify-end border-t border-white/[0.06] pt-4">
           <button type="submit" disabled={submitting} className="btn-primary px-6">
-            {submitting ? "Publishing…" : "Publish Live"}
+            {submitting
+              ? editingEventId
+                ? "Saving…"
+                : "Publishing…"
+              : editingEventId
+              ? "Save Event Changes"
+              : !planStatus.isFreePromoActive &&
+                (activeTab === "event" || activeTab === "accommodation")
+              ? `Pay ₦${(activeTab === "event"
+                  ? EVENT_PUBLISH_FEE_NGN
+                  : ACCOMMODATION_PUBLISH_FEE_NGN
+                ).toLocaleString()} & Publish`
+              : "Publish Live"}
           </button>
         </div>
       </form>

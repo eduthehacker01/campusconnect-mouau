@@ -4,26 +4,47 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { fetchOwnEventRsvps, setEventRsvp } from "@/lib/data/workflowsClient";
+import {
+  deleteEventListing,
+  fetchPublishedEventsByUser,
+} from "@/lib/data/publishingClient";
 import { Badge } from "@/components/ui/Badge";
 import { CalendarIcon } from "@/components/ui/Icons";
 
 export default function DashboardEventsPage() {
   const { user, showToast } = useAuthGate();
   const [rsvps, setRsvps] = useState([]);
+  const [publishedEvents, setPublishedEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
-    fetchOwnEventRsvps(user.id).then((rows) => {
+    Promise.all([
+      fetchOwnEventRsvps(user.id),
+      fetchPublishedEventsByUser(user.id),
+    ]).then(([rsvpRows, pubRows]) => {
       if (!mounted) return;
-      setRsvps(rows);
+      setRsvps(rsvpRows);
+      setPublishedEvents(pubRows);
       setLoading(false);
     });
     return () => {
       mounted = false;
     };
   }, [user?.id]);
+
+  const handleDeletePublished = async (ev) => {
+    if (!user?.id) return;
+    if (!window.confirm(`Delete "${ev.title}"? This cannot be undone.`)) return;
+    const { error } = await deleteEventListing(ev.id, user.id);
+    if (error) {
+      showToast(error);
+      return;
+    }
+    setPublishedEvents((prev) => prev.filter((item) => item.id !== ev.id));
+    showToast("Event deleted.");
+  };
 
   const handleCancel = async (item) => {
     if (!user?.id) return;
@@ -56,10 +77,76 @@ export default function DashboardEventsPage() {
             My Events
           </h1>
         </div>
-        <Link href="/events" className="btn-primary">
-          Explore Events
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard/publish?type=event" className="btn-secondary">
+            + Publish Event
+          </Link>
+          <Link href="/events" className="btn-primary">
+            Explore Events
+          </Link>
+        </div>
       </div>
+
+      {!loading && publishedEvents.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-white">
+            Events You Published ({publishedEvents.length})
+          </h2>
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            {publishedEvents.map((ev) => (
+              <article
+                key={ev.id}
+                className="surface-panel flex flex-col justify-between p-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="brand">{ev.category}</Badge>
+                    <span className="text-[11px] text-slate-400">{ev.entry_fee}</span>
+                  </div>
+                  <Link
+                    href={`/events/${ev.slug}`}
+                    className="mt-2.5 block text-sm font-semibold text-white transition hover:text-brand-300"
+                  >
+                    {ev.title}
+                  </Link>
+                  {ev.date_label && (
+                    <p className="mt-1 text-xs text-slate-300">{ev.date_label}</p>
+                  )}
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {ev.venue} · {ev.campus_location}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/dashboard/publish?type=event&edit=${encodeURIComponent(
+                        ev.slug
+                      )}`}
+                      className="btn-primary px-3 py-1.5 text-xs"
+                    >
+                      Edit Event
+                    </Link>
+                    <Link
+                      href={`/events/${ev.slug}`}
+                      className="btn-secondary px-3 py-1.5 text-xs"
+                    >
+                      View
+                    </Link>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePublished(ev)}
+                    className="text-[11px] font-medium text-rose-400 transition hover:text-rose-300"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {loading ? (
         <div className="surface-panel p-6 text-xs text-slate-400">

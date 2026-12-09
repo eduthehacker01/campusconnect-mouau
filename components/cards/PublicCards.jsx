@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
+import { EventRsvpButton } from "@/components/events/EventRsvpButton";
+import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
   BellIcon,
@@ -204,18 +206,36 @@ export function JobCard({ job }) {
 }
 
 export function EventCard({ event }) {
+  const mediaList = Array.isArray(event.media_urls) ? event.media_urls : [];
+  const coverImage =
+    event.flyer_url ||
+    mediaList.find((m) => m?.type === "image" && m?.url)?.url ||
+    null;
+  const coverVideo =
+    !coverImage ? mediaList.find((m) => m?.type === "video" && m?.url)?.url : null;
+
   return (
     <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
-        {event.flyer_url && (
+        {coverImage ? (
           <Link href={`/events/${event.slug}`} className="block overflow-hidden border-b border-white/[0.06]">
             <img
-              src={event.flyer_url}
+              src={coverImage}
               alt={`${event.title} flyer`}
               className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
             />
           </Link>
-        )}
+        ) : coverVideo ? (
+          <Link href={`/events/${event.slug}`} className="block overflow-hidden border-b border-white/[0.06] bg-black">
+            <video
+              src={coverVideo}
+              muted
+              playsInline
+              preload="metadata"
+              className="h-36 w-full object-cover"
+            />
+          </Link>
+        ) : null}
         <div className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -257,19 +277,9 @@ export function EventCard({ event }) {
         <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
           Event Details
         </Link>
-        {!event.is_past && (
-          <ProtectedActionButton
-            promptTitle="RSVP to this event"
-            promptMessage="Join MOUAU Connect to mark yourself as Interested or Going and receive event reminders."
-            className="btn-secondary px-3.5"
-          >
-            <BellIcon className="h-3.5 w-3.5 text-brand-400" />
-            <span>
-              {event.is_sample ? "RSVP" : `RSVP (${event.going_count || 0})`}
-            </span>
-          </ProtectedActionButton>
-        )}
+        {!event.is_past && <EventRsvpButton event={event} />}
       </div>
+      <EventOwnerControls event={event} />
     </article>
   );
 }

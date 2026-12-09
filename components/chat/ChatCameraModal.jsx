@@ -54,8 +54,9 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode,
-          width: { ideal: mode === "video" ? 640 : 1280 },
-          height: { ideal: mode === "video" ? 480 : 720 },
+          width: { ideal: mode === "video" ? 1280 : 1920 },
+          height: { ideal: mode === "video" ? 720 : 1080 },
+          frameRate: { ideal: 30 },
         },
         audio: mode === "video",
       });
@@ -128,7 +129,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
         ]);
       },
       "image/jpeg",
-      0.92
+      0.97
     );
   };
 
@@ -162,8 +163,8 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       try {
         rec = new MediaRecorder(stream, {
           ...(preferredMime ? { mimeType: preferredMime } : {}),
-          videoBitsPerSecond: 750_000,
-          audioBitsPerSecond: 64_000,
+          videoBitsPerSecond: 2_500_000,
+          audioBitsPerSecond: 128_000,
         });
       } catch {
         rec = new MediaRecorder(stream);
@@ -173,6 +174,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       return;
     }
     recorderRef.current = rec;
+    const recordStartedAt = Date.now();
     rec.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
     };
@@ -180,6 +182,10 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       const mime = rec.mimeType || "video/webm";
       const ext = mime.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunksRef.current, { type: mime });
+      const recordedDuration = Math.max(
+        1,
+        Math.round((Date.now() - recordStartedAt) / 1000)
+      );
       if (blob.size > 0) {
         const file = new File([blob], `video-${Date.now()}.${ext}`, { type: mime });
         setPickedItems([
@@ -187,6 +193,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
             id: `vid-${Date.now()}`,
             file,
             kind: "video",
+            duration: recordedDuration,
             previewUrl: URL.createObjectURL(blob),
             viewOnce: false,
           },

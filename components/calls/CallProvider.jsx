@@ -349,6 +349,7 @@ const SpeakerSvg = ({ on }) => (
 function CallOverlay({
   phase,
   peer,
+  peerRinging,
   withVideo,
   muted,
   camOff,
@@ -390,6 +391,56 @@ function CallOverlay({
       setSwapped(false);
       setPipPos(null);
     }
+  }, [phase]);
+
+  // Play realistic outgoing ringback tone while calling
+  useEffect(() => {
+    if (phase !== "calling") return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    let ctx = null;
+    let intervalId = null;
+    let active = true;
+
+    const playPulse = () => {
+      if (!active || !ctx) return;
+      try {
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        const now = ctx.currentTime;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+        gain.gain.setValueAtTime(0.08, now + 1.15);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        osc1.type = "sine";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(440, now);
+        osc2.frequency.setValueAtTime(480, now);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.26);
+        osc2.stop(now + 1.26);
+      } catch {}
+    };
+
+    try {
+      ctx = new AudioCtx();
+      playPulse();
+      intervalId = setInterval(playPulse, 3800);
+    } catch {}
+
+    return () => {
+      active = false;
+      if (intervalId) clearInterval(intervalId);
+      if (ctx) ctx.close().catch(() => {});
+    };
   }, [phase]);
 
   const showRemoteVideo = withVideo && remoteStream && phase === "active";
@@ -580,7 +631,9 @@ function CallOverlay({
     phase === "incoming"
       ? `Incoming ${withVideo ? "video" : "voice"} call`
       : phase === "calling"
-      ? "Calling…"
+      ? peerRinging
+        ? "Ringing…"
+        : "Calling…"
       : phase === "connecting"
       ? "Connecting…"
       : formatTimer(seconds);
@@ -789,6 +842,7 @@ export function CallProvider({ children }) {
 
   const [phase, setPhaseState] = useState("idle"); // idle|calling|incoming|connecting|active
   const [peer, setPeer] = useState(null);
+  const [peerRinging, setPeerRinging] = useState(false);
   const [withVideo, setWithVideo] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
@@ -911,6 +965,7 @@ export function CallProvider({ children }) {
       setLocalStream(null);
       setRemoteStream(null);
       setPeer(null);
+      setPeerRinging(false);
       setMuted(false);
       setCamOff(false);
       setSpeakerOn(false);
@@ -1270,6 +1325,7 @@ export function CallProvider({ children }) {
       setPeer(caller);
       setWithVideo(Boolean(payload.video));
       setPhase("incoming");
+      signal(caller.id, "ringing");
       navigator.vibrate?.([300, 200, 300, 200, 300]);
       showLocalIncomingCallNotification(caller, Boolean(payload.video));
       ringTimerRef.current = setTimeout(() => {
@@ -1278,6 +1334,15 @@ export function CallProvider({ children }) {
           resetCall("Missed call.");
         }
       }, RING_TIMEOUT_MS);
+    },
+    ringing: (payload) => {
+      if (
+        roleRef.current === "caller" &&
+        phaseRef.current === "calling" &&
+        payload.from === peerRef.current?.id
+      ) {
+        setPeerRinging(true);
+      }
     },
     answer: async (payload) => {
       const pc = pcRef.current;
@@ -1381,6 +1446,7 @@ export function CallProvider({ children }) {
     const channel = supabase.channel(`calls:${user.id}`);
     [
       "invite",
+      "ringing",
       "answer",
       "ice",
       "end",
@@ -1422,6 +1488,7 @@ export function CallProvider({ children }) {
         <CallOverlay
           phase={phase}
           peer={peer}
+          peerRinging={peerRinging}
           withVideo={withVideo}
           muted={muted}
           camOff={camOff}

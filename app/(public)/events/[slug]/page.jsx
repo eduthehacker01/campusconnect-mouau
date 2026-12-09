@@ -33,13 +33,49 @@ export default async function EventDetailPage({ params }) {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <article className="overflow-hidden rounded-3xl border border-white/[0.08] bg-forest-900/90 shadow-xl lg:col-span-8">
-          {event.flyer_url && (
-            <img
-              src={event.flyer_url}
-              alt={`${event.title} flyer`}
-              className="h-56 w-full object-cover sm:h-72"
-            />
-          )}
+          {(() => {
+            const mediaList = Array.isArray(event.media_urls) ? event.media_urls : [];
+            const images = mediaList.filter((m) => m?.type === "image" && m?.url);
+            const videos = mediaList.filter((m) => m?.type === "video" && m?.url);
+            const heroImage = event.flyer_url || images[0]?.url || null;
+            const extraImages = heroImage
+              ? images.filter((m) => m.url !== heroImage)
+              : images;
+
+            return (
+              <>
+                {heroImage && (
+                  <img
+                    src={heroImage}
+                    alt={`${event.title} flyer`}
+                    className="h-56 w-full object-cover sm:h-72"
+                  />
+                )}
+                {(extraImages.length > 0 || videos.length > 0) && (
+                  <div className="grid grid-cols-2 gap-2 border-b border-white/[0.08] bg-forest-950/60 p-3 sm:grid-cols-3">
+                    {extraImages.map((img, i) => (
+                      <img
+                        key={`ev-img-${i}`}
+                        src={img.url}
+                        alt={`${event.title} photo ${i + 2}`}
+                        className="h-32 w-full rounded-xl object-cover"
+                      />
+                    ))}
+                    {videos.map((vid, i) => (
+                      <video
+                        key={`ev-vid-${i}`}
+                        src={vid.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-32 w-full rounded-xl bg-black object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           <div className="space-y-5 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">

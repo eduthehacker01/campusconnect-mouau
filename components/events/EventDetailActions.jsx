@@ -2,13 +2,17 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { getEventRsvpState, setEventRsvp } from "@/lib/data/workflowsClient";
+import { deleteEventListing } from "@/lib/data/publishingClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { BellIcon, CheckCircleIcon, StarIcon } from "@/components/ui/Icons";
 
 export function EventDetailActions({ event }) {
+  const router = useRouter();
   const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
+  const [deletingEvent, setDeletingEvent] = useState(false);
 
   const [rsvpStatus, setRsvpStatus] = useState(null); // null | 'going' | 'interested'
   const [extraGoing, setExtraGoing] = useState(0);
@@ -144,6 +148,36 @@ export function EventDetailActions({ event }) {
           >
             View in My Events →
           </Link>
+        )}
+
+        {user?.id && event?.organiser_id === user.id && (
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Link
+              href={`/dashboard/publish?type=event&edit=${encodeURIComponent(event.slug)}`}
+              className="btn-secondary border-brand-500/40 text-center text-brand-200"
+            >
+              Edit Event
+            </Link>
+            <button
+              type="button"
+              disabled={deletingEvent}
+              onClick={async () => {
+                if (!window.confirm(`Delete "${event.title}"? This cannot be undone.`)) return;
+                setDeletingEvent(true);
+                const { error } = await deleteEventListing(event.id, user.id);
+                setDeletingEvent(false);
+                if (error) {
+                  showToast(error);
+                  return;
+                }
+                showToast("Event deleted.");
+                router.push("/events");
+              }}
+              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+            >
+              {deletingEvent ? "Deleting…" : "Delete Event"}
+            </button>
+          </div>
         )}
       </div>
     </div>
