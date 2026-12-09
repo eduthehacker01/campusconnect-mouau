@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
   BellIcon,
@@ -91,6 +92,9 @@ export function ProductCard({ item }) {
               <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
               <span>{item.campus_location}</span>
             </span>
+          </div>
+          <div className="mt-2">
+            <SellerStarRating count={item.seller_review_count || 0} compact />
           </div>
         </div>
       </div>

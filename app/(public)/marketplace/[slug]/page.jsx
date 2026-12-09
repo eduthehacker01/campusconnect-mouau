@@ -5,7 +5,12 @@ import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
-import { getMarketplaceBySlug } from "@/lib/data/publicQueries";
+import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
+import { SellerReviewsSection } from "@/components/marketplace/SellerReviewsSection";
+import {
+  getMarketplaceBySlug,
+  getSellerReviewsForItem,
+} from "@/lib/data/publicQueries";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
   CheckCircleIcon,
@@ -28,6 +33,8 @@ export default async function ProductDetailPage({ params }) {
   const { item, related } = await getMarketplaceBySlug(slug);
 
   if (!item) notFound();
+
+  const sellerReviews = await getSellerReviewsForItem(item);
 
   const mainImage =
     Array.isArray(item.image_urls) && item.image_urls.length > 0
@@ -130,19 +137,33 @@ export default async function ProductDetailPage({ params }) {
               </div>
             </div>
 
-            {item.seller_username && (
-              <Link
-                href={`/people/${item.seller_username}`}
-                className="mt-3 inline-block text-xs font-medium text-brand-400 transition hover:text-brand-300 hover:underline"
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <SellerStarRating count={sellerReviews.length} showMilestone />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {item.seller_username && (
+                <Link
+                  href={`/people/${item.seller_username}`}
+                  className="inline-block text-xs font-medium text-brand-400 transition hover:text-brand-300 hover:underline"
+                >
+                  View seller public profile →
+                </Link>
+              )}
+              <a
+                href="#seller-reviews"
+                className="inline-block text-xs font-medium text-amber-300 transition hover:text-amber-200 hover:underline"
               >
-                View seller public profile →
-              </Link>
-            )}
+                Give / read seller reviews →
+              </a>
+            </div>
 
             <ProductDetailActions item={item} />
           </div>
         </aside>
       </div>
+
+      <SellerReviewsSection item={item} initialReviews={sellerReviews} />
 
       {/* Related Products */}
       {related.length > 0 && (
