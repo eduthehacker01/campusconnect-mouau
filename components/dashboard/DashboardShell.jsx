@@ -115,7 +115,7 @@ export function DashboardShell({ children }) {
   return (
     <div
       className={`flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0 ${
-        isMessagesPage ? "lg:h-dvh lg:overflow-hidden" : ""
+        isMessagesPage ? "h-dvh overflow-hidden" : ""
       }`}
     >
       <PublicNavbar />
@@ -189,13 +189,13 @@ export function DashboardShell({ children }) {
       <div
         className={`mx-auto w-full max-w-7xl flex-1 px-4 lg:px-6 ${
           isMessagesPage
-            ? "py-0 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:py-4"
+            ? "flex min-h-0 flex-col overflow-hidden py-2.5 lg:py-4"
             : "py-5 sm:py-7"
         }`}
       >
         <div
           className={`grid gap-6 lg:grid-cols-12 ${
-            isMessagesPage ? "lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]" : ""
+            isMessagesPage ? "flex-1 min-h-0 grid-rows-[minmax(0,1fr)]" : ""
           }`}
         >
           {/* Desktop Sidebar Navigation */}
@@ -324,7 +324,7 @@ export function DashboardShell({ children }) {
           {/* Main Dashboard Content */}
           <main
             className={`min-w-0 lg:col-span-9 ${
-              isMessagesPage ? "lg:h-full lg:min-h-0 lg:overflow-hidden" : ""
+              isMessagesPage ? "h-full min-h-0 overflow-hidden" : ""
             }`}
           >
             {children}

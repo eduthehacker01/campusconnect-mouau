@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export const ATTACHMENT_LABELS = {
   image: "📷 Photo",
@@ -24,6 +25,33 @@ function formatDuration(sec) {
   const m = Math.floor(rounded / 60);
   const s = String(rounded % 60).padStart(2, "0");
   return `${m}:${s}`;
+}
+
+async function downloadMediaFile(url, filename) {
+  if (!url) return;
+  const fallbackName = filename || `mouau-media-${Date.now()}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("fetch failed");
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+  } catch {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fallbackName;
+    a.target = "_blank";
+    a.rel = "noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 }
 
 /** True when the message body is just an auto-generated label for an attachment. */
@@ -260,12 +288,16 @@ function ViewOnceIcon({ opened = false, className = "h-4 w-4" }) {
 }
 
 /* --------------------- Fullscreen WhatsApp-Style Video --------------------- */
-function FullscreenVideoModal({ src, label, onClose }) {
+function FullscreenVideoModal({ src, label, initialDuration, filename, onClose }) {
   const videoRef = useRef(null);
+  const probedInfinityRef = useRef(false);
   const [playing, setPlaying] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(
+    Number.isFinite(initialDuration) && initialDuration > 0 ? initialDuration : 0
+  );
   const [speed, setSpeed] = useState(1);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -296,28 +328,74 @@ function FullscreenVideoModal({ src, label, onClose }) {
   };
 
   const cycleSpeed = () => {
-    const speeds = [1, 1.5, 2];
+    const speeds = [0.5, 1, 1.5, 2];
     const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
     setSpeed(next);
     if (videoRef.current) videoRef.current.playbackRate = next;
   };
 
-  const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await downloadMediaFile(src, filename || `video-${Date.now()}.mp4`);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
-  return (
+  const syncDurationFromVideo = (el) => {
+    if (!el) return;
+    const d = el.duration;
+    if (Number.isFinite(d) && d > 0) {
+      setDuration(d);
+    } else if (d === Infinity && !probedInfinityRef.current) {
+      probedInfinityRef.current = true;
+      const prevTime = el.currentTime || 0;
+      const onSeeked = () => {
+        el.removeEventListener("seeked", onSeeked);
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          setDuration(el.duration);
+        } else if (el.seekable?.length > 0) {
+          const end = el.seekable.end(el.seekable.length - 1);
+          if (Number.isFinite(end) && end > 0) setDuration(end);
+        }
+        el.currentTime = prevTime;
+        el.play().catch(() => {});
+      };
+      el.addEventListener("seeked", onSeeked);
+      el.currentTime = 1e101;
+    } else if (el.seekable?.length > 0) {
+      const end = el.seekable.end(el.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) {
+        setDuration((prev) => Math.max(prev, end));
+      }
+    }
+  };
+
+  const effectiveDuration = Math.max(duration, currentTime, 0);
+  const pct =
+    effectiveDuration > 0
+      ? Math.min(100, (currentTime / effectiveDuration) * 100)
+      : 0;
+
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Video player"
-      className="fixed inset-0 z-[95] flex flex-col bg-black select-none"
+      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col bg-black select-none"
     >
       {/* Top Bar */}
-      <div className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-b from-black/80 to-transparent px-4 py-3.5">
-        <div className="flex min-w-0 items-center gap-3">
+      <div
+        className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-b from-black/85 to-transparent px-3.5 py-3"
+        style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close video"
+            aria-label="Back to chat"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -330,14 +408,31 @@ function FullscreenVideoModal({ src, label, onClose }) {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close video"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white"
-        >
-          ✕
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            aria-label="Download video"
+            title="Download video"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white disabled:opacity-50"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close video"
+            title="Exit video"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       {/* Main Video Canvas */}
@@ -353,12 +448,14 @@ function FullscreenVideoModal({ src, label, onClose }) {
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
-          onLoadedMetadata={(e) => {
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d)) setDuration(d);
-          }}
+          onLoadedMetadata={(e) => syncDurationFromVideo(e.currentTarget)}
+          onDurationChange={(e) => syncDurationFromVideo(e.currentTarget)}
           onTimeUpdate={(e) => {
-            setCurrentTime(e.currentTarget.currentTime || 0);
+            const el = e.currentTarget;
+            setCurrentTime(el.currentTime || 0);
+            if (Number.isFinite(el.duration) && el.duration > 0) {
+              setDuration(el.duration);
+            }
           }}
           className="max-h-full max-w-full object-contain"
         />
@@ -375,7 +472,7 @@ function FullscreenVideoModal({ src, label, onClose }) {
 
       {/* Bottom Scrubber Controls */}
       <div
-        className="flex shrink-0 items-center gap-3 bg-gradient-to-t from-black/85 to-transparent px-4 pb-5 pt-3"
+        className="flex shrink-0 items-center gap-3 bg-gradient-to-t from-black/90 to-transparent px-4 pb-5 pt-3"
         style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
       >
         <span className="w-10 shrink-0 text-[11px] font-medium tabular-nums text-white/90">
@@ -391,12 +488,12 @@ function FullscreenVideoModal({ src, label, onClose }) {
           <input
             type="range"
             min={0}
-            max={duration || 0}
+            max={effectiveDuration}
             step={0.1}
             value={currentTime}
             onChange={handleSeek}
             aria-label="Video progress"
-            className="absolute inset-0 h-5 w-full cursor-pointer opacity-0"
+            className="absolute inset-0 h-6 w-full cursor-pointer opacity-0"
           />
           <span
             style={{ left: `calc(${pct}% - 7px)` }}
@@ -404,19 +501,22 @@ function FullscreenVideoModal({ src, label, onClose }) {
           />
         </div>
         <span className="w-10 shrink-0 text-right text-[11px] font-medium tabular-nums text-white/90">
-          {formatDuration(duration)}
+          {formatDuration(effectiveDuration)}
         </span>
         <button
           type="button"
           onClick={cycleSpeed}
           aria-label="Playback speed"
-          className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white transition hover:bg-white/25"
+          className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tabular-nums text-white transition hover:bg-white/25"
         >
-          {speed.toFixed(1)}x
+          {speed}x
         </button>
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(modal, document.body);
 }
 
 /* -------------------------- Main Attachment View ------------------------- */
@@ -537,29 +637,57 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
             className="max-h-72 w-full min-w-[160px] object-cover"
           />
         </button>
-        {lightbox && (
-          <div
-            role="dialog"
-            aria-label="Photo preview"
-            onClick={() => setLightbox(false)}
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/90 p-4"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={msg.attachment_url}
-              alt={msg.attachment_name || "Shared photo"}
-              className="max-h-full max-w-full rounded-lg object-contain"
-            />
-            <button
-              type="button"
+        {lightbox &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              role="dialog"
+              aria-label="Photo preview"
               onClick={() => setLightbox(false)}
-              aria-label="Close preview"
-              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+              className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen items-center justify-center bg-black/95 p-4"
             >
-              ✕
-            </button>
-          </div>
-        )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={msg.attachment_url}
+                alt={msg.attachment_name || "Shared photo"}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-full max-w-full rounded-lg object-contain"
+              />
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-4 top-4 flex items-center gap-2"
+                style={{ top: "max(1rem, env(safe-area-inset-top))" }}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadMediaFile(
+                      msg.attachment_url,
+                      msg.attachment_name || `photo-${Date.now()}.jpg`
+                    )
+                  }
+                  aria-label="Download photo"
+                  title="Download photo"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightbox(false)}
+                  aria-label="Close preview"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
       </>
     );
   }
@@ -593,6 +721,8 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
           <FullscreenVideoModal
             src={msg.attachment_url}
             label={isMe ? "You" : msg.sender_name || "Video"}
+            initialDuration={msg.attachment_duration}
+            filename={msg.attachment_name}
             onClose={() => setVideoOpen(false)}
           />
         )}

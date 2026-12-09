@@ -892,6 +892,7 @@ function MessagesContent() {
           blob: it.file,
           name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
           kind: it.kind === "video" ? "video" : "image",
+          duration: it.duration || null,
           viewOnce: Boolean(it.viewOnce),
           caption: i === 0 ? captionText : "",
           fallbackExt: it.kind === "video" ? "mp4" : "jpg",
@@ -1300,7 +1301,7 @@ function MessagesContent() {
   const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   return (
-    <div className="space-y-3 sm:space-y-4 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-3 lg:overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col space-y-3 overflow-hidden sm:space-y-4 lg:space-y-3">
       {/* Header (hidden on mobile when inside an active chat so composer fits cleanly) */}
       <div
         className={`flex items-center justify-between gap-3 ${
@@ -1431,11 +1432,11 @@ function MessagesContent() {
       )}
 
       {/* WhatsApp / Messenger Two-Pane Shell */}
-      <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-forest-900/90 shadow-2xl shadow-black/40 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
         {/* LEFT PANE: Chat History List */}
         <aside
-          className={`flex flex-col border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:min-h-0 lg:overflow-hidden lg:border-r ${
-            activePeer ? "hidden lg:flex" : "flex min-h-[480px]"
+          className={`flex min-h-0 flex-1 flex-col overflow-hidden border-white/[0.08] bg-forest-950/80 lg:col-span-4 lg:flex-none lg:border-r ${
+            activePeer ? "hidden lg:flex" : "flex"
           }`}
         >
           {/* Search & History Filters */}

@@ -447,6 +447,7 @@ export function DatingChat({
           blob: it.file,
           name: it.file.name || (it.kind === "video" ? "video.mp4" : "photo.jpg"),
           kind: it.kind === "video" ? "video" : "image",
+          duration: it.duration || null,
           viewOnce: Boolean(it.viewOnce),
           caption: i === 0 ? captionText : "",
           fallbackExt: it.kind === "video" ? "mp4" : "jpg",

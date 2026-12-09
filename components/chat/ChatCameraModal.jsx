@@ -173,6 +173,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       return;
     }
     recorderRef.current = rec;
+    const recordStartedAt = Date.now();
     rec.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
     };
@@ -180,6 +181,10 @@ export function ChatCameraModal({ onClose, onSendItems }) {
       const mime = rec.mimeType || "video/webm";
       const ext = mime.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunksRef.current, { type: mime });
+      const recordedDuration = Math.max(
+        1,
+        Math.round((Date.now() - recordStartedAt) / 1000)
+      );
       if (blob.size > 0) {
         const file = new File([blob], `video-${Date.now()}.${ext}`, { type: mime });
         setPickedItems([
@@ -187,6 +192,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
             id: `vid-${Date.now()}`,
             file,
             kind: "video",
+            duration: recordedDuration,
             previewUrl: URL.createObjectURL(blob),
             viewOnce: false,
           },
