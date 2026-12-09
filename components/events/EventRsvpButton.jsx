@@ -28,7 +28,7 @@ export function EventRsvpButton({ event }) {
   const handleClick = async () => {
     if (!isAuthenticated) {
       openAuthPrompt({
-        title: `RSVP to ${event.title}`,
+        title: `Going to ${event.title}`,
         message:
           "Join MOUAU Connect to mark yourself as Going and track upcoming events.",
         nextUrl: sanitizeNextUrl(`/events/${event.slug}`, "/events"),
@@ -85,11 +85,7 @@ export function EventRsvpButton({ event }) {
         <BellIcon className="h-3.5 w-3.5 text-brand-400" />
       )}
       <span>
-        {isGoing
-          ? `Going (${goingTotal})`
-          : event.is_sample
-          ? `RSVP (${goingTotal})`
-          : `RSVP (${goingTotal})`}
+        {isGoing ? `Going (${goingTotal})` : `I'm Going (${goingTotal})`}
       </span>
     </button>
   );
