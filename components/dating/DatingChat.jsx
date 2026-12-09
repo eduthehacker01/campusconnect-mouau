@@ -1117,7 +1117,7 @@ export function DatingChat({
             const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
             setShowScrollDown(dist > 160);
           }}
-          className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+          className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 sm:px-5"
         >
         {loading ? (
           <p className="py-10 text-center text-xs text-slate-400">Loading chat…</p>
@@ -1377,7 +1377,7 @@ export function DatingChat({
                             );
                           }
                           return (
-                            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[13px] leading-relaxed">
                               {msg.body}
                             </p>
                           );
