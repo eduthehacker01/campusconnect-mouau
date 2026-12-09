@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { usePresence } from "@/components/auth/PresenceProvider";
 import { useCall } from "@/components/calls/CallProvider";
 import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
 import {
@@ -105,6 +106,8 @@ export function DatingChat({
   const [pendingPhoto, setPendingPhoto] = useState(null); // { file, previewUrl, viewOnce }
   const recorder = useVoiceRecorder();
   const { startCall, phase: callPhase } = useCall();
+  const { onlineUserIds } = usePresence();
+  const isPeerOnline = Boolean(peer?.user_id && onlineUserIds.has(peer.user_id));
 
   const handleDatingCall = (video) => {
     if (!peer?.user_id) return;
@@ -972,18 +975,27 @@ export function DatingChat({
             onClick={() => setViewingPeer(true)}
             className="flex min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
           >
-            {peer.photo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={peer.photo_url}
-                alt={peer.display_name}
-                className="h-10 w-10 shrink-0 rounded-full border border-rose-400/40 object-cover"
-              />
-            ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
-                {initials(peer.display_name)}
-              </div>
-            )}
+            <div className="relative shrink-0">
+              {peer.photo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={peer.photo_url}
+                  alt={peer.display_name}
+                  className="h-10 w-10 rounded-full border border-rose-400/40 object-cover"
+                />
+              ) : (
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                  {initials(peer.display_name)}
+                </div>
+              )}
+              {isPeerOnline && (
+                <span
+                  aria-label="Online"
+                  title="Online now"
+                  className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-pink-500 ring-2 ring-forest-950"
+                />
+              )}
+            </div>
 
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">
@@ -993,6 +1005,9 @@ export function DatingChat({
               <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
                 <HeartIcon className="h-3 w-3" />
                 <span>Tap to view profile</span>
+                {isPeerOnline && (
+                  <span className="font-semibold text-pink-400">· Online</span>
+                )}
               </p>
             </div>
           </button>
@@ -1901,6 +1916,7 @@ export function DatingChat({
 /* --------------------- Dating Chats Inbox (Chat Tab) --------------------- */
 export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
   const [chats, setChats] = useState(null);
+  const { onlineUserIds } = usePresence();
 
   useEffect(() => {
     let active = true;
@@ -1993,18 +2009,27 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
                     onClick={() => onOpenChat?.(chat)}
                     className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]"
                   >
-                    {chat.photo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={chat.photo_url}
-                        alt={chat.display_name}
-                        className="h-12 w-12 shrink-0 rounded-full border border-rose-400/30 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
-                        {initials(chat.display_name)}
-                      </div>
-                    )}
+                    <div className="relative shrink-0">
+                      {chat.photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={chat.photo_url}
+                          alt={chat.display_name}
+                          className="h-12 w-12 rounded-full border border-rose-400/30 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-xs font-bold text-rose-200">
+                          {initials(chat.display_name)}
+                        </div>
+                      )}
+                      {onlineUserIds.has(chat.user_id) && (
+                        <span
+                          aria-label="Online"
+                          title="Online now"
+                          className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-pink-500 ring-2 ring-forest-950"
+                        />
+                      )}
+                    </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
