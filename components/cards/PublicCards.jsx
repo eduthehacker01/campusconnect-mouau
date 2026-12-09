@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
+import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
   BellIcon,
@@ -274,6 +275,7 @@ export function EventCard({ event }) {
         </Link>
         {!event.is_past && <EventRsvpButton event={event} />}
       </div>
+      <EventOwnerControls event={event} />
     </article>
   );
 }
