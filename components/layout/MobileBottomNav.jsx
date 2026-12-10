@@ -50,10 +50,12 @@ export function MobileBottomNav() {
                     nextUrl: href,
                   })
                 }
-                className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium text-slate-400 transition active:scale-95"
+                className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[10px] font-medium text-slate-400 transition active:scale-95"
               >
-                <Icon className="h-5 w-5 text-slate-400" />
-                <span>{label}</span>
+                <span className="flex h-7 w-9 items-center justify-center rounded-full">
+                  <Icon className="h-5 w-5 text-slate-400" />
+                </span>
+                <span className="max-w-full truncate">{label}</span>
               </button>
             );
           }
@@ -62,12 +64,12 @@ export function MobileBottomNav() {
             <Link
               key={href}
               href={href}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium transition active:scale-95 ${
+              className={`flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[10px] font-medium transition active:scale-95 ${
                 active ? "text-brand-400" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               <span
-                className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
+                className={`flex h-7 w-9 items-center justify-center rounded-full transition ${
                   active ? "bg-brand-600/20" : ""
                 }`}
               >
@@ -77,7 +79,7 @@ export function MobileBottomNav() {
                   }`}
                 />
               </span>
-              <span>{label}</span>
+              <span className="max-w-full truncate">{label}</span>
             </Link>
           );
         })}

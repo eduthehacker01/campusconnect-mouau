@@ -392,7 +392,7 @@ export function DatingAreaMap({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className={`relative h-[calc(100dvh-9.6rem)] min-h-[480px] w-full overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#0b1622] select-none touch-none ${
+        className={`relative h-[calc(100dvh-10.5rem)] min-h-[380px] w-full overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#0b1622] select-none touch-none sm:h-[620px] ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
