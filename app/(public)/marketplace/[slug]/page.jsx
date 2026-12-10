@@ -138,7 +138,7 @@ export default async function ProductDetailPage({ params }) {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <SellerStarRating count={sellerReviews.length} showMilestone />
+              <SellerStarRating count={sellerReviews.length} />
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">

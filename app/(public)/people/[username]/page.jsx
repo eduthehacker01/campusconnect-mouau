@@ -153,7 +153,7 @@ export default async function PersonDetailPage({ params }) {
                 </div>
 
                 <div className="mt-2.5">
-                  <SellerStarRating count={sellerReviews.length} showMilestone />
+                  <SellerStarRating count={sellerReviews.length} />
                 </div>
               </div>
             </div>

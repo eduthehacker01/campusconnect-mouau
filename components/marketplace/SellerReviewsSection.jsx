@@ -10,11 +10,7 @@ import {
 } from "@/lib/data/marketplaceClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS, formatDateShort, initials } from "@/lib/utils/format";
-import {
-  SELLER_STAR_MILESTONES,
-  getSellerKey,
-  getSellerStarTier,
-} from "@/lib/utils/sellerRating";
+import { getSellerKey } from "@/lib/utils/sellerRating";
 import { StarIcon } from "@/components/ui/Icons";
 
 export function SellerReviewsSection({
@@ -47,13 +43,7 @@ export function SellerReviewsSection({
   const isOwnListing = Boolean(
     user?.id && item?.seller_id && user.id === item.seller_id
   );
-  const { count, stars, nextMilestone, remainingForNext } = getSellerStarTier(
-    reviews.length
-  );
-
-  const progressPct = nextMilestone
-    ? Math.min(100, Math.round((count / nextMilestone) * 100))
-    : 100;
+  const count = reviews.length;
 
   const refreshReviews = async () => {
     const { reviews: latest } = await fetchSellerReviews(sellerKey);
@@ -136,55 +126,13 @@ export function SellerReviewsSection({
       id="seller-reviews"
       className="surface-panel space-y-5 p-6 sm:p-8"
     >
-      {/* Header + Tier Progress */}
-      <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
-            Seller Reviews & Star Rating
-          </h2>
-          <div className="mt-2">
-            <SellerStarRating count={count} showMilestone />
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">
-            Milestone tiers: 30 reviews = 1★ · 60 = 2★ · 90 = 3★ · 120 = 4★ ·
-            150+ = 5★
-          </p>
-        </div>
-
-        <div className="w-full max-w-xs space-y-1.5 rounded-xl border border-white/[0.08] bg-forest-950/70 p-3">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-medium text-slate-300">
-              {stars === 5
-                ? "Top 5★ Seller Tier Reached"
-                : `${stars}/5 Stars Earned`}
-            </span>
-            <span className="tabular-nums font-semibold text-amber-300">
-              {nextMilestone ? `${count}/${nextMilestone}` : `${count}+`}
-            </span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-brand-400 transition-all"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-[10px] tabular-nums text-slate-500">
-            {SELLER_STAR_MILESTONES.map((m) => (
-              <span
-                key={m}
-                className={count >= m ? "font-semibold text-amber-300" : ""}
-              >
-                {m}
-              </span>
-            ))}
-          </div>
-          {nextMilestone && (
-            <p className="text-[10px] text-slate-400">
-              {remainingForNext} more{" "}
-              {remainingForNext === 1 ? "review" : "reviews"} to unlock{" "}
-              {stars + 1}★
-            </p>
-          )}
+      {/* Header */}
+      <div className="border-b border-white/[0.08] pb-5">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
+          Seller Reviews & Star Rating
+        </h2>
+        <div className="mt-2">
+          <SellerStarRating count={count} />
         </div>
       </div>
 
@@ -258,11 +206,7 @@ export function SellerReviewsSection({
               className={`${INPUT_CLASS} resize-y text-xs`}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-500">
-                Each buyer counts toward the seller&apos;s 30 / 60 / 90 / 120 /
-                150 review milestones.
-              </span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {isAuthenticated ? (
                 <button
                   type="submit"
