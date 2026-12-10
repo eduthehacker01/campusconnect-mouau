@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PublicNavbar } from "@/components/layout/PublicNavbar";
-import { PublicFooter } from "@/components/layout/PublicFooter";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -332,7 +331,6 @@ export function DashboardShell({ children }) {
         </div>
       </div>
 
-      {!isMessagesPage && <PublicFooter />}
       <MobileBottomNav />
     </div>
   );

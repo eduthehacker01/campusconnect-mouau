@@ -95,7 +95,7 @@ export default async function HomePage() {
   const featuredCommunities = communities.slice(0, 2);
 
   return (
-    <PublicShell>
+    <PublicShell showFooter>
       <div className="space-y-7 sm:space-y-14">
         {/* 1. Hero Introduction & Global Search */}
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-900/90 p-3.5 sm:p-9 lg:p-10">
