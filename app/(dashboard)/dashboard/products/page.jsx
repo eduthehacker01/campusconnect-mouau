@@ -352,18 +352,15 @@ function ProductsManagerContent() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-3">
           <Link
             href="/marketplace"
-            className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-400 transition hover:text-brand-300"
+            aria-label="Back to Marketplace"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-brand-400 transition hover:bg-white/[0.08] hover:text-brand-300"
           >
-            <ArrowLeftIcon className="h-3.5 w-3.5" />
-            <span>Back to Marketplace</span>
+            <ArrowLeftIcon className="h-4 w-4" />
           </Link>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-            Campus Commerce
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-white">
             My Products
           </h1>
         </div>
