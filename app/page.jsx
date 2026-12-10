@@ -173,24 +173,26 @@ export default async function HomePage() {
         </section>
 
         {/* 3. Featured Marketplace Products (Horizontal swipe strip on mobile, grid on tablet/desktop) */}
-        <section>
-          <SectionHeading
-            eyebrow="Campus Commerce"
-            title="Featured Marketplace"
-            href="/marketplace"
-            linkLabel="See all"
-          />
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
-            {featuredProducts.map((item) => (
-              <div
-                key={item.id}
-                className="w-[80vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-              >
-                <ProductCard item={item} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {featuredProducts.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Campus Commerce"
+              title="Featured Marketplace"
+              href="/marketplace"
+              linkLabel="See all"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {featuredProducts.map((item) => (
+                <div
+                  key={item.id}
+                  className="w-[80vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <ProductCard item={item} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 4. Latest Job Opportunities */}
         <section>

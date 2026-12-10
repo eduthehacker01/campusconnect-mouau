@@ -1078,9 +1078,17 @@ export function MarketplaceBrowser({
         {products.length === 0 ? (
           <EmptyState
             icon="🛒"
-            title="No marketplace products match your filters"
-            description="Try widening your price range, changing the category, or searching with different keywords."
-            resetHref="/marketplace"
+            title={
+              hasAnyFilter
+                ? "No marketplace products match your filters"
+                : "No marketplace products listed yet"
+            }
+            description={
+              hasAnyFilter
+                ? "Try widening your price range, changing the category, or searching with different keywords."
+                : "Be the first to list an item for sale around MOUAU, Umudike, and Umuahia."
+            }
+            resetHref={hasAnyFilter ? "/marketplace" : undefined}
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
