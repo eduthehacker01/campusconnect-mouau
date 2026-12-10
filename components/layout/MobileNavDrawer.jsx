@@ -11,6 +11,7 @@ import {
   CategoryIcon,
   ChevronDownIcon,
   CloseIcon,
+  HeartIcon,
 } from "@/components/ui/Icons";
 
 export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile, onSignOut }) {
@@ -94,13 +95,18 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
                 key={item.href}
                 href={item.href}
                 onClick={onClose}
-                className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  active
+                className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  item.featured
+                    ? active
+                      ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md"
+                      : "border border-rose-400/30 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 hover:text-white"
+                    : active
                     ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
                     : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.featured && <HeartIcon className="h-4 w-4 fill-current" />}
               </Link>
             );
           })}

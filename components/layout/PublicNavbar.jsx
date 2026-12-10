@@ -10,7 +10,12 @@ import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { SearchIcon, MenuIcon, MessageSquareIcon } from "@/components/ui/Icons";
+import {
+  SearchIcon,
+  MenuIcon,
+  MessageSquareIcon,
+  HeartIcon,
+} from "@/components/ui/Icons";
 
 export function PublicNavbar() {
   const pathname = usePathname();
@@ -44,6 +49,24 @@ export function PublicNavbar() {
                 item.href === "/"
                   ? pathname === "/"
                   : pathname?.startsWith(item.href);
+
+              if (item.featured) {
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+                      active
+                        ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md shadow-rose-950/60 ring-1 ring-rose-300/50"
+                        : "border border-rose-400/35 bg-gradient-to-r from-rose-500/20 to-pink-500/15 text-rose-200 hover:border-rose-400/60 hover:from-rose-500/30 hover:to-pink-500/25 hover:text-white"
+                    }`}
+                  >
+                    <HeartIcon className="h-3.5 w-3.5 fill-current" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              }
+
               return (
                 <Link
                   key={item.href}
