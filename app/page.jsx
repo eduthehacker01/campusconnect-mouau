@@ -5,7 +5,6 @@ export const revalidate = 60;
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
-import { HomeBottomCta } from "@/components/home/HomeBottomCta";
 import { EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
 import {
   getMarketplaceListings,
@@ -302,9 +301,6 @@ export default async function HomePage() {
             ))}
           </div>
         </section>
-
-        {/* 10. Session-Aware Call-To-Action */}
-        <HomeBottomCta />
       </div>
     </PublicShell>
   );
