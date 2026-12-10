@@ -50,7 +50,7 @@ export default async function AccommodationPage({ searchParams }) {
       <PageHeader
         eyebrow="Lodges, Hostels & Roommates"
         title="Accommodation"
-        description="Find available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, Umudike, 82 Bus Stop, Ndoro, and Ahiaeke."
+        description="Find available rooms, hostels, self-contained apartments, shared apartments, and roommate opportunities around MOUAU, Umudike, Ndoro, and Ahiaeke."
         action={
           <AuthLinkActionButton
             href="/dashboard/publish?type=accommodation"
@@ -78,7 +78,7 @@ export default async function AccommodationPage({ searchParams }) {
         categories={ACCOMMODATION_TYPES}
         sortOptions={ACCOMMODATION_SORT_OPTIONS}
         showPriceRange
-        searchPlaceholder="Search by area (82 Bus Stop, Ndoro, Ahiaeke, Umudike)…"
+        searchPlaceholder="Search by area (Ndoro, Ahiaeke, Umudike)…"
       />
 
       {listings.length === 0 ? (

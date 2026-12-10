@@ -784,7 +784,7 @@ function PublishHubContent() {
                 <input
                   value={accomForm.area}
                   onChange={(e) => setAccomForm((p) => ({ ...p, area: e.target.value }))}
-                  placeholder="e.g. 82 Bus Stop / Ndoro"
+                  placeholder="e.g. Ndoro / Ahiaeke"
                   className={INPUT_CLASS}
                 />
               </div>

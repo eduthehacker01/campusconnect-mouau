@@ -479,7 +479,7 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
             onChange={(e) => set("location", e.target.value)}
             maxLength={60}
             className={INPUT_CLASS}
-            placeholder="Umudike, 82 Bus Stop, Ndoro, Ahiaeke…"
+            placeholder="Umudike, Ndoro, Ahiaeke…"
           />
         </div>
         <div>
