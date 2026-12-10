@@ -487,7 +487,7 @@ export function BusinessCard({ business }) {
   );
 }
 
-export function CommunityCard({ community }) {
+export function CommunityCard({ community, onMembershipChange }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
@@ -500,7 +500,7 @@ export function CommunityCard({ community }) {
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
               <UsersIcon className="h-3.5 w-3.5 text-brand-400" />
               <span className="tabular-nums">
-                {Number(community.member_count).toLocaleString()} members
+                {Number(community.member_count || community.members_count || 0).toLocaleString()} members
               </span>
             </span>
           )}
@@ -510,22 +510,33 @@ export function CommunityCard({ community }) {
           href={`/communities/${community.slug}`}
           className="group mt-3.5 block"
         >
+          {community.image_url && (
+            <div className="mb-3 overflow-hidden rounded-xl border border-white/10 bg-forest-950/60">
+              <img
+                src={community.image_url}
+                alt={community.name}
+                className="h-36 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+              />
+            </div>
+          )}
           <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
             {community.name}
           </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Admin: <span className="text-slate-300">{community.admin_name}</span> ·{" "}
+            {community.campus_location}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-slate-400">
+            {community.description}
+          </p>
         </Link>
-
-        <p className="mt-1 text-xs text-slate-400">
-          Admin: <span className="text-slate-300">{community.admin_name}</span> ·{" "}
-          {community.campus_location}
-        </p>
-        <p className="mt-2 text-xs leading-relaxed text-slate-400">
-          {community.description}
-        </p>
       </div>
 
       <div className="mt-4 flex gap-2">
-        <CommunityJoinButton community={community} />
+        <CommunityJoinButton
+          community={community}
+          onMembershipChange={onMembershipChange}
+        />
       </div>
     </article>
   );
