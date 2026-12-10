@@ -62,6 +62,7 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
 export function DashboardShell({ children }) {
   const pathname = usePathname();
   const isMessagesPage = pathname?.startsWith("/dashboard/messages");
+  const isProductsPage = pathname?.startsWith("/dashboard/products");
   const router = useRouter();
   const {
     user,
@@ -119,8 +120,9 @@ export function DashboardShell({ children }) {
     >
       <PublicNavbar />
 
-      {/* Compact Mobile Dashboard Strip (replaces tall vertical sidebar on phones) */}
-      <div className="sticky top-[57px] z-30 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-md lg:hidden">
+      {/* Compact Mobile Dashboard Strip (hidden on dedicated Marketplace selling page) */}
+      {!isProductsPage && (
+        <div className="sticky top-[57px] z-30 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-md lg:hidden">
         <div className="mx-auto max-w-7xl px-4 py-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -183,7 +185,8 @@ export function DashboardShell({ children }) {
             })}
           </nav>
         </div>
-      </div>
+        </div>
+      )}
 
       <div
         className={`mx-auto w-full max-w-7xl flex-1 px-4 lg:px-6 ${
@@ -197,7 +200,8 @@ export function DashboardShell({ children }) {
             isMessagesPage ? "flex-1 min-h-0 grid-rows-[minmax(0,1fr)]" : ""
           }`}
         >
-          {/* Desktop Sidebar Navigation */}
+          {/* Desktop Sidebar Navigation (hidden on dedicated Marketplace selling page) */}
+          {!isProductsPage && (
           <aside
             className={`hidden space-y-4 lg:col-span-3 lg:block ${
               isMessagesPage ? "no-scrollbar lg:h-full lg:overflow-y-auto lg:pr-1" : ""
@@ -319,12 +323,15 @@ export function DashboardShell({ children }) {
               </div>
             </nav>
           </aside>
+          )}
 
           {/* Main Dashboard Content */}
           <main
-            className={`min-w-0 lg:col-span-9 ${
-              isMessagesPage ? "h-full min-h-0 overflow-hidden" : ""
-            }`}
+            className={`min-w-0 ${
+              isProductsPage
+                ? "lg:col-span-12 mx-auto w-full max-w-4xl"
+                : "lg:col-span-9"
+            } ${isMessagesPage ? "h-full min-h-0 overflow-hidden" : ""}`}
           >
             {children}
           </main>

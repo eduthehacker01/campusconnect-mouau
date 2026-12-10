@@ -20,7 +20,7 @@ import {
 } from "@/lib/constants/marketplace";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
-import { AlertIcon, CloseIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
+import { AlertIcon, ArrowLeftIcon, CloseIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
 
 const CATEGORIES = MARKETPLACE_PRODUCT_CATEGORIES;
 
@@ -353,6 +353,13 @@ function ProductsManagerContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <Link
+            href="/marketplace"
+            className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-400 transition hover:text-brand-300"
+          >
+            <ArrowLeftIcon className="h-3.5 w-3.5" />
+            <span>Back to Marketplace</span>
+          </Link>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
             Campus Commerce
           </p>
