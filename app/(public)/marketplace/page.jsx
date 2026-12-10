@@ -5,7 +5,7 @@ import { getMarketplaceListings } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Marketplace",
   description:
-    "Browse automobiles, automobile gadgets, electronics, home furnitures, home appliances, books, fashion, and more around MOUAU, Umudike, and Umuahia.",
+    "Browse automobiles, gadgets, electronics, home furnitures, home appliances, books, fashion, and more around MOUAU, Umudike, and Umuahia.",
 };
 
 const MARKETPLACE_CONDITIONS = ["All", "Brand New", "Fairly Used", "Used"];

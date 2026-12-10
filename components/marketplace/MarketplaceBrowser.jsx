@@ -37,19 +37,19 @@ function CategorySvg({ category, className = "h-4 w-4" }) {
           <path d="M6.5 11.5h11" />
         </svg>
       );
-    case "Automobile Gadgets":
+    case "Gadgets":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-          <circle cx="12" cy="12" r="8.5" />
-          <circle cx="12" cy="12" r="2.2" />
-          <path d="M4.2 10.5h5.7M14.1 10.5h5.7M12 14.2V20" />
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2" />
+          <path d="M11 18.5h2" />
+          <path d="M10 6.5h4" />
         </svg>
       );
     case "Electronics":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-          <rect x="6.5" y="2.5" width="11" height="19" rx="2" />
-          <path d="M11 18.5h2" />
+          <rect x="3" y="4.5" width="18" height="12" rx="2" />
+          <path d="M8.5 20.5h7M12 16.5v4" />
         </svg>
       );
     case "Home Furnitures":
