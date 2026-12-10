@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LOCATIONS } from "@/lib/constants/locations";
 import { INPUT_CLASS } from "@/lib/utils/format";
-import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PublishProductTrigger } from "@/components/marketplace/PublishProductTrigger";
 import { MarketplaceGridCard } from "@/components/marketplace/MarketplaceGridCard";
@@ -1018,12 +1017,6 @@ export function MarketplaceBrowser({
             </div>
           )}
         </div>
-
-        {/* Safety Tip */}
-        <SafetyBanner
-          title="Marketplace Safety Tip"
-          message="Always inspect items physically in a well-lit public location before paying."
-        />
 
         {/* Today's Picks Header Row (Facebook Marketplace style) */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

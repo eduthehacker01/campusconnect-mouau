@@ -19,7 +19,6 @@ export default function MarketplaceLoading() {
       </div>
 
       <div className="min-w-0 flex-1 space-y-4">
-        <div className="h-12 rounded-xl border border-white/[0.08] bg-forest-900/80" />
         <div className="h-6 w-36 rounded bg-white/[0.08]" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
