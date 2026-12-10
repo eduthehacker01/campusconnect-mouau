@@ -316,7 +316,7 @@ export function MarketplaceBrowser({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search Marketplace"
+                placeholder='Search e.g. "AJ 5K", HP laptop, fan…'
                 aria-label="Search Marketplace"
                 className="w-full rounded-full border border-white/[0.1] bg-forest-950/90 py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-400 transition focus:border-brand-500/80 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
@@ -633,7 +633,7 @@ export function MarketplaceBrowser({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search Marketplace…"
+                placeholder='Search e.g. "AJ 5K", HP laptop, fan…'
                 aria-label="Search Marketplace"
                 className="w-full rounded-full border border-white/[0.12] bg-forest-950/90 py-2.5 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-400 focus:border-brand-500/80 focus:outline-none"
               />
