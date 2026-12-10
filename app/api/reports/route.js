@@ -18,6 +18,8 @@ const ALLOWED_TARGETS = new Set([
   "accommodation",
   "lost-and-found",
   "business",
+  "community_post",
+  "community_comment",
 ]);
 
 // Sliding-window rate limit: max 5 reports per 15 minutes per IP

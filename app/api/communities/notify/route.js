@@ -76,6 +76,21 @@ export async function POST(req) {
       return NextResponse.json({ ok: true, skipped: true });
     }
 
+    const tenSecondsAgo = new Date(Date.now() - 10000).toISOString();
+    const { data: recentDup } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("user_id", recipientId)
+      .eq("type", kind)
+      .eq("title", title)
+      .gte("created_at", tenSecondsAgo)
+      .limit(1)
+      .maybeSingle();
+
+    if (recentDup) {
+      return NextResponse.json({ ok: true, deduplicated: true });
+    }
+
     await admin.from("notifications").insert({
       user_id: recipientId,
       type: kind,

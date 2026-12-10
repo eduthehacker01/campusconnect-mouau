@@ -24,6 +24,7 @@ function isVideoMediaUrl(url = "") {
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS, initials } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -48,10 +49,12 @@ function PostItem({
   const [likedCommentIds, setLikedCommentIds] = useState(new Set());
   const [loadingComments, setLoadingComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [replyingTo, setReplyingTo] = useState(null);
   const [commentImageFile, setCommentImageFile] = useState(null);
   const [commentImagePreview, setCommentImagePreview] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
   const commentImageInputRef = useRef(null);
+  const commentInputRef = useRef(null);
 
   const loadComments = async () => {
     setLoadingComments(true);
@@ -138,6 +141,7 @@ function PostItem({
       authorUsername: profile?.username || user?.user_metadata?.username || null,
       content: commentText,
       imageUrl,
+      parentCommentId: replyingTo?.id || null,
       communitySlug: post.community_slug,
     });
     setSubmittingComment(false);
@@ -149,6 +153,7 @@ function PostItem({
 
     setComments((prev) => [...prev, comment]);
     setCommentText("");
+    setReplyingTo(null);
     clearCommentImage();
     onCommentAdded(post.id);
   };
@@ -304,6 +309,16 @@ function PostItem({
           <MessageSquareIcon className="h-3.5 w-3.5 text-slate-400" />
           <span className="tabular-nums text-[11px]">({post.comments_count || 0})</span>
         </button>
+
+        <div className="ml-auto">
+          <ReportListingButton
+            targetType="community_post"
+            targetId={post.id}
+            targetTitle={post.title || post.content?.slice(0, 80) || "Community Post"}
+            label="Report"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-rose-500/30 hover:text-rose-300"
+          />
+        </div>
       </div>
 
       {commentsOpen && (
@@ -318,11 +333,21 @@ function PostItem({
             <ul className="space-y-2.5">
               {comments.map((c) => {
                 const isCommentLiked = likedCommentIds.has(c.id);
+                const parentComment = c.parent_comment_id
+                  ? comments.find((p) => p.id === c.parent_comment_id)
+                  : null;
                 return (
                   <li
                     key={c.id}
-                    className="rounded-lg border border-white/[0.06] bg-forest-950/70 p-3 text-xs"
+                    className={`rounded-lg border border-white/[0.06] bg-forest-950/70 p-3 text-xs ${
+                      parentComment ? "ml-4 border-l-2 border-l-brand-500/40" : ""
+                    }`}
                   >
+                    {parentComment && (
+                      <p className="mb-1 text-[10px] font-medium text-brand-300">
+                        Replying to {parentComment.author_name}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-200">
                         {c.author_name}
@@ -344,7 +369,7 @@ function PostItem({
                         className="mt-2 max-h-56 rounded-lg border border-white/10 object-cover"
                       />
                     )}
-                    <div className="mt-2 flex items-center gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleToggleCommentLike(c.id)}
@@ -366,6 +391,25 @@ function PostItem({
                           ({c.likes_count || 0})
                         </span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyingTo(c);
+                          commentInputRef.current?.focus();
+                        }}
+                        className="inline-flex items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:border-white/20 hover:text-white"
+                      >
+                        Reply
+                      </button>
+
+                      <ReportListingButton
+                        targetType="community_comment"
+                        targetId={c.id}
+                        targetTitle={c.content?.slice(0, 80) || "Community Comment"}
+                        label="Report"
+                        className="ml-auto inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:border-rose-500/30 hover:text-rose-300"
+                      />
                     </div>
                   </li>
                 );
@@ -374,6 +418,20 @@ function PostItem({
           )}
 
           <form onSubmit={handleSubmitComment} className="space-y-2">
+            {replyingTo && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-1.5 text-[11px] text-brand-200">
+                <span>
+                  Replying to <strong>{replyingTo.author_name}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyingTo(null)}
+                  className="font-semibold text-rose-300 hover:underline"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
             {commentImagePreview && (
               <div className="flex items-center gap-2">
                 <img
@@ -407,11 +465,14 @@ function PostItem({
                 Photo
               </button>
               <input
+                ref={commentInputRef}
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder={
                   isAuthenticated
-                    ? "Write a reply…"
+                    ? replyingTo
+                      ? `Reply to ${replyingTo.author_name}…`
+                      : "Write a reply…"
                     : "Log in to reply to this discussion…"
                 }
                 className={`${INPUT_CLASS} py-2 text-xs`}
