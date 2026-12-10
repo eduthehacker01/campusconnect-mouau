@@ -4,15 +4,24 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getEventRsvpState, setEventRsvp } from "@/lib/data/workflowsClient";
 import { deleteEventListing } from "@/lib/data/publishingClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
-import { BellIcon, CheckCircleIcon, StarIcon } from "@/components/ui/Icons";
+import {
+  BellIcon,
+  CheckCircleIcon,
+  MessageSquareIcon,
+  StarIcon,
+} from "@/components/ui/Icons";
 
 export function EventDetailActions({ event }) {
   const router = useRouter();
   const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
   const [deletingEvent, setDeletingEvent] = useState(false);
+  const [organiserUsername, setOrganiserUsername] = useState(
+    event?.organiser_username || ""
+  );
 
   const [rsvpStatus, setRsvpStatus] = useState(null); // null | 'going' | 'interested'
   const [extraGoing, setExtraGoing] = useState(0);
@@ -30,10 +39,21 @@ export function EventDetailActions({ event }) {
       setExtraGoing(res.extraGoing);
       setExtraInterested(res.extraInterested);
     });
+    if (!event?.organiser_username && event?.organiser_id) {
+      const supabase = getSupabaseBrowserClient();
+      supabase
+        ?.from("public_profiles")
+        .select("username")
+        .eq("id", event.organiser_id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (mounted && data?.username) setOrganiserUsername(data.username);
+        });
+    }
     return () => {
       mounted = false;
     };
-  }, [user?.id, event?.slug]);
+  }, [user?.id, event?.slug, event?.organiser_id, event?.organiser_username]);
 
   const handleRsvp = async (targetStatus) => {
     if (!isAuthenticated) {
@@ -140,6 +160,34 @@ export function EventDetailActions({ event }) {
               : `I'm Interested (${interestedTotal})`}
           </span>
         </button>
+
+        {organiserUsername && (!user?.id || user.id !== event?.organiser_id) && (
+          <button
+            type="button"
+            onClick={() => {
+              const chatUrl = `/dashboard/messages?to=${encodeURIComponent(
+                organiserUsername
+              )}&name=${encodeURIComponent(
+                event.organiser_name || "Organiser"
+              )}&itemTitle=${encodeURIComponent(
+                event.title
+              )}&itemUrl=${encodeURIComponent(`/events/${event.slug}`)}`;
+              if (!isAuthenticated) {
+                openAuthPrompt({
+                  title: `Message ${event.organiser_name || "Organiser"}`,
+                  message: `Log in or create a free account to ask about "${event.title}".`,
+                  nextUrl: sanitizeNextUrl(chatUrl, "/dashboard/messages"),
+                });
+                return;
+              }
+              router.push(chatUrl);
+            }}
+            className="btn-secondary w-full border-brand-500/35 text-brand-200 hover:bg-brand-600/15"
+          >
+            <MessageSquareIcon className="h-3.5 w-3.5 text-brand-400" />
+            <span>Contact Organiser</span>
+          </button>
+        )}
 
         {rsvpStatus && (
           <Link
