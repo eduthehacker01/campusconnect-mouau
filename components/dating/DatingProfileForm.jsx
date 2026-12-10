@@ -169,61 +169,70 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
     }
 
     setSaving(true);
-    const finalPhotos = [];
+    try {
+      const finalPhotos = [];
 
-    for (let i = 0; i < photoItems.length; i += 1) {
-      const item = photoItems[i];
-      if (item.url && !item.file) {
-        finalPhotos.push(item.url);
-      } else if (item.file) {
-        setStatusLabel(`Uploading photo ${i + 1} of ${photoItems.length}…`);
-        const { url, error: upErr } = await uploadDatingPhoto(userId, item.file);
-        if (upErr) {
-          setSaving(false);
-          setStatusLabel("");
-          return setError(upErr);
+      for (let i = 0; i < photoItems.length; i += 1) {
+        const item = photoItems[i];
+        if (item.url && !item.file) {
+          finalPhotos.push(item.url);
+        } else if (item.file) {
+          setStatusLabel(`Uploading photo ${i + 1} of ${photoItems.length}…`);
+          const { url, error: upErr } = await uploadDatingPhoto(userId, item.file);
+          if (upErr) {
+            return setError(upErr);
+          }
+          finalPhotos.push(url);
+          // Cache uploaded URL in state so retries skip already-uploaded photos.
+          setPhotoItems((prev) =>
+            prev.map((p) => (p.id === item.id ? { ...p, url, file: null } : p))
+          );
         }
-        finalPhotos.push(url);
       }
-    }
 
-    let finalVideoUrl = videoUrl || null;
-    if (videoFile) {
-      setStatusLabel("Uploading intro video…");
-      const { url, error: vidErr } = await uploadDatingVideo(userId, videoFile);
-      if (vidErr) {
-        setSaving(false);
-        setStatusLabel("");
-        return setError(vidErr);
+      let finalVideoUrl = videoUrl || null;
+      if (videoFile) {
+        setStatusLabel("Uploading intro video…");
+        const { url, error: vidErr } = await uploadDatingVideo(userId, videoFile);
+        if (vidErr) {
+          return setError(vidErr);
+        }
+        finalVideoUrl = url;
+        setVideoUrl(url);
+        setVideoFile(null);
       }
-      finalVideoUrl = url;
-    }
 
-    setStatusLabel("Saving profile…");
-    const { profile, error: saveErr } = await saveDatingProfile(userId, {
-      ...values,
-      age,
-      photo_url: finalPhotos[0] || null,
-      photos: finalPhotos,
-      video_url: finalVideoUrl,
-    });
+      setStatusLabel("Saving profile…");
+      const { profile, error: saveErr } = await saveDatingProfile(userId, {
+        ...values,
+        age,
+        photo_url: finalPhotos[0] || null,
+        photos: finalPhotos,
+        video_url: finalVideoUrl,
+      });
 
-    setSaving(false);
-    setStatusLabel("");
-
-    if (saveErr) {
-      if (
-        saveErr.toLowerCase().includes("column") ||
-        saveErr.toLowerCase().includes("pgrst204")
-      ) {
-        return setError(
-          "Database needs updating: please run migration 020_dating_rich_profiles.sql in Supabase first."
-        );
+      if (saveErr) {
+        if (
+          saveErr.toLowerCase().includes("column") ||
+          saveErr.toLowerCase().includes("pgrst204")
+        ) {
+          return setError(
+            "Database needs updating: please run migration 020_dating_rich_profiles.sql in Supabase first."
+          );
+        }
+        return setError(saveErr);
       }
-      return setError(saveErr);
-    }
 
-    onSaved(profile);
+      onSaved(profile);
+    } catch (err) {
+      setError(
+        err?.message ||
+          "Network connection dropped. Check your internet signal and try again."
+      );
+    } finally {
+      setSaving(false);
+      setStatusLabel("");
+    }
   };
 
   return (
