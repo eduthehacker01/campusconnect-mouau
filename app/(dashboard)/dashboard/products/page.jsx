@@ -537,22 +537,27 @@ function ProductsManagerContent() {
           </div>
 
           <div>
-            <label
-              htmlFor="prod-desc"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
-            >
-              Description <span className="text-rose-400">*</span>
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="prod-desc"
+                className="block text-xs font-medium text-slate-300"
+              >
+                Description <span className="text-rose-400">*</span>
+              </label>
+              <span className="text-[11px] tabular-nums text-slate-500">
+                {form.description.length}/1000
+              </span>
+            </div>
             <textarea
               id="prod-desc"
-              rows={3}
+              rows={5}
               maxLength={1000}
               value={form.description}
               onChange={(e) =>
                 setForm((p) => ({ ...p, description: e.target.value }))
               }
               placeholder="Include key specs, condition details, and preferred meetup spot around MOUAU or Umudike…"
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} min-h-[130px] resize-y leading-relaxed sm:min-h-[150px]`}
             />
           </div>
 
