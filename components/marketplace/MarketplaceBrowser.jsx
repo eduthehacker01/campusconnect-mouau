@@ -11,6 +11,7 @@ import { PublishProductTrigger } from "@/components/marketplace/PublishProductTr
 import { MarketplaceGridCard } from "@/components/marketplace/MarketplaceGridCard";
 import {
   BookmarkIcon,
+  CheckCircleIcon,
   ChevronDownIcon,
   CloseIcon,
   GraduationCapIcon,
@@ -26,6 +27,24 @@ import {
 
 function CategorySvg({ category, className = "h-4 w-4" }) {
   switch (category) {
+    case "Automobile":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M5 17h14v-5l-2-5H7L5 12v5Z" />
+          <path d="M3 17v2h2v-2m14 0v2h2v-2" />
+          <circle cx="7.5" cy="14" r="1" />
+          <circle cx="16.5" cy="14" r="1" />
+          <path d="M6.5 11.5h11" />
+        </svg>
+      );
+    case "Automobile Gadgets":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="8.5" />
+          <circle cx="12" cy="12" r="2.2" />
+          <path d="M4.2 10.5h5.7M14.1 10.5h5.7M12 14.2V20" />
+        </svg>
+      );
     case "Electronics":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
@@ -33,10 +52,23 @@ function CategorySvg({ category, className = "h-4 w-4" }) {
           <path d="M11 18.5h2" />
         </svg>
       );
+    case "Home Furnitures":
     case "Furniture":
-      return <HomeIcon className={className} />;
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4" />
+          <path d="M2.5 11.5A1.5 1.5 0 0 1 4 10h16a1.5 1.5 0 0 1 1.5 1.5V16a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-4.5Z" />
+          <path d="M5 18v2M19 18v2" />
+        </svg>
+      );
     case "Home Appliances":
-      return <WrenchIcon className={className} />;
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <rect x="5" y="3" width="14" height="18" rx="2" />
+          <path d="M5 9h14M8.5 6h2M15.5 6h.01" />
+          <circle cx="12" cy="14.5" r="2.8" />
+        </svg>
+      );
     case "Books":
       return <GraduationCapIcon className={className} />;
     case "Fashion":
@@ -49,10 +81,29 @@ function CategorySvg({ category, className = "h-4 w-4" }) {
       return <UtensilsIcon className={className} />;
     case "Beauty":
       return <StarIcon className={className} />;
+    case "Others":
+    case "Other":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+        </svg>
+      );
     default:
       return <ShoppingBagIcon className={className} />;
   }
 }
+
+const PRICE_PRESETS = [
+  { label: "Under ₦10k", min: "", max: "10000" },
+  { label: "₦10k – ₦50k", min: "10000", max: "50000" },
+  { label: "₦50k – ₦200k", min: "50000", max: "200000" },
+  { label: "₦200k+", min: "200000", max: "" },
+];
+
+const QUICK_SEARCH_EXAMPLES = ["AJ 5K", "Car", "Laptop", "Mattress", "Fan"];
 
 function FilterSlidersIcon({ className = "h-4 w-4" }) {
   return (
@@ -93,6 +144,7 @@ export function MarketplaceBrowser({
   initialMinPrice = "",
   initialMaxPrice = "",
   initialMinStars = "",
+  initialVerifiedOnly = false,
   initialSort = "newest",
 }) {
   const router = useRouter();
@@ -104,6 +156,7 @@ export function MarketplaceBrowser({
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [minStars, setMinStars] = useState(initialMinStars);
+  const [verifiedOnly, setVerifiedOnly] = useState(initialVerifiedOnly);
   const [sort, setSort] = useState(initialSort);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -114,6 +167,7 @@ export function MarketplaceBrowser({
     setMinPrice(initialMinPrice);
     setMaxPrice(initialMaxPrice);
     setMinStars(initialMinStars);
+    setVerifiedOnly(initialVerifiedOnly);
     setSort(initialSort);
   }, [
     initialQ,
@@ -123,6 +177,7 @@ export function MarketplaceBrowser({
     initialMinPrice,
     initialMaxPrice,
     initialMinStars,
+    initialVerifiedOnly,
     initialSort,
   ]);
 
@@ -135,6 +190,7 @@ export function MarketplaceBrowser({
       minPrice,
       maxPrice,
       minStars,
+      verifiedOnly,
       sort,
       ...overrides,
     };
@@ -158,6 +214,9 @@ export function MarketplaceBrowser({
     }
     if (next.minStars) {
       params.set("minStars", String(next.minStars));
+    }
+    if (next.verifiedOnly) {
+      params.set("verified", "1");
     }
     if (next.sort && next.sort !== "newest") {
       params.set("sort", next.sort);
@@ -184,6 +243,7 @@ export function MarketplaceBrowser({
     setMinPrice("");
     setMaxPrice("");
     setMinStars("");
+    setVerifiedOnly(false);
     setSort("newest");
     setMobileFiltersOpen(false);
     router.push(pathname, { scroll: false });
@@ -195,6 +255,7 @@ export function MarketplaceBrowser({
     (initialMinPrice ? 1 : 0) +
     (initialMaxPrice ? 1 : 0) +
     (initialMinStars ? 1 : 0) +
+    (initialVerifiedOnly ? 1 : 0) +
     (initialSort !== "newest" ? 1 : 0);
 
   const hasAnyFilter =
@@ -247,6 +308,16 @@ export function MarketplaceBrowser({
       onClear: () => {
         setMinStars("");
         applyFilters({ minStars: "" });
+      },
+    });
+  }
+  if (initialVerifiedOnly) {
+    activeChips.push({
+      key: "verified",
+      label: "Verified Sellers",
+      onClear: () => {
+        setVerifiedOnly(false);
+        applyFilters({ verifiedOnly: false });
       },
     });
   }
@@ -334,6 +405,30 @@ export function MarketplaceBrowser({
                 </button>
               )}
             </form>
+
+            {/* Quick Search Examples */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                Try:
+              </span>
+              {QUICK_SEARCH_EXAMPLES.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => {
+                    setQ(term);
+                    applyFilters({ q: term });
+                  }}
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
+                    initialQ.toLowerCase() === term.toLowerCase()
+                      ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
+                      : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Quick Links + Create Listing */}
@@ -439,11 +534,39 @@ export function MarketplaceBrowser({
               </select>
             </div>
 
-            {/* Price Range */}
+            {/* Price Range + Quick Budget Presets */}
             <div>
               <span className="mb-1 block text-xs font-medium text-slate-300">
                 Price (₦)
               </span>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {PRICE_PRESETS.map((preset) => {
+                  const active =
+                    String(minPrice || "") === preset.min &&
+                    String(maxPrice || "") === preset.max;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setMinPrice(preset.min);
+                        setMaxPrice(preset.max);
+                        applyFilters({
+                          minPrice: preset.min,
+                          maxPrice: preset.max,
+                        });
+                      }}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                        active
+                          ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
+                          : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -544,9 +667,27 @@ export function MarketplaceBrowser({
               </select>
             </div>
 
+            {/* Verified Sellers Toggle */}
+            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-slate-200 transition hover:bg-white/[0.06]">
+              <span className="flex items-center gap-1.5 font-medium">
+                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
+                Verified Sellers Only
+              </span>
+              <input
+                type="checkbox"
+                checked={verifiedOnly}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setVerifiedOnly(next);
+                  applyFilters({ verifiedOnly: next });
+                }}
+                className="h-4 w-4 accent-brand-500"
+              />
+            </label>
+
             <button
               type="button"
-              onClick={() => applyFilters({ q, minPrice, maxPrice })}
+              onClick={() => applyFilters({ q, minPrice, maxPrice, verifiedOnly })}
               className="btn-primary w-full py-2"
             >
               Apply Filters
@@ -791,6 +932,30 @@ export function MarketplaceBrowser({
                   <span className="mb-1 block text-xs font-medium text-slate-300">
                     Price Range (₦)
                   </span>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {PRICE_PRESETS.map((preset) => {
+                      const active =
+                        String(minPrice || "") === preset.min &&
+                        String(maxPrice || "") === preset.max;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setMinPrice(preset.min);
+                            setMaxPrice(preset.max);
+                          }}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                            active
+                              ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
+                              : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="number"
@@ -812,6 +977,19 @@ export function MarketplaceBrowser({
                     />
                   </div>
                 </div>
+
+                <label className="sm:col-span-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-slate-200">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircleIcon className="h-4 w-4 text-brand-400" />
+                    Verified Sellers Only
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={verifiedOnly}
+                    onChange={(e) => setVerifiedOnly(e.target.checked)}
+                    className="h-4 w-4 accent-brand-500"
+                  />
+                </label>
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] pt-3">
@@ -828,7 +1006,7 @@ export function MarketplaceBrowser({
                   type="button"
                   onClick={() =>
                     applyFilters(
-                      { q, location, condition, minPrice, maxPrice, minStars, sort },
+                      { q, location, condition, minPrice, maxPrice, minStars, verifiedOnly, sort },
                       { closeMobile: true }
                     )
                   }
@@ -858,18 +1036,77 @@ export function MarketplaceBrowser({
             </span>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={sort}
+              aria-label="Sort marketplace items"
+              onChange={(e) => {
+                const val = e.target.value;
+                setSort(val);
+                applyFilters({ sort: val });
+              }}
+              className="rounded-lg border border-white/[0.1] bg-forest-900/90 px-2.5 py-1 text-xs font-medium text-slate-200 focus:border-brand-500/80 focus:outline-none"
+            >
+              {sortOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 transition hover:text-brand-300 lg:cursor-default"
+              title="Current Marketplace location filter"
+            >
+              <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {initialLocation === "All Locations"
+                  ? "MOUAU & Umudike"
+                  : initialLocation}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Condition & Verified Seller Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+          {conditions.map((cond) => {
+            const active = initialCondition === cond;
+            return (
+              <button
+                key={cond}
+                type="button"
+                onClick={() => {
+                  setCondition(cond);
+                  applyFilters({ condition: cond });
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                  active
+                    ? "border-brand-500/50 bg-brand-600/20 text-brand-200"
+                    : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
+                }`}
+              >
+                {cond === "All" ? "All Conditions" : cond}
+              </button>
+            );
+          })}
           <button
             type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 transition hover:text-brand-300 lg:cursor-default"
-            title="Current Marketplace location filter"
+            onClick={() => {
+              const next = !initialVerifiedOnly;
+              setVerifiedOnly(next);
+              applyFilters({ verifiedOnly: next });
+            }}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+              initialVerifiedOnly
+                ? "border-brand-500/50 bg-brand-600/20 text-brand-200"
+                : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
+            }`}
           >
-            <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {initialLocation === "All Locations"
-                ? "MOUAU & Umudike"
-                : initialLocation}
-            </span>
+            <CheckCircleIcon className="h-3 w-3 text-brand-400" />
+            <span>Verified Sellers</span>
           </button>
         </div>
 

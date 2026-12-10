@@ -1,22 +1,12 @@
 import { MarketplaceBrowser } from "@/components/marketplace/MarketplaceBrowser";
+import { MARKETPLACE_BROWSE_CATEGORIES } from "@/lib/constants/marketplace";
 import { getMarketplaceListings } from "@/lib/data/publicQueries";
 
 export const metadata = {
   title: "Marketplace",
   description:
-    "Browse student and community marketplace products around MOUAU, Umudike, and Umuahia.",
+    "Browse automobiles, automobile gadgets, electronics, home furnitures, home appliances, books, fashion, and more around MOUAU, Umudike, and Umuahia.",
 };
-
-const MARKETPLACE_CATEGORIES = [
-  "All",
-  "Electronics",
-  "Furniture",
-  "Home Appliances",
-  "Books",
-  "Fashion",
-  "Food",
-  "Beauty",
-];
 
 const MARKETPLACE_CONDITIONS = ["All", "Brand New", "Fairly Used", "Used"];
 
@@ -37,6 +27,7 @@ export default async function MarketplacePage({ searchParams }) {
   const minPrice = typeof sp.minPrice === "string" ? sp.minPrice : "";
   const maxPrice = typeof sp.maxPrice === "string" ? sp.maxPrice : "";
   const minStars = typeof sp.minStars === "string" ? sp.minStars : "";
+  const verifiedOnly = sp.verified === "1" || sp.verified === "true";
   const sort = typeof sp.sort === "string" ? sp.sort : "newest";
 
   const products = await getMarketplaceListings({
@@ -47,6 +38,7 @@ export default async function MarketplacePage({ searchParams }) {
     minPrice,
     maxPrice,
     minStars,
+    verifiedOnly,
     sort,
   });
 
@@ -54,7 +46,7 @@ export default async function MarketplacePage({ searchParams }) {
     <MarketplaceBrowser
       products={products}
       referenceNowMs={Date.now()}
-      categories={MARKETPLACE_CATEGORIES}
+      categories={MARKETPLACE_BROWSE_CATEGORIES}
       conditions={MARKETPLACE_CONDITIONS}
       sortOptions={MARKETPLACE_SORT_OPTIONS}
       initialQ={q}
@@ -64,6 +56,7 @@ export default async function MarketplacePage({ searchParams }) {
       initialMinPrice={minPrice}
       initialMaxPrice={maxPrice}
       initialMinStars={minStars}
+      initialVerifiedOnly={verifiedOnly}
       initialSort={sort}
     />
   );

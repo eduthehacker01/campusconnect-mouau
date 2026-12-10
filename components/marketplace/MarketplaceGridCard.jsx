@@ -23,6 +23,7 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
     referenceNowMs - createdMs <= SEVEN_DAYS_MS;
 
   const sellerStars = Number(item.seller_stars || 0);
+  const photoCount = Array.isArray(item.image_urls) ? item.image_urls.length : 0;
 
   return (
     <article className="group relative flex flex-col">
@@ -65,17 +66,34 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
             </span>
           ) : null}
 
-          {item.condition && (
-            <span className="absolute bottom-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
-              {item.condition}
-            </span>
-          )}
+          <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+            {item.condition ? (
+              <span className="truncate rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+                {item.condition}
+              </span>
+            ) : (
+              <span />
+            )}
+
+            {photoCount > 1 && (
+              <span className="shrink-0 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+                {photoCount} photos
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="px-0.5 pt-2">
-          <p className="text-[15px] font-bold leading-tight tabular-nums text-white sm:text-base">
-            {formatNaira(item.price_ngn)}
-          </p>
+          <div className="flex items-baseline justify-between gap-1.5">
+            <p className="text-[15px] font-bold leading-tight tabular-nums text-white sm:text-base">
+              {formatNaira(item.price_ngn)}
+            </p>
+            {item.category && (
+              <span className="truncate text-[10px] font-medium text-brand-400/90">
+                {item.category}
+              </span>
+            )}
+          </div>
 
           <h3 className="mt-0.5 line-clamp-1 text-[13px] font-medium leading-snug text-slate-200 transition group-hover:text-brand-300 sm:line-clamp-2 sm:text-sm">
             {item.title}

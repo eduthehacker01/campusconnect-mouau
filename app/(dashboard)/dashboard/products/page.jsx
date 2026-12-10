@@ -12,20 +12,15 @@ import {
   deleteProductListing,
 } from "@/lib/data/marketplaceClient";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
+import {
+  MARKETPLACE_PRODUCT_CATEGORIES,
+  resolveMarketplaceCategory,
+} from "@/lib/constants/marketplace";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { AlertIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
 
-const CATEGORIES = [
-  "Electronics",
-  "Furniture",
-  "Home Appliances",
-  "Books",
-  "Fashion",
-  "Food",
-  "Beauty",
-  "Other",
-];
+const CATEGORIES = MARKETPLACE_PRODUCT_CATEGORIES;
 
 const CONDITIONS = ["Brand New", "Fairly Used", "Used", "Other"];
 const PRODUCT_LOCATIONS = [...USER_LOCATIONS, "Other"];
@@ -84,13 +79,14 @@ function ProductsManagerContent() {
 
   const handleStartEdit = (item) => {
     setEditingListing(item);
-    const hasCat = CATEGORIES.slice(0, -1).includes(item.category);
+    const resolvedCat = resolveMarketplaceCategory(item);
+    const hasCat = CATEGORIES.slice(0, -1).includes(resolvedCat);
     const hasCond = CONDITIONS.slice(0, -1).includes(item.condition);
     const hasLoc = USER_LOCATIONS.includes(item.campus_location);
     setForm({
       title: item.title || "",
-      category: hasCat ? item.category : item.category ? "Other" : CATEGORIES[0],
-      customCategory: hasCat ? "" : item.category || "",
+      category: hasCat ? resolvedCat : "Others",
+      customCategory: hasCat || resolvedCat === "Others" ? "" : resolvedCat || "",
       condition: hasCond ? item.condition : item.condition ? "Other" : CONDITIONS[1],
       customCondition: hasCond ? "" : item.condition || "",
       priceNgn: item.price_ngn !== undefined && item.price_ngn !== null ? String(item.price_ngn) : "",
@@ -154,7 +150,9 @@ function ProductsManagerContent() {
     if (!user?.id) return;
 
     const resolvedCategory =
-      form.category === "Other" ? form.customCategory.trim() : form.category;
+      form.category === "Others"
+        ? form.customCategory.trim() || "Others"
+        : form.category;
     const resolvedCondition =
       form.condition === "Other" ? form.customCondition.trim() : form.condition;
     const resolvedLocation =
@@ -162,10 +160,6 @@ function ProductsManagerContent() {
         ? form.customLocation.trim()
         : form.campusLocation;
 
-    if (form.category === "Other" && resolvedCategory.length < 2) {
-      setError("Please enter your custom product category.");
-      return;
-    }
     if (form.condition === "Other" && resolvedCondition.length < 2) {
       setError("Please enter the product condition.");
       return;
@@ -368,13 +362,13 @@ function ProductsManagerContent() {
                   </option>
                 ))}
               </select>
-              {form.category === "Other" && (
+              {form.category === "Others" && (
                 <input
                   value={form.customCategory}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, customCategory: e.target.value }))
                   }
-                  placeholder="Type your custom category"
+                  placeholder="Optional custom subcategory (leave blank for Others)"
                   className={`${INPUT_CLASS} mt-2`}
                 />
               )}
