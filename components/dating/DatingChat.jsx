@@ -139,6 +139,10 @@ export function DatingChat({
   const [swipeState, setSwipeState] = useState({ id: null, offset: 0 });
 
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typingChannelRef = useRef(null);
+  const typingTimerRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -769,7 +773,50 @@ export function DatingChat({
 
   useEffect(() => {
     setSelectedMsgIds(new Set());
+    setPeerTyping(false);
   }, [peer?.user_id]);
+
+  useEffect(() => {
+    if (!userId || !peer?.user_id) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase.channel("mouau:dating-typing", {
+      config: { broadcast: { ack: false, self: false } },
+    });
+    typingChannelRef.current = channel;
+
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+      if (payload?.from !== peer.user_id || payload?.to !== userId) return;
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      if (payload?.typing) {
+        setPeerTyping(true);
+        typingTimerRef.current = setTimeout(() => setPeerTyping(false), 3500);
+      } else {
+        setPeerTyping(false);
+      }
+    });
+
+    channel.subscribe();
+    return () => {
+      typingChannelRef.current = null;
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      supabase.removeChannel(channel);
+    };
+  }, [userId, peer?.user_id]);
+
+  const emitTyping = (isTyping) => {
+    const channel = typingChannelRef.current;
+    if (!channel || !userId || !peer?.user_id) return;
+    const now = Date.now();
+    if (isTyping && now - lastTypingSentRef.current < 1300) return;
+    lastTypingSentRef.current = isTyping ? now : 0;
+    channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { from: userId, to: peer.user_id, typing: Boolean(isTyping) },
+    });
+  };
 
   useEffect(() => {
     if (!forwardItems || !userId) return;
@@ -1538,6 +1585,15 @@ export function DatingChat({
             );
           })
         )}
+        {peerTyping && (
+          <div className="flex justify-start pt-1">
+            <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-white/[0.08] bg-forest-900 px-3.5 py-2.5 shadow-sm">
+              <span style={{ animationDelay: "0ms" }} className="typing-dot h-2 w-2 rounded-full bg-pink-400" />
+              <span style={{ animationDelay: "160ms" }} className="typing-dot h-2 w-2 rounded-full bg-pink-400" />
+              <span style={{ animationDelay: "320ms" }} className="typing-dot h-2 w-2 rounded-full bg-pink-400" />
+            </div>
+          </div>
+        )}
         <div ref={endRef} />
         </div>
         {showScrollDown && (
@@ -1742,7 +1798,11 @@ export function DatingChat({
             rows={1}
             maxLength={1500}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setDraft(val);
+              emitTyping(val.trim().length > 0);
+            }}
             onFocus={() => {
               syncMobileChatViewport();
               setTimeout(() => {
