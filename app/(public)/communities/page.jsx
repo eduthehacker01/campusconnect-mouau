@@ -29,9 +29,9 @@ export default async function CommunitiesPage({ searchParams }) {
         action={
           <AuthLinkActionButton
             href="/dashboard/communities"
-            label="+ Start a Discussion"
-            promptTitle="Publish a Community Post"
-            promptMessage="Join MOUAU Connect to join communities, publish posts, and participate in discussions."
+            label="Create Your Own Community"
+            promptTitle="Create Your Own Community"
+            promptMessage="Join MOUAU Connect to create your own community, invite members, and start discussions."
           />
         }
       />

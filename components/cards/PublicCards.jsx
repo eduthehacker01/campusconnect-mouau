@@ -511,12 +511,6 @@ export function CommunityCard({ community }) {
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Link
-          href={`/communities/${community.slug}`}
-          className="btn-secondary flex-1"
-        >
-          Explore
-        </Link>
         <CommunityJoinButton community={community} />
       </div>
     </article>
