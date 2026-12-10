@@ -14,8 +14,6 @@ import {
   ChevronDownIcon,
   CloseIcon,
   GraduationCapIcon,
-  HomeIcon,
-  MapPinIcon,
   MessageSquareIcon,
   SearchIcon,
   ShoppingBagIcon,
@@ -351,12 +349,6 @@ export function MarketplaceBrowser({
       },
     });
   }
-
-  const feedHeading = initialQ
-    ? `Results for "${initialQ}"`
-    : initialCategory !== "All"
-    ? `${initialCategory} picks`
-    : "Today's picks";
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
@@ -1016,51 +1008,6 @@ export function MarketplaceBrowser({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Today's Picks Header Row (Facebook Marketplace style) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-baseline gap-2.5">
-            <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-              {feedHeading}
-            </h2>
-            <span className="text-xs text-slate-400">
-              {products.length} {products.length === 1 ? "item" : "items"}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={sort}
-              aria-label="Sort marketplace items"
-              onChange={(e) => {
-                const val = e.target.value;
-                setSort(val);
-                applyFilters({ sort: val });
-              }}
-              className="rounded-lg border border-white/[0.1] bg-forest-900/90 px-2.5 py-1 text-xs font-medium text-slate-200 focus:border-brand-500/80 focus:outline-none"
-            >
-              {sortOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 transition hover:text-brand-300 lg:cursor-default"
-              title="Current Marketplace location filter"
-            >
-              <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {initialLocation === "All Locations"
-                  ? "MOUAU & Umudike"
-                  : initialLocation}
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* Quick Condition & Verified Seller Bar */}
