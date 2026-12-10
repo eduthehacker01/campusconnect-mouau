@@ -123,6 +123,21 @@ input:-webkit-autofill {
   animation: kenBurnsPan 14s ease-in-out infinite alternate;
 }
 
+@keyframes typingWave {
+  0%, 60%, 100% {
+    transform: translateY(0) scale(0.9);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px) scale(1.12);
+    opacity: 1;
+  }
+}
+
+.typing-dot {
+  animation: typingWave 1.15s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .video-slide-in,
   .ken-burns {

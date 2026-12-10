@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import {
   AlertIcon,
   CheckCircleIcon,
+  HeartIcon,
   MessageSquareIcon,
   PlusIcon,
   UsersIcon,
@@ -150,23 +151,29 @@ function PostItem({
         <button
           type="button"
           onClick={() => onToggleLike(post.id)}
+          aria-label={isLiked ? "Unlike post" : "Like post"}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
             isLiked
-              ? "border-brand-500/40 bg-brand-600/15 text-brand-300"
+              ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
               : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
           }`}
         >
-          <span>{isLiked ? "Liked" : "Like"}</span>
+          <HeartIcon
+            className={`h-3.5 w-3.5 ${
+              isLiked ? "fill-rose-500 text-rose-500" : "text-slate-400"
+            }`}
+          />
           <span className="tabular-nums text-[11px]">({post.likes_count || 0})</span>
         </button>
 
         <button
           type="button"
           onClick={handleToggleComments}
+          aria-label="Toggle comments"
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
         >
           <MessageSquareIcon className="h-3.5 w-3.5 text-slate-400" />
-          <span>Comments ({post.comments_count || 0})</span>
+          <span className="tabular-nums text-[11px]">({post.comments_count || 0})</span>
         </button>
       </div>
 

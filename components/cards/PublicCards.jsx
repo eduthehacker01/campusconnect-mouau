@@ -5,6 +5,7 @@ import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
+import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
   BellIcon,
@@ -516,15 +517,7 @@ export function CommunityCard({ community }) {
         >
           Explore
         </Link>
-        <ProtectedActionButton
-          href={`/communities/${community.slug}`}
-          promptTitle={`Join ${community.name}`}
-          promptMessage="Create a free MOUAU Connect account to join communities, publish posts, and reply to discussions."
-          className="btn-primary flex-1"
-        >
-          <PlusIcon className="h-3.5 w-3.5" />
-          <span>Join</span>
-        </ProtectedActionButton>
+        <CommunityJoinButton community={community} />
       </div>
     </article>
   );
