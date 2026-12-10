@@ -5,7 +5,7 @@ alter table public.communities
 drop policy if exists "Authenticated users create communities" on public.communities;
 create policy "Authenticated users create communities"
   on public.communities for insert to authenticated
-  with check (auth.uid() = admin_id);
+  with check (auth.uid() IS NOT NULL);
 
 drop policy if exists "Admins update own communities" on public.communities;
 create policy "Admins update own communities"
@@ -105,7 +105,7 @@ declare
   v_comm_slug text;
   v_actor_name text;
 begin
-  select user_id, post_id
+  select author_id, post_id
     into v_author_id, v_post_id
   from public.community_post_comments
   where id = new.comment_id
