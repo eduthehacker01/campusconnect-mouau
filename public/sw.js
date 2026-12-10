@@ -1,4 +1,4 @@
-const CACHE_NAME = "mouau-connect-v2";
+const CACHE_NAME = "mouau-connect-v3";
 const STATIC_ASSETS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -88,6 +88,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request))
     );
+    return;
+  }
+
+  // Only intercept top-level document navigations for offline fallback;
+  // let client RSC router & API requests hit network directly without SW overhead.
+  if (request.mode !== "navigate" || url.searchParams.has("_rsc")) {
     return;
   }
 

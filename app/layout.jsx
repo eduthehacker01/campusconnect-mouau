@@ -1,9 +1,17 @@
 import "./globals.css";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
 import { PresenceProvider } from "@/components/auth/PresenceProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { CallProvider } from "@/components/calls/CallProvider";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+  variable: "--font-jakarta",
+});
 
 export const viewport = {
   themeColor: "#060c07",
@@ -58,19 +66,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="bg-forest-950">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        />
-      </head>
+    <html lang="en" className={`bg-forest-950 ${jakarta.variable}`}>
       <body className="min-h-screen bg-forest-950 font-sans text-slate-100 antialiased selection:bg-brand-600/30 selection:text-white">
         <div
           aria-hidden="true"

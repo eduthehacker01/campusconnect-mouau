@@ -59,6 +59,8 @@ export default async function ProductDetailPage({ params }) {
               <img
                 src={mainImage}
                 alt={item.title}
+                fetchPriority="high"
+                decoding="async"
                 className="max-h-[380px] w-full object-cover"
               />
             ) : (
