@@ -709,6 +709,7 @@ function MessagesContent() {
   const handleSend = async (e) => {
     if (e) e.preventDefault();
     if (!currentConversation || sending) return;
+    emitTyping(false);
     setSendError("");
 
     const cleanBody = draft.trim();
