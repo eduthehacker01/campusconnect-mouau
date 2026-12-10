@@ -984,46 +984,6 @@ export function MarketplaceBrowser({
           )}
         </div>
 
-        {/* Quick Condition & Verified Seller Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-          {conditions.map((cond) => {
-            const active = initialCondition === cond;
-            return (
-              <button
-                key={cond}
-                type="button"
-                onClick={() => {
-                  setCondition(cond);
-                  applyFilters({ condition: cond });
-                }}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                  active
-                    ? "border-brand-500/50 bg-brand-600/20 text-brand-200"
-                    : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
-                }`}
-              >
-                {cond === "All" ? "All Conditions" : cond}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !initialVerifiedOnly;
-              setVerifiedOnly(next);
-              applyFilters({ verifiedOnly: next });
-            }}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-              initialVerifiedOnly
-                ? "border-brand-500/50 bg-brand-600/20 text-brand-200"
-                : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
-            }`}
-          >
-            <CheckCircleIcon className="h-3 w-3 text-brand-400" />
-            <span>Verified Sellers</span>
-          </button>
-        </div>
-
         {/* Dismissible Active Filter Chips */}
         {activeChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
