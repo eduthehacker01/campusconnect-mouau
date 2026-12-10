@@ -1892,6 +1892,8 @@ export function DatingChat({
 export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
   const [chats, setChats] = useState(null);
   const { onlineUserIds } = usePresence();
+  const [typingPeers, setTypingPeers] = useState(() => new Set());
+  const typingTimersRef = useRef(new Map());
 
   useEffect(() => {
     let active = true;
@@ -1902,6 +1904,57 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
       active = false;
     };
   }, [userId, refreshKey]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase.channel("mouau:dating-typing", {
+      config: { broadcast: { ack: false, self: false } },
+    });
+
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+      const fromId = payload?.from;
+      if (!fromId || payload?.to !== userId) return;
+
+      const existingTimer = typingTimersRef.current.get(fromId);
+      if (existingTimer) clearTimeout(existingTimer);
+
+      if (payload?.typing) {
+        setTypingPeers((prev) => {
+          const next = new Set(prev);
+          next.add(fromId);
+          return next;
+        });
+        const timer = setTimeout(() => {
+          typingTimersRef.current.delete(fromId);
+          setTypingPeers((prev) => {
+            if (!prev.has(fromId)) return prev;
+            const next = new Set(prev);
+            next.delete(fromId);
+            return next;
+          });
+        }, 3500);
+        typingTimersRef.current.set(fromId, timer);
+      } else {
+        typingTimersRef.current.delete(fromId);
+        setTypingPeers((prev) => {
+          if (!prev.has(fromId)) return prev;
+          const next = new Set(prev);
+          next.delete(fromId);
+          return next;
+        });
+      }
+    });
+
+    channel.subscribe();
+    return () => {
+      typingTimersRef.current.forEach((t) => clearTimeout(t));
+      typingTimersRef.current.clear();
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   if (chats === null) {
     return <div className="surface-panel h-40 animate-pulse bg-white/[0.03]" />;
@@ -2017,19 +2070,39 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
                         </span>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <p
-                          className={`truncate text-xs ${
-                            chat.unreadCount > 0
-                              ? "font-medium text-white"
-                              : "text-slate-400"
-                          }`}
-                        >
-                          {`${lastIsMe ? "You: " : ""}${
-                            chat.lastMessage.is_view_once
-                              ? "① Photo (View once)"
-                              : chat.lastMessage.body
-                          }`}
-                        </p>
+                        {typingPeers.has(chat.user_id) ? (
+                          <span
+                            className="inline-flex items-center gap-1 py-0.5"
+                            aria-label="Typing"
+                          >
+                            <span
+                              style={{ animationDelay: "0ms" }}
+                              className="typing-dot h-2 w-2 rounded-full bg-pink-400"
+                            />
+                            <span
+                              style={{ animationDelay: "160ms" }}
+                              className="typing-dot h-2 w-2 rounded-full bg-pink-400"
+                            />
+                            <span
+                              style={{ animationDelay: "320ms" }}
+                              className="typing-dot h-2 w-2 rounded-full bg-pink-400"
+                            />
+                          </span>
+                        ) : (
+                          <p
+                            className={`truncate text-xs ${
+                              chat.unreadCount > 0
+                                ? "font-medium text-white"
+                                : "text-slate-400"
+                            }`}
+                          >
+                            {`${lastIsMe ? "You: " : ""}${
+                              chat.lastMessage.is_view_once
+                                ? "① Photo (View once)"
+                                : chat.lastMessage.body
+                            }`}
+                          </p>
+                        )}
                         {chat.unreadCount > 0 && (
                           <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
                             {chat.unreadCount}
