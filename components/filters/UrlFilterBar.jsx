@@ -22,7 +22,7 @@ export function UrlFilterBar({
   showPriceRange = false,
   showRatingFilter = false,
   collapsibleFilters = false,
-  searchPlaceholder = 'Search e.g. "AJ 5K", laptops, fans, books…',
+  searchPlaceholder = "Search listings…",
 }) {
   const router = useRouter();
   const pathname = usePathname();

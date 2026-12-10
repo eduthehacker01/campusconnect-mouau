@@ -100,8 +100,6 @@ const PRICE_PRESETS = [
   { label: "₦200k+", min: "200000", max: "" },
 ];
 
-const QUICK_SEARCH_EXAMPLES = ["AJ 5K", "Car", "Laptop", "Mattress", "Fan"];
-
 function FilterSlidersIcon({ className = "h-4 w-4" }) {
   return (
     <svg
@@ -378,7 +376,7 @@ export function MarketplaceBrowser({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder='Search e.g. "AJ 5K", HP laptop, fan…'
+                placeholder="Search Marketplace"
                 aria-label="Search Marketplace"
                 className="w-full rounded-full border border-white/[0.1] bg-forest-950/90 py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-400 transition focus:border-brand-500/80 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
@@ -396,30 +394,6 @@ export function MarketplaceBrowser({
                 </button>
               )}
             </form>
-
-            {/* Quick Search Examples */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                Try:
-              </span>
-              {QUICK_SEARCH_EXAMPLES.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  onClick={() => {
-                    setQ(term);
-                    applyFilters({ q: term });
-                  }}
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
-                    initialQ.toLowerCase() === term.toLowerCase()
-                      ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
-                      : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white"
-                  }`}
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Quick Links + Create Listing */}
@@ -765,7 +739,7 @@ export function MarketplaceBrowser({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder='Search e.g. "AJ 5K", HP laptop, fan…'
+                placeholder="Search Marketplace"
                 aria-label="Search Marketplace"
                 className="w-full rounded-full border border-white/[0.12] bg-forest-950/90 py-2.5 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-400 focus:border-brand-500/80 focus:outline-none"
               />
