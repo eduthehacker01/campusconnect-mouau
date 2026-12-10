@@ -13,12 +13,14 @@ import {
 } from "@/lib/data/marketplaceClient";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import {
+  MAX_PRODUCT_IMAGES,
   MARKETPLACE_PRODUCT_CATEGORIES,
+  extractProductMedia,
   resolveMarketplaceCategory,
 } from "@/lib/constants/marketplace";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
-import { AlertIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
+import { AlertIcon, CloseIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
 
 const CATEGORIES = MARKETPLACE_PRODUCT_CATEGORIES;
 
@@ -45,8 +47,8 @@ function ProductsManagerContent() {
     customLocation: "",
     description: "",
   });
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [photoItems, setPhotoItems] = useState([]);
+  const [videoItem, setVideoItem] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,8 +65,16 @@ function ProductsManagerContent() {
       description: "",
     });
     setEditingListing(null);
-    setImageFile(null);
-    setImagePreview(null);
+    photoItems.forEach((p) => {
+      if (!p.isExisting && p.previewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(p.previewUrl);
+      }
+    });
+    if (videoItem && !videoItem.isExisting && videoItem.previewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(videoItem.previewUrl);
+    }
+    setPhotoItems([]);
+    setVideoItem(null);
     setError("");
   };
 
@@ -94,12 +104,20 @@ function ProductsManagerContent() {
       customLocation: hasLoc ? "" : item.campus_location || "",
       description: item.description || "",
     });
-    const existingThumb =
-      Array.isArray(item.image_urls) && item.image_urls.length > 0
-        ? item.image_urls[0]
-        : null;
-    setImageFile(null);
-    setImagePreview(existingThumb);
+    const { images, videoUrl } = extractProductMedia(item);
+    setPhotoItems(
+      images.map((url, idx) => ({
+        id: `existing-${idx}-${url}`,
+        previewUrl: url,
+        file: null,
+        isExisting: true,
+      }))
+    );
+    setVideoItem(
+      videoUrl
+        ? { previewUrl: videoUrl, file: null, isExisting: true }
+        : null
+    );
     setError("");
     setShowForm(true);
     if (typeof window !== "undefined") {
@@ -124,24 +142,87 @@ function ProductsManagerContent() {
     };
   }, [user?.id]);
 
-  const handleImagePick = (e) => {
+  const handleImagesPick = (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (picked.length === 0) return;
+
+    const remainingSlots = MAX_PRODUCT_IMAGES - photoItems.length;
+    if (remainingSlots <= 0) {
+      setError(`You can attach up to ${MAX_PRODUCT_IMAGES} product photos.`);
+      return;
+    }
+
+    const nextItems = [];
+    for (const file of picked.slice(0, remainingSlots)) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setError("Each product photo must be JPG, PNG, or WebP.");
+        continue;
+      }
+      if (file.size > 3 * 1024 * 1024) {
+        setError("Each product photo must be smaller than 3MB.");
+        continue;
+      }
+      nextItems.push({
+        id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        previewUrl: URL.createObjectURL(file),
+        file,
+        isExisting: false,
+      });
+    }
+
+    if (nextItems.length > 0) {
+      setPhotoItems((prev) => [...prev, ...nextItems].slice(0, MAX_PRODUCT_IMAGES));
+      if (picked.length > remainingSlots) {
+        setError(`Only the first ${remainingSlots} photo(s) were added (max ${MAX_PRODUCT_IMAGES}).`);
+      } else {
+        setError("");
+      }
+    }
+  };
+
+  const handleRemovePhoto = (photoId) => {
+    setPhotoItems((prev) => {
+      const target = prev.find((p) => p.id === photoId);
+      if (target && !target.isExisting && target.previewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((p) => p.id !== photoId);
+    });
+  };
+
+  const handleVideoPick = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Product photo must be JPG, PNG, or WebP.");
+    const mimeOk =
+      ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"].includes(file.type) ||
+      /\.(mp4|webm|mov|m4v)$/i.test(file.name || "");
+    if (!mimeOk) {
+      setError("Product video must be MP4, WebM, or MOV.");
       return;
     }
-    if (file.size > 3 * 1024 * 1024) {
-      setError("Product photo must be smaller than 3MB.");
+    if (file.size > 25 * 1024 * 1024) {
+      setError("Product video must be smaller than 25MB.");
       return;
     }
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImagePreview(reader.result);
-      setError("");
-    };
-    reader.readAsDataURL(file);
+    if (videoItem && !videoItem.isExisting && videoItem.previewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(videoItem.previewUrl);
+    }
+    setVideoItem({
+      previewUrl: URL.createObjectURL(file),
+      file,
+      isExisting: false,
+      name: file.name,
+    });
+    setError("");
+  };
+
+  const handleRemoveVideo = () => {
+    if (videoItem && !videoItem.isExisting && videoItem.previewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(videoItem.previewUrl);
+    }
+    setVideoItem(null);
   };
 
   const handlePublish = async (e) => {
@@ -171,6 +252,13 @@ function ProductsManagerContent() {
 
     setPublishing(true);
 
+    const retainedExistingUrls = photoItems
+      .filter((p) => p.isExisting && p.previewUrl)
+      .map((p) => p.previewUrl);
+    const newImageFiles = photoItems
+      .filter((p) => !p.isExisting && p.file)
+      .map((p) => p.file);
+
     if (editingListing) {
       const { item, error: updErr } = await updateProductListing({
         listingId: editingListing.id,
@@ -181,8 +269,10 @@ function ProductsManagerContent() {
         priceNgn: form.priceNgn,
         campusLocation: resolvedLocation,
         description: form.description,
-        imageFile,
-        existingImageUrls: editingListing.image_urls || [],
+        imageFiles: newImageFiles,
+        existingImageUrls: retainedExistingUrls,
+        videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
+        existingVideoUrl: videoItem?.isExisting ? videoItem.previewUrl : null,
       });
       setPublishing(false);
 
@@ -212,7 +302,8 @@ function ProductsManagerContent() {
       priceNgn: form.priceNgn,
       campusLocation: resolvedLocation,
       description: form.description,
-      imageFile,
+      imageFiles: newImageFiles,
+      videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
     });
     setPublishing(false);
 
@@ -461,35 +552,118 @@ function ProductsManagerContent() {
             />
           </div>
 
-          {/* Product Photo Upload */}
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-slate-300">
-              Product Photo (Optional)
-            </p>
-            <div className="flex items-center gap-3">
-              {imagePreview ? (
-                <img
-                  src={imagePreview}
-                  alt="Product preview"
-                  className="h-16 w-16 rounded-lg border border-white/15 object-cover"
-                />
-              ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-white/15 bg-white/[0.03] text-slate-400">
-                  <UploadIcon className="h-4 w-4" />
+          {/* Product Photos (Up to 5) & Optional Video */}
+          <div className="space-y-4 rounded-xl border border-white/[0.08] bg-forest-950/50 p-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-200">
+                  Product Photos (Up to {MAX_PRODUCT_IMAGES})
+                </p>
+                <span className="text-[11px] font-medium text-brand-400">
+                  {photoItems.length}/{MAX_PRODUCT_IMAGES} added
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                {photoItems.map((photo, index) => (
+                  <div
+                    key={photo.id}
+                    className="group relative aspect-square overflow-hidden rounded-xl border border-white/15 bg-forest-900"
+                  >
+                    <img
+                      src={photo.previewUrl}
+                      alt={`Product photo ${index + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    {index === 0 && (
+                      <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-brand-300">
+                        Cover
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(photo.id)}
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-rose-600"
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+
+                {photoItems.length < MAX_PRODUCT_IMAGES && (
+                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 bg-white/[0.03] p-2 text-center text-slate-400 transition hover:border-brand-500/60 hover:bg-brand-600/10 hover:text-brand-200">
+                    <UploadIcon className="h-5 w-5" />
+                    <span className="text-[11px] font-medium leading-tight">
+                      Add Photo{photoItems.length === 0 ? "s" : ""}
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleImagesPick}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                JPG, PNG, WebP · max 3MB per photo · First photo appears as cover
+              </p>
+            </div>
+
+            <div className="border-t border-white/[0.08] pt-3.5">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-200">
+                  Product Video (Optional)
+                </p>
+                <span className="text-[11px] text-slate-400">
+                  MP4, WebM, MOV · max 25MB
+                </span>
+              </div>
+
+              {videoItem ? (
+                <div className="space-y-2.5">
+                  <div className="overflow-hidden rounded-xl border border-white/15 bg-black">
+                    <video
+                      src={videoItem.previewUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-56 w-full object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="btn-secondary cursor-pointer py-1.5 text-xs">
+                      <span>Replace Video</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+                        onChange={handleVideoPick}
+                        className="sr-only"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRemoveVideo}
+                      className="btn-danger py-1.5 text-xs"
+                    >
+                      Remove Video
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-4 py-2.5 text-xs font-medium text-slate-300 transition hover:border-brand-500/60 hover:bg-brand-600/10 hover:text-white">
+                  <UploadIcon className="h-4 w-4 text-brand-400" />
+                  <span>Upload Product Video (Show buyers the item clearly)</span>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+                    onChange={handleVideoPick}
+                    className="sr-only"
+                  />
+                </label>
               )}
-              <label className="btn-secondary cursor-pointer py-2">
-                <span>{imageFile ? "Change Photo" : "Upload Photo"}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleImagePick}
-                  className="sr-only"
-                />
-              </label>
-              <span className="text-[11px] text-slate-500">
-                JPG, PNG, WebP · max 3MB
-              </span>
             </div>
           </div>
 
@@ -556,22 +730,35 @@ function ProductsManagerContent() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {listings.map((item) => {
-            const thumb =
-              Array.isArray(item.image_urls) && item.image_urls.length > 0
-                ? item.image_urls[0]
-                : null;
+            const { images, videoUrl, coverImage } = extractProductMedia(item);
             return (
             <article
               key={item.id}
               className="surface-panel flex flex-col justify-between overflow-hidden"
             >
               <div>
-                {thumb && (
-                  <img
-                    src={thumb}
-                    alt={item.title}
-                    className="h-40 w-full border-b border-white/[0.06] object-cover"
-                  />
+                {coverImage && (
+                  <div className="relative">
+                    <img
+                      src={coverImage}
+                      alt={item.title}
+                      className="h-40 w-full border-b border-white/[0.06] object-cover"
+                    />
+                    {(images.length > 1 || videoUrl) && (
+                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+                        {images.length > 1 && (
+                          <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            {images.length} photos
+                          </span>
+                        )}
+                        {videoUrl && (
+                          <span className="rounded bg-brand-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            ▶ Video
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
                 <div className="p-5 pb-0">
                   <div className="flex items-center justify-between gap-2">

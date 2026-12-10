@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
+import { extractProductMedia } from "@/lib/constants/marketplace";
 import { formatNaira } from "@/lib/utils/format";
 import {
   CheckCircleIcon,
@@ -10,10 +11,7 @@ import {
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
-  const coverImage =
-    Array.isArray(item.image_urls) && item.image_urls.length > 0
-      ? item.image_urls[0]
-      : null;
+  const { images, videoUrl, coverImage } = extractProductMedia(item);
 
   const createdMs = item.created_at ? Date.parse(item.created_at) : NaN;
   const isJustListed =
@@ -23,7 +21,7 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
     referenceNowMs - createdMs <= SEVEN_DAYS_MS;
 
   const sellerStars = Number(item.seller_stars || 0);
-  const photoCount = Array.isArray(item.image_urls) ? item.image_urls.length : 0;
+  const photoCount = images.length;
 
   return (
     <article className="group relative flex flex-col">
@@ -75,10 +73,19 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
               <span />
             )}
 
-            {photoCount > 1 && (
-              <span className="shrink-0 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
-                {photoCount} photos
-              </span>
+            {(photoCount > 1 || videoUrl) && (
+              <div className="flex shrink-0 items-center gap-1">
+                {photoCount > 1 && (
+                  <span className="rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+                    {photoCount} photos
+                  </span>
+                )}
+                {videoUrl && (
+                  <span className="rounded-md bg-brand-600/85 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                    ▶ Video
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>

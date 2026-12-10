@@ -7,6 +7,7 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
 import { formatNaira, initials } from "@/lib/utils/format";
+import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
   BookmarkIcon,
@@ -23,10 +24,7 @@ import {
 } from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
-  const coverImage =
-    Array.isArray(item.image_urls) && item.image_urls.length > 0
-      ? item.image_urls[0]
-      : null;
+  const { images, videoUrl, coverImage } = extractProductMedia(item);
 
   return (
     <article className="surface-card flex flex-col justify-between overflow-hidden">
@@ -57,6 +55,20 @@ export function ProductCard({ item }) {
             <span className="absolute right-3 top-3">
               <Badge variant="goldSubtle">Featured</Badge>
             </span>
+          )}
+          {(images.length > 1 || videoUrl) && (
+            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+              {images.length > 1 && (
+                <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                  {images.length} photos
+                </span>
+              )}
+              {videoUrl && (
+                <span className="rounded-md bg-brand-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                  ▶ Video
+                </span>
+              )}
+            </div>
           )}
         </Link>
 

@@ -4,9 +4,11 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ProductCard } from "@/components/cards/PublicCards";
+import { ProductMediaGallery } from "@/components/marketplace/ProductMediaGallery";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SellerReviewsSection } from "@/components/marketplace/SellerReviewsSection";
+import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   getMarketplaceBySlug,
   getSellerReviewsForItem,
@@ -15,7 +17,6 @@ import { formatNaira, initials } from "@/lib/utils/format";
 import {
   CheckCircleIcon,
   MapPinIcon,
-  ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
 export async function generateMetadata({ params }) {
@@ -35,11 +36,7 @@ export default async function ProductDetailPage({ params }) {
   if (!item) notFound();
 
   const sellerReviews = await getSellerReviewsForItem(item);
-
-  const mainImage =
-    Array.isArray(item.image_urls) && item.image_urls.length > 0
-      ? item.image_urls[0]
-      : null;
+  const { images, videoUrl } = extractProductMedia(item);
 
   return (
     <div className="space-y-8">
@@ -54,29 +51,13 @@ export default async function ProductDetailPage({ params }) {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Product Information */}
         <article className="surface-panel space-y-6 overflow-hidden p-6 sm:p-8 lg:col-span-8">
-          <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70">
-            {mainImage ? (
-              <img
-                src={mainImage}
-                alt={item.title}
-                fetchPriority="high"
-                decoding="async"
-                className="max-h-[380px] w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-48 flex-col items-center justify-center gap-2.5 px-4 text-center sm:h-56">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/15 text-brand-300">
-                  <ShoppingBagIcon className="h-6 w-6" />
-                </span>
-                <p className="text-xs font-medium text-slate-300">
-                  {item.category} · {item.condition}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Product photos appear here when uploaded by the seller
-                </p>
-              </div>
-            )}
-          </div>
+          <ProductMediaGallery
+            title={item.title}
+            category={item.category}
+            condition={item.condition}
+            images={images}
+            videoUrl={videoUrl}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{item.category}</Badge>
