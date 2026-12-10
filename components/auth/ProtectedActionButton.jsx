@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 
@@ -9,12 +9,14 @@ export function ProtectedActionButton({
   className = "",
   promptTitle = "Join MOUAU Connect",
   promptMessage = "Join MOUAU Connect to complete this action and connect with the community.",
-  authenticatedMessage = "You're signed in! Full interactive features for this module are coming in the next phase.",
+  authenticatedMessage = "Done!",
+  href = "",
   onAuthenticatedClick,
   type = "button",
   title,
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { isAuthenticated, openAuthPrompt, showToast } = useAuthGate();
 
   const handleClick = (e) => {
@@ -27,13 +29,15 @@ export function ProtectedActionButton({
       openAuthPrompt({
         title: promptTitle,
         message: promptMessage,
-        nextUrl: sanitizeNextUrl(currentPath, "/"),
+        nextUrl: sanitizeNextUrl(href || currentPath, "/"),
       });
       return;
     }
     if (onAuthenticatedClick) {
       onAuthenticatedClick(e);
-    } else {
+    } else if (href) {
+      router.push(sanitizeNextUrl(href, "/"));
+    } else if (authenticatedMessage) {
       showToast(authenticatedMessage);
     }
   };

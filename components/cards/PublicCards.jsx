@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
+import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { formatNaira, initials } from "@/lib/utils/format";
@@ -117,15 +118,7 @@ export function ProductCard({ item }) {
         >
           View Product
         </Link>
-        <ProtectedActionButton
-          promptTitle="Save this product"
-          promptMessage="Join MOUAU Connect to save products to your wishlist and get notified of price drops."
-          className="btn-secondary px-3"
-          title="Save product"
-        >
-          <BookmarkIcon className="h-3.5 w-3.5" />
-          <span className="sr-only">Save product</span>
-        </ProtectedActionButton>
+        <SaveProductButton item={item} />
       </div>
     </article>
   );
@@ -202,6 +195,7 @@ export function JobCard({ job }) {
           </span>
         ) : (
           <ProtectedActionButton
+            href={`/jobs/${job.slug}`}
             promptTitle="Apply for this job"
             promptMessage="Create a free MOUAU Connect account to apply for jobs directly through the platform."
             className="btn-secondary px-4"
@@ -353,6 +347,7 @@ export function ServiceCard({ service }) {
           View Service
         </Link>
         <ProtectedActionButton
+          href={`/services/${service.slug}`}
           promptTitle="Contact Service Provider"
           promptMessage="Join MOUAU Connect to message service providers, request quotes, and book appointments."
           className="btn-secondary px-3.5"
@@ -410,6 +405,7 @@ export function ArticleCard({ article }) {
           Read Article
         </Link>
         <ProtectedActionButton
+          href={`/bloggers/${article.author_username}`}
           promptTitle={`Follow ${article.author_name}`}
           promptMessage="Join MOUAU Connect to follow campus bloggers and get notified when they publish new articles."
           className="btn-secondary px-3.5"
@@ -521,6 +517,7 @@ export function CommunityCard({ community }) {
           Explore
         </Link>
         <ProtectedActionButton
+          href={`/communities/${community.slug}`}
           promptTitle={`Join ${community.name}`}
           promptMessage="Create a free MOUAU Connect account to join communities, publish posts, and reply to discussions."
           className="btn-primary flex-1"
@@ -606,6 +603,7 @@ export function PersonCard({ person }) {
           View Profile
         </Link>
         <ProtectedActionButton
+          href={`/people/${person.username}`}
           promptTitle={`Connect with ${person.full_name}`}
           promptMessage="Join MOUAU Connect to follow people, send direct messages, and build your campus network."
           className="btn-primary flex-1 py-2"
@@ -664,6 +662,7 @@ export function AccommodationCard({ item }) {
           View Details
         </Link>
         <ProtectedActionButton
+          href={`/accommodation/${item.slug}`}
           promptTitle="Contact Lister"
           promptMessage="Join MOUAU Connect to contact caretakers or potential roommates safely."
           className="btn-secondary px-3.5"
