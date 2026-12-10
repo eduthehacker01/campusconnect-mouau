@@ -243,6 +243,11 @@ function Landing({ action }) {
               MOUAU &amp; Umudike
             </span>
           </h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+            Real students, real sparks — discover genuine connections around
+            campus and Umudike. Create your free profile in seconds and see
+            who&apos;s waiting to meet you.
+          </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {action}
