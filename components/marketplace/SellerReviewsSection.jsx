@@ -17,7 +17,12 @@ import {
 } from "@/lib/utils/sellerRating";
 import { StarIcon } from "@/components/ui/Icons";
 
-export function SellerReviewsSection({ item, initialReviews = [] }) {
+export function SellerReviewsSection({
+  item,
+  initialReviews = [],
+  redirectHref = "",
+  onCountChange,
+}) {
   const { isAuthenticated, user, profile, openAuthPrompt, showToast } =
     useAuthGate();
 
@@ -53,6 +58,7 @@ export function SellerReviewsSection({ item, initialReviews = [] }) {
   const refreshReviews = async () => {
     const { reviews: latest } = await fetchSellerReviews(sellerKey);
     setReviews(latest);
+    onCountChange?.(latest.length);
   };
 
   const handleOpenEdit = () => {
@@ -63,11 +69,18 @@ export function SellerReviewsSection({ item, initialReviews = [] }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!isAuthenticated || !user?.id) {
+      const targetNext =
+        redirectHref ||
+        (item.slug
+          ? `/marketplace/${item.slug}#seller-reviews`
+          : item.seller_username
+            ? `/people/${item.seller_username}`
+            : "/marketplace");
       openAuthPrompt({
         title: `Review ${item.seller_name}`,
         message:
           "Log in or create a free account to leave a marketplace review for this seller.",
-        nextUrl: sanitizeNextUrl(`/marketplace/${item.slug}#seller-reviews`, "/marketplace"),
+        nextUrl: sanitizeNextUrl(targetNext, "/marketplace"),
       });
       return;
     }

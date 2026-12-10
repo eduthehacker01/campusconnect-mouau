@@ -82,7 +82,16 @@ export function ProductCard({ item }) {
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <UserIcon className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-slate-300">{item.seller_name}</span>
+              {item.seller_username ? (
+                <Link
+                  href={`/people/${item.seller_username}`}
+                  className="text-slate-300 transition hover:text-brand-300 hover:underline"
+                >
+                  {item.seller_name}
+                </Link>
+              ) : (
+                <span className="text-slate-300">{item.seller_name}</span>
+              )}
               {item.seller_verified && (
                 <CheckCircleIcon
                   className="h-3.5 w-3.5 text-brand-400"

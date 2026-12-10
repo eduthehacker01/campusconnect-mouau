@@ -8,7 +8,9 @@ import {
   ProductCard,
   ServiceCard,
 } from "@/components/cards/PublicCards";
+import { SellerReviewsSection } from "@/components/marketplace/SellerReviewsSection";
 import { getPublicConnectionSummary } from "@/lib/data/socialClient";
+import { isRealUserUuid } from "@/lib/utils/sellerRating";
 import {
   CalendarIcon,
   GraduationCapIcon,
@@ -24,13 +26,30 @@ export function PublicProfileTabs({
   marketplaceListings = [],
   services = [],
   articles = [],
+  initialReviews = [],
 }) {
   const [activeTab, setActiveTab] = useState("overview");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#seller-reviews") {
+      setActiveTab("reviews");
+    }
+  }, []);
+  const [reviewCount, setReviewCount] = useState(
+    Array.isArray(initialReviews) ? initialReviews.length : 0
+  );
   const [connections, setConnections] = useState({
     followerCount: 0,
     followingCount: 0,
     loaded: false,
   });
+
+  const sellerTarget = {
+    seller_id: isRealUserUuid(person?.id) ? person.id : null,
+    seller_username: person?.username || null,
+    seller_name: person?.full_name || "MOUAU Seller",
+    slug: marketplaceListings[0]?.slug || null,
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -50,6 +69,11 @@ export function PublicProfileTabs({
 
   const tabs = [
     { key: "overview", label: "Overview" },
+    {
+      key: "reviews",
+      label: "Reviews",
+      count: reviewCount,
+    },
     {
       key: "marketplace",
       label: "Marketplace Listings",
@@ -305,6 +329,16 @@ export function PublicProfileTabs({
             private connection lists are never displayed publicly.
           </p>
         </section>
+      )}
+
+      {/* REVIEWS TAB */}
+      {activeTab === "reviews" && (
+        <SellerReviewsSection
+          item={sellerTarget}
+          initialReviews={initialReviews}
+          redirectHref={person?.username ? `/people/${person.username}` : "/people"}
+          onCountChange={setReviewCount}
+        />
       )}
     </div>
   );

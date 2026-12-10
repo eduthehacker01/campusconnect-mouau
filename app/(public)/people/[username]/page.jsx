@@ -3,10 +3,12 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { PublicProfileActions } from "@/components/profile/PublicProfileActions";
 import { PublicProfileTabs } from "@/components/profile/PublicProfileTabs";
+import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import {
   getPersonByUsername,
   getArticles,
   getMarketplaceListings,
+  getSellerReviewsForPerson,
   getServices,
 } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
@@ -33,10 +35,11 @@ export default async function PersonDetailPage({ params }) {
   const person = await getPersonByUsername(username);
   if (!person) notFound();
 
-  const [articles, allMarketplace, allServices] = await Promise.all([
+  const [articles, allMarketplace, allServices, sellerReviews] = await Promise.all([
     getArticles({ authorUsername: person.username }),
     getMarketplaceListings(),
     getServices(),
+    getSellerReviewsForPerson(person),
   ]);
 
   const lowerUsername = String(person.username || "").toLowerCase();
@@ -148,6 +151,10 @@ export default async function PersonDetailPage({ params }) {
                     <span>Joined {formatMemberSince(person.created_at)}</span>
                   </span>
                 </div>
+
+                <div className="mt-2.5">
+                  <SellerStarRating count={sellerReviews.length} showMilestone />
+                </div>
               </div>
             </div>
 
@@ -166,6 +173,7 @@ export default async function PersonDetailPage({ params }) {
         marketplaceListings={marketplaceListings}
         services={services}
         articles={articles}
+        initialReviews={sellerReviews}
       />
     </div>
   );
