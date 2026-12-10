@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getCommunities } from "@/lib/data/publicQueries";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Communities",
   description:

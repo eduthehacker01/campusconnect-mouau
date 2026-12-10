@@ -3,6 +3,8 @@ import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { CommunityInteractiveHub } from "@/components/communities/CommunityInteractiveHub";
 import { getCommunityBySlug } from "@/lib/data/publicQueries";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const community = await getCommunityBySlug(slug);
