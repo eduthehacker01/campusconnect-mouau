@@ -123,11 +123,11 @@ function FilterSlidersIcon({ className = "h-4 w-4" }) {
 
 const STAR_OPTIONS = [
   { value: "", label: "Any Seller Rating" },
-  { value: "1", label: "1★ & above (20+ reviews)" },
-  { value: "2", label: "2★ & above (40+ reviews)" },
-  { value: "3", label: "3★ & above (60+ reviews)" },
-  { value: "4", label: "4★ & above (80+ reviews)" },
-  { value: "5", label: "5★ only (100+ reviews)" },
+  { value: "1", label: "1★" },
+  { value: "2", label: "2★" },
+  { value: "3", label: "3★" },
+  { value: "4", label: "4★" },
+  { value: "5", label: "5★" },
 ];
 
 export function MarketplaceBrowser({
@@ -303,7 +303,7 @@ export function MarketplaceBrowser({
   if (initialMinStars) {
     activeChips.push({
       key: "minStars",
-      label: `${initialMinStars}★ & above`,
+      label: `${initialMinStars}★`,
       onClear: () => {
         setMinStars("");
         applyFilters({ minStars: "" });

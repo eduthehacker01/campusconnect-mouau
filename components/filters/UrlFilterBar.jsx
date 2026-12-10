@@ -345,11 +345,11 @@ export function UrlFilterBar({
                         className={INPUT_CLASS}
                       >
                         <option value="">Any Seller Rating</option>
-                        <option value="1">1★ &amp; above</option>
-                        <option value="2">2★ &amp; above</option>
-                        <option value="3">3★ &amp; above</option>
-                        <option value="4">4★ &amp; above</option>
-                        <option value="5">5★ only</option>
+                        <option value="1">1★</option>
+                        <option value="2">2★</option>
+                        <option value="3">3★</option>
+                        <option value="4">4★</option>
+                        <option value="5">5★</option>
                       </select>
                     </div>
                   )}
