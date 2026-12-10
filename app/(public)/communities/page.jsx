@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
-import { CommunityCard } from "@/components/cards/PublicCards";
+import { CommunitiesDiscoverGrid } from "@/components/communities/CommunitiesDiscoverGrid";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getCommunities } from "@/lib/data/publicQueries";
@@ -27,12 +28,17 @@ export default async function CommunitiesPage({ searchParams }) {
         title="Campus & Local Communities"
         description="Explore public community groups, see what members are discussing, and join when you create your free account."
         action={
-          <AuthLinkActionButton
-            href="/dashboard/communities"
-            label="Create Your Own Community"
-            promptTitle="Create Your Own Community"
-            promptMessage="Join MOUAU Connect to create your own community, invite members, and start discussions."
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/communities" className="btn-secondary">
+              My Communities
+            </Link>
+            <AuthLinkActionButton
+              href="/dashboard/communities?create=1"
+              label="Create Your Own Community"
+              promptTitle="Create Your Own Community"
+              promptMessage="Join MOUAU Connect to create your own community, invite members, and start discussions."
+            />
+          </div>
         }
       />
 
@@ -52,11 +58,7 @@ export default async function CommunitiesPage({ searchParams }) {
           resetHref="/communities"
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
-          {communities.map((community) => (
-            <CommunityCard key={community.id} community={community} />
-          ))}
-        </div>
+        <CommunitiesDiscoverGrid communities={communities} />
       )}
     </div>
   );

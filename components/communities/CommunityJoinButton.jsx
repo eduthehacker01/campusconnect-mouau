@@ -7,9 +7,9 @@ import {
   toggleCommunityMembership,
 } from "@/lib/data/socialClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
-import { CheckCircleIcon, PlusIcon } from "@/components/ui/Icons";
+import { PlusIcon } from "@/components/ui/Icons";
 
-export function CommunityJoinButton({ community }) {
+export function CommunityJoinButton({ community, onMembershipChange }) {
   const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
   const [isMember, setIsMember] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function CommunityJoinButton({ community }) {
   useEffect(() => {
     let mounted = true;
     if (!user?.id || !community?.slug) return;
-    getCommunityMembershipState(community.slug, user.id).then((res) => {
+    getCommunityMembershipState(user.id, community.slug).then((res) => {
       if (mounted) setIsMember(Boolean(res?.isMember));
     });
     return () => {
@@ -50,9 +50,10 @@ export function CommunityJoinButton({ community }) {
     }
 
     setIsMember(nextState);
+    onMembershipChange?.(community.slug, nextState);
     showToast(
       nextState
-        ? `Joined ${community.name}!`
+        ? `Joined ${community.name}! Find it in My Communities.`
         : `Left ${community.name}.`
     );
   };
@@ -64,16 +65,12 @@ export function CommunityJoinButton({ community }) {
       disabled={busy}
       className={
         isMember
-          ? "btn-secondary flex-1 border-brand-500/45 bg-brand-600/15 text-brand-300"
+          ? "btn-secondary flex-1 border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
           : "btn-primary flex-1"
       }
     >
-      {isMember ? (
-        <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
-      ) : (
-        <PlusIcon className="h-3.5 w-3.5" />
-      )}
-      <span>{isMember ? "Joined" : "Join"}</span>
+      {!isMember && <PlusIcon className="h-3.5 w-3.5" />}
+      <span>{isMember ? "Leave" : "Join"}</span>
     </button>
   );
 }

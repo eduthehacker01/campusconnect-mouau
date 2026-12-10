@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -13,7 +13,14 @@ import {
   togglePostLike,
   fetchPostComments,
   addPostComment,
+  fetchUserLikedCommentIds,
+  toggleCommentLike,
 } from "@/lib/data/socialClient";
+import { uploadChatMedia } from "@/lib/data/chatMediaClient";
+
+function isVideoMediaUrl(url = "") {
+  return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(url);
+}
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS, initials } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
@@ -38,14 +45,27 @@ function PostItem({
     useAuthGate();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState([]);
+  const [likedCommentIds, setLikedCommentIds] = useState(new Set());
   const [loadingComments, setLoadingComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [commentImageFile, setCommentImageFile] = useState(null);
+  const [commentImagePreview, setCommentImagePreview] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
+  const commentImageInputRef = useRef(null);
 
   const loadComments = async () => {
     setLoadingComments(true);
     const rows = await fetchPostComments(post.id);
     setComments(rows);
+    if (user?.id && rows.length > 0) {
+      const liked = await fetchUserLikedCommentIds(
+        user.id,
+        rows.map((c) => c.id)
+      );
+      setLikedCommentIds(liked);
+    } else {
+      setLikedCommentIds(new Set());
+    }
     setLoadingComments(false);
   };
 
@@ -55,6 +75,26 @@ function PostItem({
     if (next && comments.length === 0) {
       await loadComments();
     }
+  };
+
+  const handleSelectCommentImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Only pictures can be attached to comments (no videos).");
+      e.target.value = "";
+      return;
+    }
+    if (commentImagePreview) URL.revokeObjectURL(commentImagePreview);
+    setCommentImageFile(file);
+    setCommentImagePreview(URL.createObjectURL(file));
+    e.target.value = "";
+  };
+
+  const clearCommentImage = () => {
+    if (commentImagePreview) URL.revokeObjectURL(commentImagePreview);
+    setCommentImageFile(null);
+    setCommentImagePreview("");
   };
 
   const handleSubmitComment = async (e) => {
@@ -69,8 +109,27 @@ function PostItem({
       return;
     }
 
-    if (!commentText.trim()) return;
+    if (!commentText.trim() && !commentImageFile) return;
     setSubmittingComment(true);
+
+    let imageUrl = null;
+    if (commentImageFile) {
+      const { url, error: uploadError } = await uploadChatMedia(
+        user.id,
+        commentImageFile,
+        {
+          name: commentImageFile.name || "comment-image.jpg",
+          fallbackExt: "jpg",
+        }
+      );
+      if (uploadError) {
+        setSubmittingComment(false);
+        showToast(uploadError);
+        return;
+      }
+      imageUrl = url || null;
+    }
+
     const { comment, error } = await addPostComment({
       postId: post.id,
       userId: user.id,
@@ -78,6 +137,8 @@ function PostItem({
         profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member",
       authorUsername: profile?.username || user?.user_metadata?.username || null,
       content: commentText,
+      imageUrl,
+      communitySlug: post.community_slug,
     });
     setSubmittingComment(false);
 
@@ -88,7 +149,47 @@ function PostItem({
 
     setComments((prev) => [...prev, comment]);
     setCommentText("");
+    clearCommentImage();
     onCommentAdded(post.id);
+  };
+
+  const handleToggleCommentLike = async (commentId) => {
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        title: "Like this comment",
+        message: "Join MOUAU Connect to like and interact with comments.",
+        nextUrl: sanitizeNextUrl(`/communities/${post.community_slug}`, "/communities"),
+      });
+      return;
+    }
+    const { liked, error } = await toggleCommentLike(
+      commentId,
+      user.id,
+      post.community_slug
+    );
+    if (error) {
+      showToast(error);
+      return;
+    }
+    setLikedCommentIds((prev) => {
+      const next = new Set(prev);
+      if (liked) next.add(commentId);
+      else next.delete(commentId);
+      return next;
+    });
+    setComments((prev) =>
+      prev.map((c) =>
+        c.id === commentId
+          ? {
+              ...c,
+              likes_count: Math.max(
+                0,
+                (c.likes_count || 0) + (liked ? 1 : -1)
+              ),
+            }
+          : c
+      )
+    );
   };
 
   return (
@@ -143,9 +244,37 @@ function PostItem({
       {post.title && (
         <h3 className="mt-3 text-sm font-semibold text-white">{post.title}</h3>
       )}
-      <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-300">
-        {post.content}
-      </p>
+      {post.content && (
+        <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+          {post.content}
+        </p>
+      )}
+      {Array.isArray(post.media_urls) && post.media_urls.length > 0 && (
+        <div
+          className={`mt-3 grid gap-2 ${
+            post.media_urls.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"
+          }`}
+        >
+          {post.media_urls.map((url, idx) =>
+            isVideoMediaUrl(url) ? (
+              <video
+                key={`${url}-${idx}`}
+                src={url}
+                controls
+                playsInline
+                className="max-h-80 w-full rounded-xl border border-white/10 bg-black object-contain"
+              />
+            ) : (
+              <img
+                key={`${url}-${idx}`}
+                src={url}
+                alt={`Post media ${idx + 1}`}
+                className="max-h-80 w-full rounded-xl border border-white/10 bg-forest-950 object-cover"
+              />
+            )
+          )}
+        </div>
+      )}
 
       <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-3">
         <button
@@ -187,46 +316,114 @@ function PostItem({
             </p>
           ) : (
             <ul className="space-y-2.5">
-              {comments.map((c) => (
-                <li
-                  key={c.id}
-                  className="rounded-lg border border-white/[0.06] bg-forest-950/70 p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-200">
-                      {c.author_name}
-                    </span>
-                    <span className="text-[10px] text-slate-500">
-                      {new Date(c.created_at).toLocaleDateString("en-NG", {
-                        day: "2-digit",
-                        month: "short",
-                      })}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-slate-300">{c.content}</p>
-                </li>
-              ))}
+              {comments.map((c) => {
+                const isCommentLiked = likedCommentIds.has(c.id);
+                return (
+                  <li
+                    key={c.id}
+                    className="rounded-lg border border-white/[0.06] bg-forest-950/70 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-200">
+                        {c.author_name}
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        {new Date(c.created_at).toLocaleDateString("en-NG", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                    {c.content && (
+                      <p className="mt-1 text-slate-300">{c.content}</p>
+                    )}
+                    {c.image_url && (
+                      <img
+                        src={c.image_url}
+                        alt="Comment attachment"
+                        className="mt-2 max-h-56 rounded-lg border border-white/10 object-cover"
+                      />
+                    )}
+                    <div className="mt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCommentLike(c.id)}
+                        aria-label={isCommentLiked ? "Unlike comment" : "Like comment"}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                          isCommentLiked
+                            ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                            : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        <HeartIcon
+                          className={`h-3 w-3 ${
+                            isCommentLiked
+                              ? "fill-rose-500 text-rose-500"
+                              : "text-slate-400"
+                          }`}
+                        />
+                        <span className="tabular-nums">
+                          ({c.likes_count || 0})
+                        </span>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
 
-          <form onSubmit={handleSubmitComment} className="flex gap-2">
-            <input
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder={
-                isAuthenticated
-                  ? "Write a reply…"
-                  : "Log in to reply to this discussion…"
-              }
-              className={`${INPUT_CLASS} py-2 text-xs`}
-            />
-            <button
-              type="submit"
-              disabled={submittingComment}
-              className="btn-primary shrink-0 px-4 py-2"
-            >
-              {submittingComment ? "…" : "Reply"}
-            </button>
+          <form onSubmit={handleSubmitComment} className="space-y-2">
+            {commentImagePreview && (
+              <div className="flex items-center gap-2">
+                <img
+                  src={commentImagePreview}
+                  alt="Comment picture preview"
+                  className="h-16 w-16 rounded-lg border border-white/15 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={clearCommentImage}
+                  className="text-[11px] font-medium text-rose-400 hover:underline"
+                >
+                  Remove photo
+                </button>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                ref={commentImageInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectCommentImage}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => commentImageInputRef.current?.click()}
+                title="Attach a picture (no videos)"
+                className="btn-secondary shrink-0 px-3 py-2 text-xs"
+              >
+                Photo
+              </button>
+              <input
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder={
+                  isAuthenticated
+                    ? "Write a reply…"
+                    : "Log in to reply to this discussion…"
+                }
+                className={`${INPUT_CLASS} py-2 text-xs`}
+              />
+              <button
+                type="submit"
+                disabled={submittingComment}
+                className="btn-primary shrink-0 px-4 py-2"
+              >
+                {submittingComment ? "…" : "Reply"}
+              </button>
+            </div>
           </form>
         </div>
       )}
@@ -248,8 +445,10 @@ export function CommunityInteractiveHub({ community }) {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [mediaItems, setMediaItems] = useState([]);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState("");
+  const postMediaInputRef = useRef(null);
 
   const loadData = useCallback(async () => {
     setLoadingPosts(true);
@@ -306,6 +505,37 @@ export function CommunityInteractiveHub({ community }) {
     );
   };
 
+  const handleSelectPostMedia = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const valid = files.filter(
+      (f) => f.type.startsWith("image/") || f.type.startsWith("video/")
+    );
+    if (valid.length === 0) {
+      showToast("Please select photos or videos.");
+      e.target.value = "";
+      return;
+    }
+    setMediaItems((prev) => {
+      const remaining = Math.max(0, 4 - prev.length);
+      const added = valid.slice(0, remaining).map((file) => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        kind: file.type.startsWith("video/") ? "video" : "image",
+      }));
+      return [...prev, ...added];
+    });
+    e.target.value = "";
+  };
+
+  const handleRemovePostMedia = (idx) => {
+    setMediaItems((prev) => {
+      const target = prev[idx];
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
   const handlePublishPost = async (e) => {
     e.preventDefault();
     setPostError("");
@@ -320,12 +550,30 @@ export function CommunityInteractiveHub({ community }) {
       return;
     }
 
-    if (content.trim().length < 4) {
-      setPostError("Please write at least a short message before posting.");
+    if (content.trim().length < 4 && mediaItems.length === 0) {
+      setPostError("Write a short message or attach a photo/video before posting.");
       return;
     }
 
     setPosting(true);
+    const uploadedUrls = [];
+    for (const item of mediaItems) {
+      const { url, error: uploadError } = await uploadChatMedia(
+        user.id,
+        item.file,
+        {
+          name: item.file.name || (item.kind === "video" ? "post-video.mp4" : "post-image.jpg"),
+          fallbackExt: item.kind === "video" ? "mp4" : "jpg",
+        }
+      );
+      if (uploadError) {
+        setPosting(false);
+        setPostError(uploadError);
+        return;
+      }
+      if (url) uploadedUrls.push(url);
+    }
+
     const { post, error } = await createCommunityPost({
       userId: user.id,
       authorName:
@@ -336,6 +584,7 @@ export function CommunityInteractiveHub({ community }) {
       communityName: community.name,
       title,
       content,
+      mediaUrls: uploadedUrls,
     });
     setPosting(false);
 
@@ -344,6 +593,8 @@ export function CommunityInteractiveHub({ community }) {
       return;
     }
 
+    mediaItems.forEach((m) => URL.revokeObjectURL(m.previewUrl));
+    setMediaItems([]);
     setPosts((prev) => [post, ...prev]);
     setTitle("");
     setContent("");
@@ -360,7 +611,7 @@ export function CommunityInteractiveHub({ community }) {
       return;
     }
 
-    const { liked, error } = await togglePostLike(postId, user.id);
+    const { liked, error } = await togglePostLike(postId, user.id, community.slug);
     if (error) {
       showToast(error);
       return;
@@ -487,10 +738,42 @@ export function CommunityInteractiveHub({ community }) {
           rows={3}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={`Share an update, question, or idea with ${community.name}…`}
+          placeholder={`Share an update, question, photo, or video with ${community.name}…`}
           maxLength={1200}
           className={INPUT_CLASS}
         />
+
+        {mediaItems.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {mediaItems.map((item, idx) => (
+              <div
+                key={`${item.previewUrl}-${idx}`}
+                className="relative overflow-hidden rounded-xl border border-white/10 bg-forest-950"
+              >
+                {item.kind === "video" ? (
+                  <video
+                    src={item.previewUrl}
+                    controls
+                    className="h-24 w-full object-cover"
+                  />
+                ) : (
+                  <img
+                    src={item.previewUrl}
+                    alt={`Selected media ${idx + 1}`}
+                    className="h-24 w-full object-cover"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleRemovePostMedia(idx)}
+                  className="absolute right-1 top-1 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-rose-600"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {postError && (
           <div
@@ -502,12 +785,29 @@ export function CommunityInteractiveHub({ community }) {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] text-slate-500">
-            {isAuthenticated
-              ? "Posting publicly in this community."
-              : "Browsing is open to everyone — sign in to publish."}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <input
+              ref={postMediaInputRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              onChange={handleSelectPostMedia}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => postMediaInputRef.current?.click()}
+              className="btn-secondary px-3 py-1.5 text-xs"
+            >
+              + Photo / Video
+            </button>
+            <p className="text-[11px] text-slate-500">
+              {isAuthenticated
+                ? "Up to 4 photos or videos."
+                : "Sign in to publish."}
+            </p>
+          </div>
           <button
             type="submit"
             disabled={posting}

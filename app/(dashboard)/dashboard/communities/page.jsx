@@ -2,20 +2,51 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
+  createCommunityListing,
   fetchUserCommunities,
   fetchUserFollowing,
   toggleCommunityMembership,
   toggleFollowUser,
 } from "@/lib/data/socialClient";
-import { ArrowRightIcon, UsersIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon, PlusIcon, UsersIcon } from "@/components/ui/Icons";
+
+const COMMUNITY_CATEGORIES = [
+  "Technology",
+  "Business",
+  "Sports",
+  "Career",
+  "Academics",
+  "Other",
+];
 
 export default function DashboardCommunitiesPage() {
-  const { user, showToast } = useAuthGate();
+  const router = useRouter();
+  const { user, profile, showToast } = useAuthGate();
   const [communities, setCommunities] = useState([]);
   const [following, setFollowing] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [cName, setCName] = useState("");
+  const [cCategory, setCCategory] = useState("Technology");
+  const [cCustomCategory, setCCustomCategory] = useState("");
+  const [cLocation, setCLocation] = useState("MOUAU, Umudike");
+  const [cDescription, setCDescription] = useState("");
+  const [cImageFile, setCImageFile] = useState(null);
+  const [cImagePreview, setCImagePreview] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("create") === "1") {
+        setShowCreateForm(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -72,6 +103,62 @@ export default function DashboardCommunitiesPage() {
     }
   };
 
+  const handleSelectImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Please select a picture file.");
+      return;
+    }
+    if (cImagePreview) URL.revokeObjectURL(cImagePreview);
+    setCImageFile(file);
+    setCImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleCreateCommunity = async (e) => {
+    e.preventDefault();
+    if (!user?.id) return;
+    const resolvedCategory =
+      cCategory === "Other" ? cCustomCategory.trim() || "General" : cCategory;
+    setCreating(true);
+    const { community, error } = await createCommunityListing({
+      userId: user.id,
+      adminName:
+        profile?.full_name ||
+        user.user_metadata?.full_name ||
+        user.email?.split("@")[0] ||
+        "MOUAU Member",
+      name: cName,
+      category: resolvedCategory,
+      campusLocation: cLocation,
+      description: cDescription,
+      imageFile: cImageFile,
+    });
+    setCreating(false);
+    if (error || !community) {
+      showToast(error || "Could not create community.");
+      return;
+    }
+    showToast(`Community "${community.name}" published!`);
+    setCommunities((prev) => [
+      {
+        id: community.id || `new-${Date.now()}`,
+        community_slug: community.slug,
+        community_name: community.name,
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    setCName("");
+    setCDescription("");
+    setCCustomCategory("");
+    if (cImagePreview) URL.revokeObjectURL(cImagePreview);
+    setCImageFile(null);
+    setCImagePreview("");
+    setShowCreateForm(false);
+    router.push(`/communities/${community.slug}`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -84,14 +171,163 @@ export default function DashboardCommunitiesPage() {
           </h1>
         </div>
         <div className="flex gap-2">
-          <Link href="/communities" className="btn-secondary">
-            Explore Communities
-          </Link>
-          <Link href="/people" className="btn-primary">
-            Discover People
-          </Link>
+          <button
+            type="button"
+            onClick={() => setShowCreateForm((v) => !v)}
+            className="btn-primary"
+          >
+            <PlusIcon className="h-4 w-4" />
+            <span>
+              {showCreateForm ? "Close Form" : "Create Your Own Community"}
+            </span>
+          </button>
         </div>
       </div>
+
+      {showCreateForm && (
+        <form
+          onSubmit={handleCreateCommunity}
+          className="surface-panel space-y-4 p-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-white">
+                Create & Publish a New Community
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Give your community a name, category, location, description, and optional cover image.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Community Name *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                value={cName}
+                onChange={(e) => setCName(e.target.value)}
+                placeholder="e.g. MOUAU AI & Robotics Club"
+                className="input-field"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Category *
+              </label>
+              <select
+                value={cCategory}
+                onChange={(e) => setCCategory(e.target.value)}
+                className="input-field"
+              >
+                {COMMUNITY_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {cCategory === "Other" && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Custom Category *
+              </label>
+              <input
+                type="text"
+                required
+                value={cCustomCategory}
+                onChange={(e) => setCCustomCategory(e.target.value)}
+                placeholder="Type your community category..."
+                className="input-field"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              Location
+            </label>
+            <input
+              type="text"
+              value={cLocation}
+              onChange={(e) => setCLocation(e.target.value)}
+              placeholder="e.g. MOUAU, Umudike"
+              className="input-field"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              Description *
+            </label>
+            <textarea
+              required
+              minLength={10}
+              rows={3}
+              value={cDescription}
+              onChange={(e) => setCDescription(e.target.value)}
+              placeholder="What is this community about, and who should join?"
+              className="input-field min-h-[90px]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              Community Cover Image (Optional)
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleSelectImage}
+              className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-300 hover:file:bg-brand-500/30"
+            />
+            {cImagePreview && (
+              <div className="mt-2 flex items-center gap-3">
+                <img
+                  src={cImagePreview}
+                  alt="Cover preview"
+                  className="h-20 w-32 rounded-xl border border-white/10 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(cImagePreview);
+                    setCImageFile(null);
+                    setCImagePreview("");
+                  }}
+                  className="text-xs font-medium text-rose-400 hover:underline"
+                >
+                  Remove image
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="btn-primary disabled:opacity-60"
+            >
+              {creating ? "Publishing…" : "Publish Community"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Joined Communities */}
       <section className="surface-panel p-6">
@@ -111,13 +347,13 @@ export default function DashboardCommunitiesPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 space-y-2.5">
             {communities.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <Link
                     href={`/communities/${c.community_slug}`}
                     className="block truncate text-sm font-semibold text-white transition hover:text-brand-300"

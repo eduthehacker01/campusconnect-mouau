@@ -11,7 +11,6 @@ import {
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
 import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
-import { ForwardModal } from "@/components/chat/ForwardModal";
 import { ReportUserModal } from "@/components/ui/ReportUserModal";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import {
@@ -134,8 +133,6 @@ export function DatingChat({
   const [highlightedMsgId, setHighlightedMsgId] = useState(null);
   const [hiddenMsgIds, setHiddenMsgIds] = useState(() => new Set());
   const [selectedMsgIds, setSelectedMsgIds] = useState(() => new Set());
-  const [forwardItems, setForwardItems] = useState(null);
-  const [forwardTargets, setForwardTargets] = useState([]);
   const [swipeState, setSwipeState] = useState({ id: null, offset: 0 });
 
   const [showScrollDown, setShowScrollDown] = useState(false);
@@ -818,28 +815,10 @@ export function DatingChat({
     });
   };
 
-  useEffect(() => {
-    if (!forwardItems || !userId) return;
-    fetchDatingChatsSummary(userId).then((rows) => {
-      setForwardTargets(
-        (rows || []).map((r) => ({
-          key: r.user_id,
-          id: r.user_id,
-          name: r.display_name,
-          avatar_url: r.photo_url || null,
-        }))
-      );
-    });
-  }, [forwardItems, userId]);
-
   const selectionMode = selectedMsgIds.size > 0;
   const selectedMessages = useMemo(
     () => visibleMessages.filter((m) => selectedMsgIds.has(m.id)),
     [visibleMessages, selectedMsgIds]
-  );
-
-  const canBulkForward = selectedMessages.some(
-    (m) => !m.is_deleted && m.body !== DELETED_TEXT && !m.is_view_once
   );
 
   const canBulkDeleteEveryone =
@@ -917,37 +896,6 @@ export function DatingChat({
     }
   };
 
-  const handleForwardConfirm = async (chosenTargets) => {
-    if (!userId || !forwardItems?.length || !chosenTargets?.length) return;
-    const validItems = forwardItems.filter(
-      (m) => !m.is_deleted && m.body !== DELETED_TEXT && !m.is_view_once
-    );
-    for (const target of chosenTargets) {
-      for (const item of validItems) {
-        await sendDatingMessage(
-          userId,
-          target.id,
-          item.body || "",
-          null,
-          item.attachment_url
-            ? {
-                url: item.attachment_url,
-                type: item.attachment_type || "file",
-                name: item.attachment_name || null,
-                duration: item.attachment_duration || null,
-                viewOnce: false,
-              }
-            : null
-        );
-      }
-    }
-    setForwardItems(null);
-    setSelectedMsgIds(new Set());
-    showToast?.(
-      `Forwarded to ${chosenTargets.length} match${chosenTargets.length > 1 ? "es" : ""}`
-    );
-  };
-
   return (
     <div
       style={mobileChatStyle}
@@ -970,15 +918,6 @@ export function DatingChat({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            {canBulkForward && (
-              <button
-                type="button"
-                onClick={() => setForwardItems(selectedMessages)}
-                className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-400/40 hover:bg-rose-500/30"
-              >
-                ↪ Forward
-              </button>
-            )}
             {canBulkDeleteEveryone && (
               <button
                 type="button"
@@ -1514,19 +1453,6 @@ export function DatingChat({
                           <span>Reply</span>
                         </button>
                       )}
-                      {!isDeleted && !msg.is_view_once && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            setForwardItems([msg]);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/[0.07]"
-                        >
-                          <span>↪</span>
-                          <span>Forward</span>
-                        </button>
-                      )}
                       {!msg._optimistic && (
                         <button
                           type="button"
@@ -1933,17 +1859,6 @@ export function DatingChat({
           onClose={() => setViewingPeer(false)}
           onBlocked={() => setIsBlocked(true)}
           showToast={showToast}
-        />
-      )}
-
-      {forwardItems && (
-        <ForwardModal
-          items={forwardItems}
-          targets={forwardTargets}
-          allowCustomUsername={false}
-          accent="rose"
-          onClose={() => setForwardItems(null)}
-          onConfirm={handleForwardConfirm}
         />
       )}
 
