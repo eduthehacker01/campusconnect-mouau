@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { usePresence } from "@/components/auth/PresenceProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   fetchDirectMessages,
   sendDirectMessage,
@@ -140,6 +141,28 @@ function formatBubbleTime(iso) {
   });
 }
 
+function TypingDots({ className = "" }) {
+  return (
+    <span
+      aria-label="Composing"
+      className={`inline-flex items-center gap-1 ${className}`}
+    >
+      <span
+        style={{ animationDelay: "0ms" }}
+        className="typing-dot h-2 w-2 rounded-full bg-emerald-400"
+      />
+      <span
+        style={{ animationDelay: "160ms" }}
+        className="typing-dot h-2 w-2 rounded-full bg-emerald-400"
+      />
+      <span
+        style={{ animationDelay: "320ms" }}
+        className="typing-dot h-2 w-2 rounded-full bg-emerald-400"
+      />
+    </span>
+  );
+}
+
 function ChatAvatar({ url, name, sizeClass = "h-11 w-11", online = false }) {
   const [failed, setFailed] = useState(false);
 
@@ -203,6 +226,10 @@ function MessagesContent() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState(() => new Set());
   const [forwardItems, setForwardItems] = useState(null);
+  const [typingPeers, setTypingPeers] = useState(() => new Set());
+  const typingChannelRef = useRef(null);
+  const typingTimersRef = useRef(new Map());
+  const lastTypingSentRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -295,6 +322,77 @@ function MessagesContent() {
   useEffect(() => {
     setSelectedMsgIds(new Set());
   }, [activePeer?.username]);
+
+  // Real-time typing indicator channel (broadcasts & listens without DB writes)
+  useEffect(() => {
+    if (!myUsername) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase.channel("mouau:typing", {
+      config: { broadcast: { ack: false, self: false } },
+    });
+    typingChannelRef.current = channel;
+
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+      const from = normalizeUsername(payload?.from || "");
+      const to = normalizeUsername(payload?.to || "");
+      if (!from || to !== myUsername) return;
+
+      const existingTimer = typingTimersRef.current.get(from);
+      if (existingTimer) clearTimeout(existingTimer);
+
+      if (payload?.typing) {
+        setTypingPeers((prev) => {
+          if (prev.has(from)) return prev;
+          const next = new Set(prev);
+          next.add(from);
+          return next;
+        });
+        const timer = setTimeout(() => {
+          setTypingPeers((prev) => {
+            if (!prev.has(from)) return prev;
+            const next = new Set(prev);
+            next.delete(from);
+            return next;
+          });
+          typingTimersRef.current.delete(from);
+        }, 3500);
+        typingTimersRef.current.set(from, timer);
+      } else {
+        setTypingPeers((prev) => {
+          if (!prev.has(from)) return prev;
+          const next = new Set(prev);
+          next.delete(from);
+          return next;
+        });
+        typingTimersRef.current.delete(from);
+      }
+    });
+
+    channel.subscribe();
+
+    return () => {
+      typingChannelRef.current = null;
+      typingTimersRef.current.forEach((t) => clearTimeout(t));
+      typingTimersRef.current.clear();
+      supabase.removeChannel(channel);
+    };
+  }, [myUsername]);
+
+  const emitTyping = (isTyping) => {
+    const channel = typingChannelRef.current;
+    const to = normalizeUsername(currentConversation?.username || "");
+    if (!channel || !myUsername || !to || currentConversation?.isSelf) return;
+    const now = Date.now();
+    if (isTyping && now - lastTypingSentRef.current < 1300) return;
+    lastTypingSentRef.current = isTyping ? now : 0;
+    channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { from: myUsername, to, typing: Boolean(isTyping) },
+    });
+  };
 
   // Load per-user "deleted for me" IDs from localStorage
   useEffect(() => {
@@ -1696,6 +1794,10 @@ function MessagesContent() {
                             </span>
                           </div>
                           <div className="mt-0.5 flex items-center justify-between gap-2">
+                            {!conv.isSelf &&
+                            typingPeers.has(normalizeUsername(conv.username)) ? (
+                              <TypingDots className="py-1" />
+                            ) : (
                             <p
                               className={`truncate text-xs ${
                                 conv.unreadCount > 0
@@ -1721,6 +1823,7 @@ function MessagesContent() {
                                 `Tap to message @${conv.username}`
                               )}
                             </p>
+                            )}
                             {conv.unreadCount > 0 && (
                               <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-white">
                                 {conv.unreadCount}
@@ -2462,6 +2565,16 @@ function MessagesContent() {
                     );
                   })
                 )}
+                {!currentConversation.isSelf &&
+                  typingPeers.has(
+                    normalizeUsername(currentConversation.username)
+                  ) && (
+                    <div className="flex justify-start pt-1">
+                      <div className="inline-flex items-center rounded-2xl rounded-bl-sm border border-white/[0.08] bg-forest-900 px-3.5 py-2.5 shadow-sm">
+                        <TypingDots />
+                      </div>
+                    </div>
+                  )}
                 <div ref={threadEndRef} />
                 </div>
                 {showScrollDown && (
@@ -2717,7 +2830,11 @@ function MessagesContent() {
                     rows={1}
                     maxLength={1000}
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraft(val);
+                      emitTyping(val.trim().length > 0);
+                    }}
                     onFocus={() => {
                       syncMobileChatViewport();
                       setTimeout(() => {

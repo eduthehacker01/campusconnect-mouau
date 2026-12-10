@@ -23,6 +23,10 @@ export function UrlFilterBar({
   const pathname = usePathname();
   const [q, setQ] = useState(initialQ);
   const [location, setLocation] = useState(initialLocation);
+  const [locDropdownOpen, setLocDropdownOpen] = useState(false);
+  const [locQuery, setLocQuery] = useState(
+    initialLocation === "All Locations" ? "" : initialLocation
+  );
   const [minPrice, setMinPrice] = useState(initialMinPrice);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [sort, setSort] = useState(initialSort);
@@ -34,6 +38,7 @@ export function UrlFilterBar({
 
   useEffect(() => {
     setLocation(initialLocation);
+    setLocQuery(initialLocation === "All Locations" ? "" : initialLocation);
   }, [initialLocation]);
 
   useEffect(() => {
@@ -114,25 +119,72 @@ export function UrlFilterBar({
           </div>
 
           {showLocation && (
-            <div className="md:col-span-4">
+            <div className="relative md:col-span-4">
               <label htmlFor="filter-location" className="sr-only">
                 Filter by location
               </label>
-              <select
+              <input
                 id="filter-location"
-                value={location}
+                type="text"
+                value={locQuery}
+                onFocus={() => setLocDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setLocDropdownOpen(false), 150)}
                 onChange={(e) => {
-                  setLocation(e.target.value);
-                  pushParams({ location: e.target.value });
+                  const val = e.target.value;
+                  setLocQuery(val);
+                  setLocation(val.trim() || "All Locations");
+                  setLocDropdownOpen(true);
                 }}
+                placeholder="All Locations (search e.g. Lagos)…"
                 className={INPUT_CLASS}
-              >
-                {LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
+              />
+              {locDropdownOpen && (
+                <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl">
+                  {LOCATIONS.filter((loc) => {
+                    const term = locQuery.trim().toLowerCase();
+                    if (!term) return true;
+                    return loc.toLowerCase().includes(term);
+                  }).map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setLocation(loc);
+                        setLocQuery(loc === "All Locations" ? "" : loc);
+                        setLocDropdownOpen(false);
+                        pushParams({ location: loc });
+                      }}
+                      className={`block w-full rounded-lg px-3 py-1.5 text-left transition ${
+                        location === loc
+                          ? "bg-brand-600/20 font-semibold text-brand-300"
+                          : "text-slate-200 hover:bg-white/[0.07]"
+                      }`}
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                  {locQuery.trim() &&
+                    !LOCATIONS.some(
+                      (l) => l.toLowerCase() === locQuery.trim().toLowerCase()
+                    ) && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          const custom = locQuery.trim();
+                          setLocation(custom);
+                          setLocQuery(custom);
+                          setLocDropdownOpen(false);
+                          pushParams({ location: custom });
+                        }}
+                        className="block w-full rounded-lg px-3 py-1.5 text-left font-medium text-brand-300 hover:bg-brand-600/15"
+                      >
+                        Search &ldquo;{locQuery.trim()}&rdquo;
+                      </button>
+                    )}
+                </div>
+              )}
             </div>
           )}
 

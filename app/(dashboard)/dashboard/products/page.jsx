@@ -24,9 +24,11 @@ const CATEGORIES = [
   "Fashion",
   "Food",
   "Beauty",
+  "Other",
 ];
 
-const CONDITIONS = ["Brand New", "Fairly Used", "Used"];
+const CONDITIONS = ["Brand New", "Fairly Used", "Used", "Other"];
+const PRODUCT_LOCATIONS = [...USER_LOCATIONS, "Other"];
 
 function ProductsManagerContent() {
   const searchParams = useSearchParams();
@@ -40,9 +42,12 @@ function ProductsManagerContent() {
   const [form, setForm] = useState({
     title: "",
     category: CATEGORIES[0],
+    customCategory: "",
     condition: CONDITIONS[1],
+    customCondition: "",
     priceNgn: "",
     campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
     description: "",
   });
   const [imageFile, setImageFile] = useState(null);
@@ -54,9 +59,12 @@ function ProductsManagerContent() {
     setForm({
       title: "",
       category: CATEGORIES[0],
+      customCategory: "",
       condition: CONDITIONS[1],
+      customCondition: "",
       priceNgn: "",
       campusLocation: USER_LOCATIONS[0],
+      customLocation: "",
       description: "",
     });
     setEditingListing(null);
@@ -76,14 +84,18 @@ function ProductsManagerContent() {
 
   const handleStartEdit = (item) => {
     setEditingListing(item);
+    const hasCat = CATEGORIES.slice(0, -1).includes(item.category);
+    const hasCond = CONDITIONS.slice(0, -1).includes(item.condition);
+    const hasLoc = USER_LOCATIONS.includes(item.campus_location);
     setForm({
       title: item.title || "",
-      category: CATEGORIES.includes(item.category) ? item.category : CATEGORIES[0],
-      condition: CONDITIONS.includes(item.condition) ? item.condition : CONDITIONS[1],
+      category: hasCat ? item.category : item.category ? "Other" : CATEGORIES[0],
+      customCategory: hasCat ? "" : item.category || "",
+      condition: hasCond ? item.condition : item.condition ? "Other" : CONDITIONS[1],
+      customCondition: hasCond ? "" : item.condition || "",
       priceNgn: item.price_ngn !== undefined && item.price_ngn !== null ? String(item.price_ngn) : "",
-      campusLocation: USER_LOCATIONS.includes(item.campus_location)
-        ? item.campus_location
-        : USER_LOCATIONS[0],
+      campusLocation: hasLoc ? item.campus_location : item.campus_location ? "Other" : USER_LOCATIONS[0],
+      customLocation: hasLoc ? "" : item.campus_location || "",
       description: item.description || "",
     });
     const existingThumb =
@@ -141,6 +153,28 @@ function ProductsManagerContent() {
     setError("");
     if (!user?.id) return;
 
+    const resolvedCategory =
+      form.category === "Other" ? form.customCategory.trim() : form.category;
+    const resolvedCondition =
+      form.condition === "Other" ? form.customCondition.trim() : form.condition;
+    const resolvedLocation =
+      form.campusLocation === "Other"
+        ? form.customLocation.trim()
+        : form.campusLocation;
+
+    if (form.category === "Other" && resolvedCategory.length < 2) {
+      setError("Please enter your custom product category.");
+      return;
+    }
+    if (form.condition === "Other" && resolvedCondition.length < 2) {
+      setError("Please enter the product condition.");
+      return;
+    }
+    if (form.campusLocation === "Other" && resolvedLocation.length < 2) {
+      setError("Please enter the product location.");
+      return;
+    }
+
     setPublishing(true);
 
     if (editingListing) {
@@ -148,10 +182,10 @@ function ProductsManagerContent() {
         listingId: editingListing.id,
         userId: user.id,
         title: form.title,
-        category: form.category,
-        condition: form.condition,
+        category: resolvedCategory,
+        condition: resolvedCondition,
         priceNgn: form.priceNgn,
-        campusLocation: form.campusLocation,
+        campusLocation: resolvedLocation,
         description: form.description,
         imageFile,
         existingImageUrls: editingListing.image_urls || [],
@@ -179,10 +213,10 @@ function ProductsManagerContent() {
       sellerUsername: profile?.username || user?.user_metadata?.username || null,
       sellerVerified: profile?.kyc_status === "approved",
       title: form.title,
-      category: form.category,
-      condition: form.condition,
+      category: resolvedCategory,
+      condition: resolvedCondition,
       priceNgn: form.priceNgn,
-      campusLocation: form.campusLocation,
+      campusLocation: resolvedLocation,
       description: form.description,
       imageFile,
     });
@@ -334,6 +368,16 @@ function ProductsManagerContent() {
                   </option>
                 ))}
               </select>
+              {form.category === "Other" && (
+                <input
+                  value={form.customCategory}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, customCategory: e.target.value }))
+                  }
+                  placeholder="Type your custom category"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
             </div>
 
             <div>
@@ -357,6 +401,16 @@ function ProductsManagerContent() {
                   </option>
                 ))}
               </select>
+              {form.condition === "Other" && (
+                <input
+                  value={form.customCondition}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, customCondition: e.target.value }))
+                  }
+                  placeholder="Type condition (e.g. Like New)"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
             </div>
 
             <div>
@@ -374,12 +428,22 @@ function ProductsManagerContent() {
                 }
                 className={INPUT_CLASS}
               >
-                {USER_LOCATIONS.map((loc) => (
+                {PRODUCT_LOCATIONS.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
                 ))}
               </select>
+              {form.campusLocation === "Other" && (
+                <input
+                  value={form.customLocation}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, customLocation: e.target.value }))
+                  }
+                  placeholder="Type your location (e.g. Lagos)"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
             </div>
           </div>
 

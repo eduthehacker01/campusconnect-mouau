@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { CommunityCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getCommunities } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -27,13 +27,12 @@ export default async function CommunitiesPage({ searchParams }) {
         title="Campus & Local Communities"
         description="Explore public community groups, see what members are discussing, and join when you create your free account."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/communities"
+            label="+ Start a Discussion"
             promptTitle="Publish a Community Post"
             promptMessage="Join MOUAU Connect to join communities, publish posts, and participate in discussions."
-            className="btn-primary"
-          >
-            + Start a Discussion
-          </ProtectedActionButton>
+          />
         }
       />
 
