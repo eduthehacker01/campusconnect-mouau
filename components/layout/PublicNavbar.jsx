@@ -55,13 +55,13 @@ export function PublicNavbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
                       active
-                        ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md shadow-rose-950/60 ring-1 ring-rose-300/50"
-                        : "border border-rose-400/35 bg-gradient-to-r from-rose-500/20 to-pink-500/15 text-rose-200 hover:border-rose-400/60 hover:from-rose-500/30 hover:to-pink-500/25 hover:text-white"
+                        ? "bg-pink-500/15 text-pink-300 ring-1 ring-inset ring-pink-500/30"
+                        : "text-pink-400 hover:bg-white/[0.05] hover:text-pink-300"
                     }`}
                   >
-                    <HeartIcon className="h-3.5 w-3.5 fill-current" />
+                    <HeartIcon className="h-3.5 w-3.5 fill-pink-400 text-pink-400" />
                     <span>{item.label}</span>
                   </Link>
                 );

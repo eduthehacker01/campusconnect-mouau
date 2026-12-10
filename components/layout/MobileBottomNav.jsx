@@ -42,18 +42,18 @@ export function MobileBottomNav() {
               <Link
                 key={href}
                 href={href}
-                className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[10px] font-semibold text-rose-300 transition active:scale-95"
+                className={`flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[10px] font-medium transition active:scale-95 ${
+                  active ? "text-pink-400" : "text-pink-400/90 hover:text-pink-300"
+                }`}
               >
                 <span
-                  className={`-mt-2 flex h-8 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-rose-500 to-pink-500 text-white shadow-[0_0_16px_rgba(244,63,94,0.65)] transition ${
-                    active
-                      ? "ring-2 ring-white/80 scale-105"
-                      : "ring-2 ring-rose-300/60 hover:brightness-110"
+                  className={`flex h-7 w-9 items-center justify-center rounded-full transition ${
+                    active ? "bg-pink-500/20" : ""
                   }`}
                 >
-                  <Icon className="h-4 w-4 fill-white text-white" />
+                  <Icon className="h-5 w-5 fill-pink-500 text-pink-500" />
                 </span>
-                <span className={`max-w-full truncate ${active ? "text-white" : "text-rose-300"}`}>
+                <span className="max-w-full truncate text-pink-400">
                   {label}
                 </span>
               </Link>
