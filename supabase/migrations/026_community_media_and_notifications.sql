@@ -24,6 +24,9 @@ alter table public.communities
 
 alter table public.communities enable row level security;
 
+grant select on public.communities to anon, authenticated;
+grant insert, update, delete on public.communities to authenticated;
+
 drop policy if exists "Public read communities" on public.communities;
 create policy "Public read communities"
   on public.communities for select using (true);
@@ -59,6 +62,9 @@ create table if not exists public.community_comment_likes (
 );
 
 alter table public.community_comment_likes enable row level security;
+
+grant select on public.community_comment_likes to anon, authenticated;
+grant insert, delete on public.community_comment_likes to authenticated;
 
 drop policy if exists "Public read comment likes" on public.community_comment_likes;
 create policy "Public read comment likes"
