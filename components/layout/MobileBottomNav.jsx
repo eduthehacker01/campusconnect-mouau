@@ -6,6 +6,7 @@ import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   BriefcaseIcon,
   CalendarIcon,
+  HeartIcon,
   HomeIcon,
   MessageSquareIcon,
   ShoppingBagIcon,
@@ -16,6 +17,7 @@ const MOBILE_TABS = [
   { href: "/marketplace", label: "Market", Icon: ShoppingBagIcon },
   { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon },
   { href: "/events", label: "Events", Icon: CalendarIcon },
+  { href: "/dating", label: "Dating", Icon: HeartIcon },
   { href: "/dashboard/messages", label: "Chat", Icon: MessageSquareIcon, authRequired: true },
 ];
 
@@ -29,7 +31,7 @@ export function MobileBottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-forest-950/95 backdrop-blur-xl md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto grid max-w-md grid-cols-5">
+      <div className="mx-auto grid max-w-md grid-cols-6">
         {MOBILE_TABS.map(({ href, label, Icon, exact, authRequired }) => {
           const active = exact
             ? pathname === href
