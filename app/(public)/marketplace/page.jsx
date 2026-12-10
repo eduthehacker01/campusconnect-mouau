@@ -1,9 +1,4 @@
-import { PageHeader } from "@/components/layout/PageHeader";
-import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
-import { ProductCard } from "@/components/cards/PublicCards";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { SafetyBanner } from "@/components/ui/SafetyBanner";
-import { PublishProductTrigger } from "@/components/marketplace/PublishProductTrigger";
+import { MarketplaceBrowser } from "@/components/marketplace/MarketplaceBrowser";
 import { getMarketplaceListings } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -56,56 +51,20 @@ export default async function MarketplacePage({ searchParams }) {
   });
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Campus & Community Commerce"
-        title="Marketplace"
-        description="Browse gadgets, furniture, textbooks, appliances, and fashion from students, alumni, and local vendors around MOUAU, Umudike, and Umuahia."
-        action={<PublishProductTrigger />}
-      />
-
-      <SafetyBanner
-        title="Marketplace Safety Tip"
-        message="Always inspect items physically in a well-lit public location before paying."
-      />
-
-      <UrlFilterBar
-        initialQ={q}
-        initialLocation={location}
-        initialCategory={category}
-        initialCondition={condition}
-        initialMinPrice={minPrice}
-        initialMaxPrice={maxPrice}
-        initialMinStars={minStars}
-        initialSort={sort}
-        categories={MARKETPLACE_CATEGORIES}
-        conditionOptions={MARKETPLACE_CONDITIONS}
-        sortOptions={MARKETPLACE_SORT_OPTIONS}
-        showPriceRange
-        showRatingFilter
-        collapsibleFilters
-        searchPlaceholder="Search laptops, fans, mattresses, books, fashion…"
-      />
-
-      <p className="text-xs text-slate-400">
-        Showing <strong className="text-slate-200">{products.length}</strong>{" "}
-        {products.length === 1 ? "product" : "products"}
-      </p>
-
-      {products.length === 0 ? (
-        <EmptyState
-          icon="🛒"
-          title="No marketplace products match your filters"
-          description="Try widening your price range, changing the category, or searching with different keywords."
-          resetHref="/marketplace"
-        />
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((item) => (
-            <ProductCard key={item.id} item={item} />
-          ))}
-        </div>
-      )}
-    </div>
+    <MarketplaceBrowser
+      products={products}
+      referenceNowMs={Date.now()}
+      categories={MARKETPLACE_CATEGORIES}
+      conditions={MARKETPLACE_CONDITIONS}
+      sortOptions={MARKETPLACE_SORT_OPTIONS}
+      initialQ={q}
+      initialLocation={location}
+      initialCategory={category}
+      initialCondition={condition}
+      initialMinPrice={minPrice}
+      initialMaxPrice={maxPrice}
+      initialMinStars={minStars}
+      initialSort={sort}
+    />
   );
 }
