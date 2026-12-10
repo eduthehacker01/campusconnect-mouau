@@ -323,77 +323,6 @@ function MessagesContent() {
     setSelectedMsgIds(new Set());
   }, [activePeer?.username]);
 
-  // Real-time typing indicator channel (broadcasts & listens without DB writes)
-  useEffect(() => {
-    if (!myUsername) return;
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    const channel = supabase.channel("mouau:typing", {
-      config: { broadcast: { ack: false, self: false } },
-    });
-    typingChannelRef.current = channel;
-
-    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
-      const from = normalizeUsername(payload?.from || "");
-      const to = normalizeUsername(payload?.to || "");
-      if (!from || to !== myUsername) return;
-
-      const existingTimer = typingTimersRef.current.get(from);
-      if (existingTimer) clearTimeout(existingTimer);
-
-      if (payload?.typing) {
-        setTypingPeers((prev) => {
-          if (prev.has(from)) return prev;
-          const next = new Set(prev);
-          next.add(from);
-          return next;
-        });
-        const timer = setTimeout(() => {
-          setTypingPeers((prev) => {
-            if (!prev.has(from)) return prev;
-            const next = new Set(prev);
-            next.delete(from);
-            return next;
-          });
-          typingTimersRef.current.delete(from);
-        }, 3500);
-        typingTimersRef.current.set(from, timer);
-      } else {
-        setTypingPeers((prev) => {
-          if (!prev.has(from)) return prev;
-          const next = new Set(prev);
-          next.delete(from);
-          return next;
-        });
-        typingTimersRef.current.delete(from);
-      }
-    });
-
-    channel.subscribe();
-
-    return () => {
-      typingChannelRef.current = null;
-      typingTimersRef.current.forEach((t) => clearTimeout(t));
-      typingTimersRef.current.clear();
-      supabase.removeChannel(channel);
-    };
-  }, [myUsername]);
-
-  const emitTyping = (isTyping) => {
-    const channel = typingChannelRef.current;
-    const to = normalizeUsername(currentConversation?.username || "");
-    if (!channel || !myUsername || !to || currentConversation?.isSelf) return;
-    const now = Date.now();
-    if (isTyping && now - lastTypingSentRef.current < 1300) return;
-    lastTypingSentRef.current = isTyping ? now : 0;
-    channel.send({
-      type: "broadcast",
-      event: "typing",
-      payload: { from: myUsername, to, typing: Boolean(isTyping) },
-    });
-  };
-
   // Load per-user "deleted for me" IDs from localStorage
   useEffect(() => {
     if (!user?.id || typeof window === "undefined") return;
@@ -615,6 +544,77 @@ function MessagesContent() {
 
     return list;
   }, [messages, user?.id, activePeer, hiddenMsgIds, myUsername, myDisplayName]);
+
+  // Real-time typing indicator channel (broadcasts & listens without DB writes)
+  useEffect(() => {
+    if (!myUsername) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase.channel("mouau:typing", {
+      config: { broadcast: { ack: false, self: false } },
+    });
+    typingChannelRef.current = channel;
+
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+      const from = normalizeUsername(payload?.from || "");
+      const to = normalizeUsername(payload?.to || "");
+      if (!from || to !== myUsername) return;
+
+      const existingTimer = typingTimersRef.current.get(from);
+      if (existingTimer) clearTimeout(existingTimer);
+
+      if (payload?.typing) {
+        setTypingPeers((prev) => {
+          if (prev.has(from)) return prev;
+          const next = new Set(prev);
+          next.add(from);
+          return next;
+        });
+        const timer = setTimeout(() => {
+          setTypingPeers((prev) => {
+            if (!prev.has(from)) return prev;
+            const next = new Set(prev);
+            next.delete(from);
+            return next;
+          });
+          typingTimersRef.current.delete(from);
+        }, 3500);
+        typingTimersRef.current.set(from, timer);
+      } else {
+        setTypingPeers((prev) => {
+          if (!prev.has(from)) return prev;
+          const next = new Set(prev);
+          next.delete(from);
+          return next;
+        });
+        typingTimersRef.current.delete(from);
+      }
+    });
+
+    channel.subscribe();
+
+    return () => {
+      typingChannelRef.current = null;
+      typingTimersRef.current.forEach((t) => clearTimeout(t));
+      typingTimersRef.current.clear();
+      supabase.removeChannel(channel);
+    };
+  }, [myUsername]);
+
+  const emitTyping = (isTyping) => {
+    const channel = typingChannelRef.current;
+    const to = normalizeUsername(currentConversation?.username || "");
+    if (!channel || !myUsername || !to || currentConversation?.isSelf) return;
+    const now = Date.now();
+    if (isTyping && now - lastTypingSentRef.current < 1300) return;
+    lastTypingSentRef.current = isTyping ? now : 0;
+    channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { from: myUsername, to, typing: Boolean(isTyping) },
+    });
+  };
 
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
