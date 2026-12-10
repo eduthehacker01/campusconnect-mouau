@@ -1,6 +1,32 @@
--- 1. Allow creating communities with optional cover image
+-- 1. Ensure communities table exists and allow creating communities with optional cover image
+create table if not exists public.communities (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  admin_id uuid references auth.users(id) on delete set null,
+  admin_name text not null,
+  name text not null,
+  category text not null,
+  campus_location text not null default 'MOUAU, Umudike',
+  description text not null,
+  member_count integer not null default 0,
+  latest_post_preview text,
+  is_public boolean not null default true,
+  is_sample boolean not null default false,
+  image_url text,
+  created_at timestamptz default now()
+);
+
 alter table public.communities
   add column if not exists image_url text;
+
+alter table public.communities
+  add column if not exists is_sample boolean not null default false;
+
+alter table public.communities enable row level security;
+
+drop policy if exists "Public read communities" on public.communities;
+create policy "Public read communities"
+  on public.communities for select using (true);
 
 drop policy if exists "Authenticated users create communities" on public.communities;
 create policy "Authenticated users create communities"
