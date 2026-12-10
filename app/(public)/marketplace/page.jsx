@@ -59,7 +59,7 @@ export default async function MarketplacePage({ searchParams }) {
 
       <SafetyBanner
         title="Marketplace Safety Tip"
-        message="Always inspect items physically in a well-lit public location (such as MOUAU Main Gate, SUB Complex, or 82 Bus Stop) before paying."
+        message="Always inspect items physically in a well-lit public location before paying."
       />
 
       <UrlFilterBar

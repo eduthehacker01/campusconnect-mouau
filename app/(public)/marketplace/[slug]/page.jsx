@@ -105,7 +105,7 @@ export default async function ProductDetailPage({ params }) {
 
           <SafetyBanner
             title="Buy Safely"
-            message="Meet the seller in a public campus area (MOUAU Main Gate, SUB Complex, or 82 Bus Stop), test electronics before paying, and never transfer money before verifying the item."
+            message="Meet the seller in a well-lit public location, test electronics before paying, and never transfer money before verifying the item."
           />
         </article>
 
