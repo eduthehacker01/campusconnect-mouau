@@ -40,6 +40,29 @@ const EMPLOYER_STATUS_OPTIONS = [
   { value: "not_selected", label: "Not Selected" },
 ];
 
+function formatInterviewMessage({ date, time, venue = "" }) {
+  if (!date || !time) return "";
+  const dt = new Date(`${date}T${time}`);
+  const formattedDate = Number.isNaN(dt.getTime())
+    ? date
+    : dt.toLocaleDateString("en-NG", {
+        weekday: "long",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+  const formattedTime = Number.isNaN(dt.getTime())
+    ? time
+    : dt.toLocaleTimeString("en-NG", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+  const cleanVenue = venue.trim();
+  const base = `Congratulations! You have been selected for an interview on ${formattedDate} at ${formattedTime}.`;
+  return cleanVenue ? `${base} Venue: ${cleanVenue}.` : base;
+}
+
 function MyJobPostsContent() {
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
@@ -61,6 +84,8 @@ function MyJobPostsContent() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [statusBusyId, setStatusBusyId] = useState(null);
   const [draftEdits, setDraftEdits] = useState({});
+  const [interviewOpenAppId, setInterviewOpenAppId] = useState(null);
+  const [interviewDrafts, setInterviewDrafts] = useState({});
   const [savingAppId, setSavingAppId] = useState(null);
 
   useEffect(() => {
@@ -252,6 +277,60 @@ function MyJobPostsContent() {
       setFormMode(null);
     }
     showToast("Job listing deleted.");
+  };
+
+  const handleSendInterviewInvite = async (app, job) => {
+    const iv = interviewDrafts[app.id] || {};
+    if (!iv.date || !iv.time) {
+      showToast("Please select both the interview date and time.", "error");
+      return;
+    }
+
+    const message = formatInterviewMessage({
+      date: iv.date,
+      time: iv.time,
+      venue: iv.venue ?? job.campus_location ?? "",
+    });
+    const currentStatus = normalizeApplicationStatus(app.status);
+    const nextStatus = currentStatus === "selected" ? "selected" : "shortlisted";
+
+    setSavingAppId(app.id);
+    const { application, email, error } = await updateJobApplicationStatus({
+      applicationId: app.id,
+      status: nextStatus,
+      employerNote: message,
+    });
+    setSavingAppId(null);
+
+    if (error) {
+      showToast(error, "error");
+      return;
+    }
+
+    if (application) {
+      setApplicants((prev) =>
+        prev.map((row) => (row.id === application.id ? application : row))
+      );
+    }
+
+    setInterviewOpenAppId(null);
+    setInterviewDrafts((prev) => {
+      const next = { ...prev };
+      delete next[app.id];
+      return next;
+    });
+    await loadEmployerWorkspace();
+
+    if (email?.sent) {
+      showToast("Interview invite sent via in-app notification & email!");
+    } else if (email?.error) {
+      showToast(
+        `Interview invite saved & in-app notification sent (email not sent: ${email.error})`,
+        "info"
+      );
+    } else {
+      showToast("Interview invite sent to applicant.");
+    }
   };
 
   const handleUpdateApplicant = async (app) => {
@@ -668,69 +747,233 @@ function MyJobPostsContent() {
                                   This applicant withdrew their application. Status changes are disabled.
                                 </p>
                               ) : (
-                                <div className="grid gap-2.5 border-t border-white/[0.06] pt-3 sm:grid-cols-12">
-                                  <div className="sm:col-span-4">
-                                    <label
-                                      htmlFor={`status-${app.id}`}
-                                      className="mb-1 block text-[11px] text-slate-400"
-                                    >
-                                      Application Status
-                                    </label>
-                                    <select
-                                      id={`status-${app.id}`}
-                                      value={selectedStatus}
-                                      onChange={(e) =>
-                                        setDraftEdits((prev) => ({
-                                          ...prev,
-                                          [app.id]: {
-                                            ...prev[app.id],
-                                            status: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                      className={`${INPUT_CLASS} py-2 text-xs`}
-                                    >
-                                      {EMPLOYER_STATUS_OPTIONS.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                          {opt.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-
-                                  <div className="sm:col-span-6">
-                                    <label
-                                      htmlFor={`note-${app.id}`}
-                                      className="mb-1 block text-[11px] text-slate-400"
-                                    >
-                                      Message / Note for Applicant (Optional)
-                                    </label>
-                                    <input
-                                      id={`note-${app.id}`}
-                                      value={noteValue}
-                                      onChange={(e) =>
-                                        setDraftEdits((prev) => ({
-                                          ...prev,
-                                          [app.id]: {
-                                            ...prev[app.id],
-                                            employer_note: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                      placeholder="Add interview details or feedback to send to the applicant"
-                                      className={`${INPUT_CLASS} py-2 text-xs`}
-                                    />
-                                  </div>
-
-                                  <div className="flex items-end sm:col-span-2">
+                                <div className="space-y-3 border-t border-white/[0.06] pt-3">
+                                  {/* Physical Interview Scheduler */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[11px] font-medium text-slate-300">
+                                      Update Status or Send Interview Invite
+                                    </p>
                                     <button
                                       type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleUpdateApplicant(app)}
-                                      className="btn-primary w-full py-2"
+                                      onClick={() => {
+                                        if (interviewOpenAppId === app.id) {
+                                          setInterviewOpenAppId(null);
+                                        } else {
+                                          setInterviewOpenAppId(app.id);
+                                          setInterviewDrafts((prev) => ({
+                                            ...prev,
+                                            [app.id]: {
+                                              date: prev[app.id]?.date || "",
+                                              time: prev[app.id]?.time || "10:00",
+                                              venue:
+                                                prev[app.id]?.venue ??
+                                                (job.campus_location || ""),
+                                            },
+                                          }));
+                                        }
+                                      }}
+                                      className="btn-secondary border-brand-500/35 px-3 py-1 text-[11px] text-brand-300"
                                     >
-                                      {isBusy ? "Saving…" : "Update"}
+                                      {interviewOpenAppId === app.id
+                                        ? "Close Interview Invite"
+                                        : "Schedule Physical Interview"}
                                     </button>
+                                  </div>
+
+                                  {interviewOpenAppId === app.id && (() => {
+                                    const iv = interviewDrafts[app.id] || {};
+                                    const previewText = formatInterviewMessage({
+                                      date: iv.date,
+                                      time: iv.time,
+                                      venue: iv.venue || "",
+                                    });
+                                    return (
+                                      <div className="space-y-3 rounded-xl border border-brand-500/25 bg-brand-500/5 p-3.5">
+                                        <p className="text-xs font-semibold text-white">
+                                          Send Physical Interview Invitation
+                                        </p>
+                                        <div className="grid gap-2.5 sm:grid-cols-3">
+                                          <div>
+                                            <label
+                                              htmlFor={`iv-date-${app.id}`}
+                                              className="mb-1 block text-[11px] text-slate-400"
+                                            >
+                                              Interview Date *
+                                            </label>
+                                            <input
+                                              id={`iv-date-${app.id}`}
+                                              type="date"
+                                              value={iv.date || ""}
+                                              onChange={(e) =>
+                                                setInterviewDrafts((prev) => ({
+                                                  ...prev,
+                                                  [app.id]: {
+                                                    ...prev[app.id],
+                                                    date: e.target.value,
+                                                  },
+                                                }))
+                                              }
+                                              className={`${INPUT_CLASS} py-2 text-xs`}
+                                            />
+                                          </div>
+                                          <div>
+                                            <label
+                                              htmlFor={`iv-time-${app.id}`}
+                                              className="mb-1 block text-[11px] text-slate-400"
+                                            >
+                                              Interview Time *
+                                            </label>
+                                            <input
+                                              id={`iv-time-${app.id}`}
+                                              type="time"
+                                              value={iv.time || ""}
+                                              onChange={(e) =>
+                                                setInterviewDrafts((prev) => ({
+                                                  ...prev,
+                                                  [app.id]: {
+                                                    ...prev[app.id],
+                                                    time: e.target.value,
+                                                  },
+                                                }))
+                                              }
+                                              className={`${INPUT_CLASS} py-2 text-xs`}
+                                            />
+                                          </div>
+                                          <div>
+                                            <label
+                                              htmlFor={`iv-venue-${app.id}`}
+                                              className="mb-1 block text-[11px] text-slate-400"
+                                            >
+                                              Venue / Address (Optional)
+                                            </label>
+                                            <input
+                                              id={`iv-venue-${app.id}`}
+                                              type="text"
+                                              value={iv.venue || ""}
+                                              onChange={(e) =>
+                                                setInterviewDrafts((prev) => ({
+                                                  ...prev,
+                                                  [app.id]: {
+                                                    ...prev[app.id],
+                                                    venue: e.target.value,
+                                                  },
+                                                }))
+                                              }
+                                              placeholder="e.g. MOUAU Main Gate / Office"
+                                              className={`${INPUT_CLASS} py-2 text-xs`}
+                                            />
+                                          </div>
+                                        </div>
+
+                                        {previewText && (
+                                          <div className="rounded-lg border border-white/[0.08] bg-forest-950/80 p-2.5 text-xs text-slate-200">
+                                            <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-400">
+                                              Message Preview
+                                            </p>
+                                            <p className="mt-1 leading-relaxed">
+                                              {previewText}
+                                            </p>
+                                          </div>
+                                        )}
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <button
+                                            type="button"
+                                            disabled={isBusy || !iv.date || !iv.time}
+                                            onClick={() => handleSendInterviewInvite(app, job)}
+                                            className="btn-primary px-4 py-2 text-xs"
+                                          >
+                                            {isBusy ? "Sending…" : "Send Interview Invite"}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={!previewText}
+                                            onClick={() => {
+                                              setDraftEdits((prev) => ({
+                                                ...prev,
+                                                [app.id]: {
+                                                  status:
+                                                    normalizedStatus === "selected"
+                                                      ? "selected"
+                                                      : "shortlisted",
+                                                  employer_note: previewText,
+                                                },
+                                              }));
+                                              setInterviewOpenAppId(null);
+                                            }}
+                                            className="btn-secondary px-3 py-2 text-xs"
+                                          >
+                                            Edit Text First
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })()}
+
+                                  <div className="grid gap-2.5 sm:grid-cols-12">
+                                    <div className="sm:col-span-4">
+                                      <label
+                                        htmlFor={`status-${app.id}`}
+                                        className="mb-1 block text-[11px] text-slate-400"
+                                      >
+                                        Application Status
+                                      </label>
+                                      <select
+                                        id={`status-${app.id}`}
+                                        value={selectedStatus}
+                                        onChange={(e) =>
+                                          setDraftEdits((prev) => ({
+                                            ...prev,
+                                            [app.id]: {
+                                              ...prev[app.id],
+                                              status: e.target.value,
+                                            },
+                                          }))
+                                        }
+                                        className={`${INPUT_CLASS} py-2 text-xs`}
+                                      >
+                                        {EMPLOYER_STATUS_OPTIONS.map((opt) => (
+                                          <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    <div className="sm:col-span-6">
+                                      <label
+                                        htmlFor={`note-${app.id}`}
+                                        className="mb-1 block text-[11px] text-slate-400"
+                                      >
+                                        Message / Note for Applicant (Optional)
+                                      </label>
+                                      <input
+                                        id={`note-${app.id}`}
+                                        value={noteValue}
+                                        onChange={(e) =>
+                                          setDraftEdits((prev) => ({
+                                            ...prev,
+                                            [app.id]: {
+                                              ...prev[app.id],
+                                              employer_note: e.target.value,
+                                            },
+                                          }))
+                                        }
+                                        placeholder="Add interview details or feedback to send to the applicant"
+                                        className={`${INPUT_CLASS} py-2 text-xs`}
+                                      />
+                                    </div>
+
+                                    <div className="flex items-end sm:col-span-2">
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleUpdateApplicant(app)}
+                                        className="btn-primary w-full py-2"
+                                      >
+                                        {isBusy ? "Saving…" : "Update"}
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
                               )}
