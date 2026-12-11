@@ -9,7 +9,11 @@ import { ProductDetailActions } from "@/components/marketplace/ProductDetailActi
 import { MarketplaceBackButton } from "@/components/marketplace/MarketplaceBackButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SellerReviewsSection } from "@/components/marketplace/SellerReviewsSection";
-import { extractProductMedia } from "@/lib/constants/marketplace";
+import {
+  extractProductMedia,
+  getMarketplaceSafetyGuidance,
+} from "@/lib/constants/marketplace";
+import { computeSellerReviewSummary } from "@/lib/utils/sellerRating";
 import {
   getMarketplaceBySlug,
   getSellerReviewsForItem,
@@ -39,6 +43,9 @@ export default async function ProductDetailPage({ params }) {
   if (!item) notFound();
 
   const sellerReviews = await getSellerReviewsForItem(item);
+  const { count: sellerReviewCount, averageRating: sellerAvgRating } =
+    computeSellerReviewSummary(sellerReviews);
+  const safety = getMarketplaceSafetyGuidance(item.category);
   const { images, videoUrl } = extractProductMedia(item);
 
   return (
@@ -101,8 +108,8 @@ export default async function ProductDetailPage({ params }) {
           </div>
 
           <SafetyBanner
-            title="Buy Safely"
-            message="Meet the seller in a well-lit public location, test electronics before paying, and never transfer money before verifying the item."
+            title={safety.title}
+            message={safety.message}
           />
         </article>
 
@@ -148,11 +155,10 @@ export default async function ProductDetailPage({ params }) {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              {sellerReviews.length > 0 ? (
-                <SellerStarRating count={sellerReviews.length} />
-              ) : (
-                <p className="text-xs text-slate-400">No ratings yet</p>
-              )}
+              <SellerStarRating
+                count={sellerReviewCount}
+                averageRating={sellerAvgRating}
+              />
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">

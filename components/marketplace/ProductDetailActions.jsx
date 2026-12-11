@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   getSavedItemState,
+  hasUserReportedTarget,
   toggleSavedItem,
   submitSafetyReport,
 } from "@/lib/data/marketplaceClient";
@@ -18,10 +19,12 @@ import {
 } from "@/components/ui/Icons";
 
 const REPORT_REASONS = [
-  "Suspected scam or fraud",
-  "Misleading price or description",
-  "Prohibited or unsafe item",
-  "Spam or duplicate listing",
+  "Fraudulent listing",
+  "Misleading information",
+  "Prohibited product",
+  "Inappropriate images",
+  "Suspicious seller",
+  "Other",
 ];
 
 export function ProductDetailActions({ item }) {
@@ -31,6 +34,7 @@ export function ProductDetailActions({ item }) {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [alreadyReported, setAlreadyReported] = useState(false);
   const [reason, setReason] = useState(REPORT_REASONS[0]);
   const [details, setDetails] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -41,15 +45,23 @@ export function ProductDetailActions({ item }) {
     let mounted = true;
     if (!user?.id || !item?.slug) {
       setSaved(false);
+      setAlreadyReported(false);
       return;
     }
     getSavedItemState(user.id, "product", item.slug).then((isSaved) => {
       if (mounted) setSaved(isSaved);
     });
+    hasUserReportedTarget(
+      user.id,
+      "marketplace",
+      item.slug || item.id
+    ).then((reported) => {
+      if (mounted) setAlreadyReported(reported);
+    });
     return () => {
       mounted = false;
     };
-  }, [user?.id, item?.slug]);
+  }, [user?.id, item?.slug, item?.id]);
 
   const isOwnListing = Boolean(
     user?.id && item?.seller_id && user.id === item.seller_id
@@ -64,6 +76,7 @@ export function ProductDetailActions({ item }) {
 
     const params = new URLSearchParams();
     if (item.seller_username) params.set("to", item.seller_username);
+    if (item.seller_id) params.set("sellerId", item.seller_id);
     if (item.seller_name) params.set("name", item.seller_name);
     if (item.title) params.set("itemTitle", item.title);
     if (item.price_ngn !== undefined && item.price_ngn !== null) {
@@ -152,6 +165,10 @@ export function ProductDetailActions({ item }) {
       });
       return;
     }
+    if (alreadyReported) {
+      showToast("You have already reported this listing. Our moderation team is reviewing it.");
+      return;
+    }
     setReportOpen((v) => !v);
   };
 
@@ -159,8 +176,9 @@ export function ProductDetailActions({ item }) {
     e.preventDefault();
     if (!user?.id) return;
     setReporting(true);
-    const { error } = await submitSafetyReport({
+    const { duplicate, error } = await submitSafetyReport({
       userId: user.id,
+      sellerId: item.seller_id || null,
       targetType: "marketplace",
       targetId: item.slug || item.id,
       reason,
@@ -169,12 +187,17 @@ export function ProductDetailActions({ item }) {
     setReporting(false);
 
     if (error) {
+      if (duplicate) {
+        setAlreadyReported(true);
+        setReportOpen(false);
+      }
       showToast(error);
       return;
     }
+    setAlreadyReported(true);
     setReportOpen(false);
     setDetails("");
-    showToast("Thank you. Safety report submitted for review.");
+    showToast("Thank you. Safety report submitted for moderation review.");
   };
 
   return (
@@ -220,14 +243,17 @@ export function ProductDetailActions({ item }) {
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={handleReportClick}
-        className="btn-danger w-full"
-      >
-        <FlagIcon className="h-3.5 w-3.5" />
-        <span>Report Listing</span>
-      </button>
+      {!isOwnListing && (
+        <button
+          type="button"
+          onClick={handleReportClick}
+          disabled={alreadyReported}
+          className="btn-danger w-full disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <FlagIcon className="h-3.5 w-3.5" />
+          <span>{alreadyReported ? "Listing Reported" : "Report Listing"}</span>
+        </button>
+      )}
 
       {reportOpen && (
         <form

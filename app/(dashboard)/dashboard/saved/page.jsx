@@ -52,6 +52,7 @@ function DashboardSavedContent() {
 
   const [items, setItems] = useState([]);
   const [productMap, setProductMap] = useState({});
+  const [productsLoaded, setProductsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState(initialFilter);
 
@@ -78,7 +79,10 @@ function DashboardSavedContent() {
           setProductMap(map);
         }
       }
-      if (mounted) setLoading(false);
+      if (mounted) {
+        setProductsLoaded(true);
+        setLoading(false);
+      }
     });
     return () => {
       mounted = false;
@@ -253,6 +257,9 @@ function DashboardSavedContent() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="subtle">{typeLabel}</Badge>
                       {isSold && <Badge variant="gold">Sold</Badge>}
+                      {typeKey === "product" && productsLoaded && !liveProduct && (
+                        <Badge variant="subtle">Unavailable</Badge>
+                      )}
                     </div>
                     <Link
                       href={item.item_href}

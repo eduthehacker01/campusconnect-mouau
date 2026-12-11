@@ -7,6 +7,11 @@ const ALLOWED_REASONS = new Set([
   "Duplicate Listing",
   "Inappropriate Content",
   "Item Already Sold / Unavailable",
+  "Fraudulent listing",
+  "Misleading information",
+  "Prohibited product",
+  "Inappropriate images",
+  "Suspicious seller",
   "Other",
 ]);
 

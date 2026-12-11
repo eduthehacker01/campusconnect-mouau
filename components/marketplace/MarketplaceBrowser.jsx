@@ -55,6 +55,7 @@ function CategorySvg({ category, className = "h-4 w-4" }) {
           <path d="M8.5 20.5h7M12 16.5v4" />
         </svg>
       );
+    case "Home Furniture":
     case "Home Furnitures":
     case "Furniture":
       return (

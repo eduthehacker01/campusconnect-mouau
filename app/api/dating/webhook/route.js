@@ -5,6 +5,7 @@ import {
   fetchPaystackTransaction,
   paystackConfigured,
 } from "@/lib/server/datingPayments";
+import { applyMarketplacePayment } from "@/lib/server/marketplacePayments";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,11 @@ export async function POST(request) {
   if (event?.event === "charge.success" && event?.data?.reference) {
     // Re-verify with Paystack instead of trusting the payload alone.
     const transaction = await fetchPaystackTransaction(event.data.reference);
-    await applyDatingPayment(transaction);
+    if (transaction?.metadata?.product === "mouau-connect-marketplace-listing") {
+      await applyMarketplacePayment(transaction);
+    } else {
+      await applyDatingPayment(transaction);
+    }
   }
 
   return NextResponse.json({ received: true });

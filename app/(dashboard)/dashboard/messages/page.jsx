@@ -283,13 +283,14 @@ function MessagesContent() {
   const [searchTerm, setSearchTerm] = useState("");
   const [chatFilter, setChatFilter] = useState("all"); // all | unread
 
-  // Active conversation partner
   const [activePeer, setActivePeer] = useState(() => {
     const to = normalizeUsername(searchParams.get("to") || "");
-    if (!to) return null;
+    const sellerId = (searchParams.get("sellerId") || "").trim();
+    if (!to && !sellerId) return null;
     return {
-      username: to,
-      name: searchParams.get("name") || `@${to}`,
+      id: sellerId || null,
+      username: to || "",
+      name: searchParams.get("name") || (to ? `@${to}` : "Seller"),
     };
   });
 
@@ -406,9 +407,11 @@ function MessagesContent() {
   const inputRef = useRef(null);
   const appliedContextKeyRef = useRef("");
 
-  // Sync incoming URL parameters (to, name, itemTitle, itemPrice, itemUrl) and prefill starter draft once
+  // Sync incoming URL parameters (to, sellerId, name, itemTitle, itemPrice, itemUrl) and prefill starter draft once
   useEffect(() => {
+    let active = true;
     const to = normalizeUsername(searchParams.get("to") || "");
+    const sellerId = (searchParams.get("sellerId") || "").trim();
     const name = (searchParams.get("name") || "").trim();
     const itemTitle = (searchParams.get("itemTitle") || "").trim();
     const itemPrice = (searchParams.get("itemPrice") || "").trim();
@@ -416,7 +419,29 @@ function MessagesContent() {
     const itemUrl = rawUrl ? sanitizeNextUrl(rawUrl, "") : "";
 
     if (to) {
-      setActivePeer({ username: to, name: name || `@${to}` });
+      setActivePeer({
+        id: sellerId || null,
+        username: to,
+        name: name || `@${to}`,
+      });
+    } else if (sellerId) {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        supabase
+          .from("public_profiles")
+          .select("id, username, full_name")
+          .eq("id", sellerId)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (!active) return;
+            const resolvedUser = normalizeUsername(data?.username || "");
+            setActivePeer({
+              id: sellerId,
+              username: resolvedUser || sellerId,
+              name: name || data?.full_name || "Seller",
+            });
+          });
+      }
     }
 
     if (itemTitle) {
@@ -428,7 +453,7 @@ function MessagesContent() {
         recipientTo: to,
       });
 
-      const contextKey = `${to}|${name}|${itemTitle}|${itemPrice}|${itemUrl}`;
+      const contextKey = `${to}|${sellerId}|${name}|${itemTitle}|${itemPrice}|${itemUrl}`;
       if (appliedContextKeyRef.current !== contextKey) {
         appliedContextKeyRef.current = contextKey;
         const greetingTarget = name || (to ? `@${to}` : "there");
@@ -438,15 +463,19 @@ function MessagesContent() {
         setDraft((prev) => (prev.trim() ? prev : starter));
       }
 
-      if (!to) {
+      if (!to && !sellerId) {
         setShowNewChat(true);
       }
     }
+
+    return () => {
+      active = false;
+    };
   }, [searchParams]);
 
   const handleCloseConversation = () => {
     setActivePeer(null);
-    if (searchParams.get("to")) {
+    if (searchParams.get("to") || searchParams.get("sellerId")) {
       const targetUrl = fromParam
         ? `/dashboard/messages?from=${encodeURIComponent(fromParam)}`
         : "/dashboard/messages";
@@ -857,6 +886,10 @@ function MessagesContent() {
       senderName:
         profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member",
       senderUsername: profile?.username || user?.user_metadata?.username || null,
+      recipientId:
+        activePeer?.username === currentConversation.username
+          ? activePeer?.id || null
+          : null,
       recipientUsername: cleanTo,
       recipientName: currentConversation.name || cleanTo,
       body: cleanBody,
@@ -1188,6 +1221,10 @@ function MessagesContent() {
       senderId: user.id,
       senderName,
       senderUsername,
+      recipientId:
+        activePeer?.username === currentConversation.username
+          ? activePeer?.id || null
+          : null,
       recipientUsername: cleanTo,
       recipientName: currentConversation.name || cleanTo,
       body: label,

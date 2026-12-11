@@ -13,6 +13,7 @@ import {
 } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
 import { formatMemberSince } from "@/lib/utils/auth";
+import { computeSellerReviewSummary } from "@/lib/utils/sellerRating";
 import {
   CalendarIcon,
   CheckCircleIcon,
@@ -153,7 +154,15 @@ export default async function PersonDetailPage({ params }) {
                 </div>
 
                 <div className="mt-2.5">
-                  <SellerStarRating count={sellerReviews.length} />
+                  {(() => {
+                    const summary = computeSellerReviewSummary(sellerReviews);
+                    return (
+                      <SellerStarRating
+                        count={summary.count}
+                        averageRating={summary.averageRating}
+                      />
+                    );
+                  })()}
                 </div>
               </div>
             </div>

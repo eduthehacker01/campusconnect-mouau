@@ -9,12 +9,16 @@ import {
   publishProductListing,
   updateProductListing,
   fetchOwnProducts,
+  fetchMarketplaceQuota,
+  startMarketplaceFeeCheckout,
   updateProductStatus,
   deleteProductListing,
 } from "@/lib/data/marketplaceClient";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import {
+  FREE_MARKETPLACE_LISTINGS,
+  MARKETPLACE_LISTING_FEE_NGN,
   MAX_PRODUCT_IMAGES,
   MARKETPLACE_PRODUCT_CATEGORIES,
   extractProductMedia,
@@ -30,6 +34,7 @@ const CONDITIONS = [
   { value: "Brand New", label: "Brand New (New)" },
   { value: "Fairly Used", label: "Fairly Used" },
   { value: "Used", label: "Used" },
+  { value: "Consumable", label: "Consumable" },
   { value: "Other", label: "Other" },
 ];
 const CONDITION_VALUES = CONDITIONS.map((c) => c.value);
@@ -54,7 +59,15 @@ function ProductsManagerContent() {
   const autoOpenedEditRef = useRef("");
 
   const [listings, setListings] = useState([]);
+  const [quota, setQuota] = useState({
+    usedSlots: 0,
+    freeLimit: FREE_MARKETPLACE_LISTINGS,
+    freeRemaining: FREE_MARKETPLACE_LISTINGS,
+    creditsRemaining: 0,
+    requiresPayment: false,
+  });
   const [loading, setLoading] = useState(true);
+  const submittingRef = useRef(false);
   const [showForm, setShowForm] = useState(
     searchParams.get("new") === "1" || Boolean(editSlugParam)
   );
@@ -173,12 +186,26 @@ function ProductsManagerContent() {
     }
   }, [searchParams]);
 
+  const refreshListingsAndQuota = async (uid) => {
+    if (!uid) return;
+    const [rows, q] = await Promise.all([
+      fetchOwnProducts(uid),
+      fetchMarketplaceQuota(uid),
+    ]);
+    setListings(rows);
+    setQuota(q);
+  };
+
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
-    fetchOwnProducts(user.id).then((rows) => {
+    Promise.all([
+      fetchOwnProducts(user.id),
+      fetchMarketplaceQuota(user.id),
+    ]).then(([rows, q]) => {
       if (!mounted) return;
       setListings(rows);
+      setQuota(q);
       setLoading(false);
     });
     return () => {
@@ -315,9 +342,19 @@ function ProductsManagerContent() {
       : form.campusLocation;
 
   const submitListing = async (targetStatus = "published") => {
+    if (submittingRef.current) return;
     setError("");
     if (!user?.id) return;
 
+    if (form.title.trim().length < 3) {
+      setError("Product title must be at least 3 characters.");
+      return;
+    }
+    const rawPrice = String(form.priceNgn ?? "").trim();
+    if (!rawPrice || Number.isNaN(Number(rawPrice)) || Number(rawPrice) <= 0) {
+      setError("Please enter a valid price greater than ₦0.");
+      return;
+    }
     if (form.condition === "Other" && resolvedCondition.length < 2) {
       setError("Please enter the product condition.");
       return;
@@ -326,28 +363,112 @@ function ProductsManagerContent() {
       setError("Please enter the product location.");
       return;
     }
+    if (form.description.trim().length < 10) {
+      setError("Please add a detailed description (at least 10 characters).");
+      return;
+    }
+    if (!editingListing && targetStatus === "published" && photoItems.length === 0) {
+      setError("Please upload at least 1 product photo before publishing.");
+      return;
+    }
 
+    const consumesQuota =
+      targetStatus === "published" &&
+      (!editingListing || editingListing.status === "draft");
+
+    submittingRef.current = true;
     setPublishing(true);
-    setUploadProgress("Preparing upload…");
 
-    const retainedExistingUrls = photoItems
-      .filter((p) => p.isExisting && p.previewUrl)
-      .map((p) => p.previewUrl);
-    const newImageFiles = photoItems
-      .filter((p) => !p.isExisting && p.file)
-      .map((p) => p.file);
+    try {
+      if (consumesQuota) {
+        const latestQuota = await fetchMarketplaceQuota(user.id);
+        setQuota(latestQuota);
+        if (latestQuota.requiresPayment) {
+          setUploadProgress(
+            `Opening Paystack for ₦${MARKETPLACE_LISTING_FEE_NGN} listing fee…`
+          );
+          const payRes = await startMarketplaceFeeCheckout({
+            userId: user.id,
+            email: user.email,
+          });
+          if (!payRes.ok) {
+            setPublishing(false);
+            setUploadProgress("");
+            if (!payRes.cancelled) {
+              setError(
+                payRes.error ||
+                  "Payment could not be verified. Your listing was not published."
+              );
+            }
+            return;
+          }
+          showToast("Payment verified! Publishing your listing…");
+        }
+      }
 
-    if (editingListing) {
-      const nextStatus =
-        targetStatus === "published" && editingListing.status === "draft"
-          ? "published"
-          : targetStatus === "draft"
-          ? "draft"
-          : null;
+      setUploadProgress("Preparing upload…");
 
-      const { item, error: updErr } = await updateProductListing({
-        listingId: editingListing.id,
+      const retainedExistingUrls = photoItems
+        .filter((p) => p.isExisting && p.previewUrl)
+        .map((p) => p.previewUrl);
+      const newImageFiles = photoItems
+        .filter((p) => !p.isExisting && p.file)
+        .map((p) => p.file);
+
+      if (editingListing) {
+        const nextStatus =
+          targetStatus === "published" && editingListing.status === "draft"
+            ? "published"
+            : targetStatus === "draft"
+            ? "draft"
+            : null;
+
+        const { item, paymentRequired, error: updErr } = await updateProductListing({
+          listingId: editingListing.id,
+          userId: user.id,
+          title: form.title,
+          category: resolvedCategory,
+          condition: resolvedCondition,
+          priceNgn: form.priceNgn,
+          campusLocation: resolvedLocation,
+          description: form.description,
+          imageFiles: newImageFiles,
+          existingImageUrls: retainedExistingUrls,
+          videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
+          existingVideoUrl: videoItem?.isExisting ? videoItem.previewUrl : null,
+          status: nextStatus,
+          onProgress: setUploadProgress,
+        });
+        setPublishing(false);
+        setUploadProgress("");
+
+        if (updErr) {
+          if (paymentRequired) await refreshListingsAndQuota(user.id);
+          setError(updErr);
+          return;
+        }
+
+        setListings((prev) =>
+          prev.map((l) => (l.id === editingListing.id ? item : l))
+        );
+        await refreshListingsAndQuota(user.id);
+        resetFormState();
+        setShowForm(false);
+        if (editSlugParam) router.replace("/dashboard/products");
+        showToast(
+          nextStatus === "published"
+            ? "Listing published to Marketplace!"
+            : "Product listing updated."
+        );
+        return;
+      }
+
+      const { item, paymentRequired, error: pubErr } = await publishProductListing({
         userId: user.id,
+        sellerName:
+          profile?.full_name || user?.user_metadata?.full_name || "MOUAU Seller",
+        sellerUsername: profile?.username || user?.user_metadata?.username || null,
+        sellerVerified: profile?.kyc_status === "approved",
         title: form.title,
         category: resolvedCategory,
         condition: resolvedCondition,
@@ -355,67 +476,31 @@ function ProductsManagerContent() {
         campusLocation: resolvedLocation,
         description: form.description,
         imageFiles: newImageFiles,
-        existingImageUrls: retainedExistingUrls,
         videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
-        existingVideoUrl: videoItem?.isExisting ? videoItem.previewUrl : null,
-        status: nextStatus,
+        status: targetStatus,
         onProgress: setUploadProgress,
       });
       setPublishing(false);
       setUploadProgress("");
 
-      if (updErr) {
-        setError(updErr);
+      if (pubErr) {
+        if (paymentRequired) await refreshListingsAndQuota(user.id);
+        setError(pubErr);
         return;
       }
 
-      setListings((prev) =>
-        prev.map((l) => (l.id === editingListing.id ? item : l))
-      );
+      setListings((prev) => [item, ...prev]);
+      await refreshListingsAndQuota(user.id);
       resetFormState();
       setShowForm(false);
-      if (editSlugParam) router.replace("/dashboard/products");
-      showToast(
-        nextStatus === "published"
-          ? "Listing published to Marketplace!"
-          : "Product listing updated."
-      );
-      return;
-    }
-
-    const { item, error: pubErr } = await publishProductListing({
-      userId: user.id,
-      sellerName:
-        profile?.full_name || user?.user_metadata?.full_name || "MOUAU Seller",
-      sellerUsername: profile?.username || user?.user_metadata?.username || null,
-      sellerVerified: profile?.kyc_status === "approved",
-      title: form.title,
-      category: resolvedCategory,
-      condition: resolvedCondition,
-      priceNgn: form.priceNgn,
-      campusLocation: resolvedLocation,
-      description: form.description,
-      imageFiles: newImageFiles,
-      videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
-      status: targetStatus,
-      onProgress: setUploadProgress,
-    });
-    setPublishing(false);
-    setUploadProgress("");
-
-    if (pubErr) {
-      setError(pubErr);
-      return;
-    }
-
-    setListings((prev) => [item, ...prev]);
-    resetFormState();
-    setShowForm(false);
-    if (targetStatus === "draft") {
-      setStatusFilter("draft");
-      showToast("Product saved as draft.");
-    } else {
-      showToast("Product published to MOUAU Connect Marketplace!");
+      if (targetStatus === "draft") {
+        setStatusFilter("draft");
+        showToast("Product saved as draft.");
+      } else {
+        showToast("Product published to MOUAU Connect Marketplace!");
+      }
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -559,16 +644,35 @@ function ProductsManagerContent() {
           className="surface-panel space-y-4 p-6"
           noValidate
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-white">
               {editingListing
                 ? `Edit Listing: ${editingListing.title}`
                 : "Publish a Marketplace Listing"}
             </h2>
-            {editingListing && (
-              <Badge variant="gold">Editing</Badge>
+            {editingListing ? (
+              <Badge variant="gold">Editing · No extra fee</Badge>
+            ) : quota.freeRemaining > 0 ? (
+              <Badge variant="verified">
+                Free Listing ({quota.freeLimit - quota.freeRemaining + 1} of {quota.freeLimit})
+              </Badge>
+            ) : quota.creditsRemaining > 0 ? (
+              <Badge variant="brand">
+                {quota.creditsRemaining} paid {quota.creditsRemaining === 1 ? "credit" : "credits"} available
+              </Badge>
+            ) : (
+              <Badge variant="gold">
+                ₦{MARKETPLACE_LISTING_FEE_NGN} listing fee applies
+              </Badge>
             )}
           </div>
+
+          {!editingListing && quota.requiresPayment && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+              You have used your {quota.freeLimit} free Marketplace listings. Publishing an additional listing requires a{" "}
+              <strong>₦{MARKETPLACE_LISTING_FEE_NGN.toLocaleString("en-NG")}</strong> one-time listing fee via Paystack (saving as a draft is free).
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -741,9 +845,12 @@ function ProductsManagerContent() {
                 setForm((p) => ({ ...p, description: e.target.value }));
                 setIsDirty(true);
               }}
-              placeholder="Include key specs, condition details, and preferred meetup spot around MOUAU or Umudike…"
+              placeholder="Describe exact brand/model specs, measurements or size, condition, defects (if any), and preferred campus/town meetup spot…"
               className={`${INPUT_CLASS} min-h-[130px] resize-y leading-relaxed sm:min-h-[150px]`}
             />
+            <p className="mt-1.5 text-[11px] text-slate-400">
+              Helpful details build buyer trust: include specifications, dimensions/size, age, battery health, and any flaws.
+            </p>
           </div>
 
           {/* Product Photos (Up to 5) & Optional Video */}
