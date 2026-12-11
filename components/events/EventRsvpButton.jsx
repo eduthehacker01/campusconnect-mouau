@@ -65,7 +65,7 @@ export function EventRsvpButton({ event }) {
     else showToast("RSVP removed.");
   };
 
-  const goingTotal = Number(event.going_count || 0) + extraGoing;
+  const goingTotal = extraGoing;
   const isGoing = rsvpStatus === "going";
 
   return (

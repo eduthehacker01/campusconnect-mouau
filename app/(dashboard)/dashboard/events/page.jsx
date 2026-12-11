@@ -10,6 +10,7 @@ import {
 } from "@/lib/data/publishingClient";
 import { Badge } from "@/components/ui/Badge";
 import { CalendarIcon } from "@/components/ui/Icons";
+import { EventsBackButton } from "@/components/events/EventsBackButton";
 
 export default function DashboardEventsPage() {
   const { user, showToast } = useAuthGate();
@@ -68,6 +69,7 @@ export default function DashboardEventsPage() {
 
   return (
     <div className="space-y-6">
+      <EventsBackButton href="/events" label="Back to Events" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">

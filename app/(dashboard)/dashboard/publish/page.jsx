@@ -21,6 +21,7 @@ import {
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
+import { EventsBackButton } from "@/components/events/EventsBackButton";
 
 const TABS = [
   { key: "event", label: "Event" },
@@ -34,6 +35,11 @@ const EVENT_CATS = [
   "Tech Conference",
   "Departmental Event",
   "Fellowship & Faith",
+  "Sports & Recreation",
+  "Career & Networking",
+  "Business & Entrepreneurship",
+  "Seminar & Training",
+  "Workshop",
   "Other",
 ];
 const MAX_EVENT_VIDEOS = 4;
@@ -128,10 +134,15 @@ function PublishHubContent() {
       if (ev.starts_at) {
         const d = new Date(ev.starts_at);
         if (!Number.isNaN(d.getTime())) {
-          const pad = (n) => String(n).padStart(2, "0");
-          formattedStart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-            d.getDate()
-          )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Africa/Lagos",
+            year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+          }).formatToParts(d).reduce((acc, part) => {
+            acc[part.type] = part.value;
+            return acc;
+          }, {});
+          formattedStart = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
         }
       }
       setEventForm({
@@ -377,6 +388,7 @@ function PublishHubContent() {
 
   return (
     <div className="space-y-6">
+      {activeTab === "event" && <EventsBackButton href="/events" label={editingEventId ? "Back to My Events" : "Back to Events"} />}
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
           Community Publishing
@@ -523,23 +535,7 @@ function PublishHubContent() {
                   Used to keep upcoming events active and archive them after they pass.
                 </p>
               </div>
-              <div>
-                <label
-                  htmlFor="event-date-label"
-                  className="mb-1.5 block text-xs font-medium text-slate-300"
-                >
-                  Display Label (Optional)
-                </label>
-                <input
-                  id="event-date-label"
-                  value={eventForm.dateLabel}
-                  onChange={(e) =>
-                    setEventForm((p) => ({ ...p, dateLabel: e.target.value }))
-                  }
-                  placeholder="Auto-formatted if left blank"
-                  className={INPUT_CLASS}
-                />
-              </div>
+              <p className="self-end pb-1 text-[11px] text-slate-500">Date and time are shown in Nigeria time.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

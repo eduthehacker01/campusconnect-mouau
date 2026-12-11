@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/Badge";
 import { EventCard } from "@/components/cards/PublicCards";
 import { EventDetailActions } from "@/components/events/EventDetailActions";
 import { getEventBySlug } from "@/lib/data/publicQueries";
+import { EventsBackButton } from "@/components/events/EventsBackButton";
+import { ReportListingButton } from "@/components/ui/ReportListingButton";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -23,6 +25,7 @@ export default async function EventDetailPage({ params }) {
 
   return (
     <div className="space-y-8">
+      <EventsBackButton href="/events" label="Back to Events" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -80,7 +83,7 @@ export default async function EventDetailPage({ params }) {
           <div className="space-y-5 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="gold">{event.category}</Badge>
-              <Badge variant="verified">Entry: {event.entry_fee}</Badge>
+              <Badge variant="verified">{/^free(?:\b|\s*\()/i.test(event.entry_fee || "") ? "FREE" : `Entry: ${event.entry_fee}`}</Badge>
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -101,7 +104,7 @@ export default async function EventDetailPage({ params }) {
               <div>
                 <p className="text-brand-300/70">Entry Fee</p>
                 <p className="mt-1 font-extrabold text-gold-400">
-                  {event.entry_fee}
+                  {/^free(?:\b|\s*\()/i.test(event.entry_fee || "") ? "FREE" : event.entry_fee || "Not specified"}
                 </p>
               </div>
               <div>
@@ -130,6 +133,9 @@ export default async function EventDetailPage({ params }) {
               {event.organiser_name}
             </p>
             <EventDetailActions event={event} />
+            <div className="mt-4 border-t border-white/[0.08] pt-4">
+              <ReportListingButton targetType="event" targetId={event.slug} targetTitle={event.title} label="Report Event" />
+            </div>
           </div>
         </aside>
       </div>

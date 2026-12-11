@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getEventRsvpState, setEventRsvp } from "@/lib/data/workflowsClient";
-import { deleteEventListing } from "@/lib/data/publishingClient";
+import { cancelEventListing } from "@/lib/data/publishingClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import {
   BellIcon,
@@ -18,7 +18,7 @@ import {
 export function EventDetailActions({ event }) {
   const router = useRouter();
   const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
-  const [deletingEvent, setDeletingEvent] = useState(false);
+  const [cancellingEvent, setCancellingEvent] = useState(false);
   const [organiserUsername, setOrganiserUsername] = useState(
     event?.organiser_username || ""
   );
@@ -105,8 +105,8 @@ export function EventDetailActions({ event }) {
     else showToast("RSVP removed.");
   };
 
-  const goingTotal = Number(event.going_count || 0) + extraGoing;
-  const interestedTotal = Number(event.interested_count || 0) + extraInterested;
+  const goingTotal = extraGoing;
+  const interestedTotal = extraInterested;
 
   return (
     <div>
@@ -208,22 +208,22 @@ export function EventDetailActions({ event }) {
             </Link>
             <button
               type="button"
-              disabled={deletingEvent}
+              disabled={cancellingEvent}
               onClick={async () => {
-                if (!window.confirm(`Delete "${event.title}"? This cannot be undone.`)) return;
-                setDeletingEvent(true);
-                const { error } = await deleteEventListing(event.id, user.id);
-                setDeletingEvent(false);
+                if (!window.confirm(`Cancel "${event.title}"? Attendees will be notified.`)) return;
+                setCancellingEvent(true);
+                const { error } = await cancelEventListing(event.id, user.id);
+                setCancellingEvent(false);
                 if (error) {
                   showToast(error);
                   return;
                 }
-                showToast("Event deleted.");
+                showToast("Event cancelled. Attendees will see the update.");
                 router.push("/events");
               }}
               className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
             >
-              {deletingEvent ? "Deleting…" : "Delete Event"}
+              {cancellingEvent ? "Cancelling…" : "Cancel Event"}
             </button>
           </div>
         )}

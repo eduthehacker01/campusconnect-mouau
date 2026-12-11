@@ -4,6 +4,7 @@ import { EventCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getEvents } from "@/lib/data/publicQueries";
+import { EventsBackButton } from "@/components/events/EventsBackButton";
 
 export const metadata = {
   title: "Events",
@@ -17,6 +18,11 @@ const EVENT_CATEGORIES = [
   "Tech Conference",
   "Departmental Event",
   "Fellowship & Faith",
+  "Sports & Recreation",
+  "Career & Networking",
+  "Business & Entrepreneurship",
+  "Seminar & Training",
+  "Workshop",
 ];
 
 export default async function EventsPage({ searchParams }) {
@@ -29,6 +35,7 @@ export default async function EventsPage({ searchParams }) {
 
   return (
     <div className="space-y-6">
+      <EventsBackButton href="/" label="Back" />
       <PageHeader
         eyebrow="Campus & Community Calendar"
         title="Upcoming Events"
@@ -50,6 +57,8 @@ export default async function EventsPage({ searchParams }) {
         categories={EVENT_CATEGORIES}
         searchPlaceholder="Search events, venues, organisers…"
       />
+
+      <p className="text-xs text-slate-400">{events.length} {events.length === 1 ? "event" : "events"} found</p>
 
       {events.length === 0 ? (
         <EmptyState
