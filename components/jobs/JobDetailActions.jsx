@@ -2,12 +2,16 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
+  getApplicationStatusMeta,
   getJobApplicationState,
   submitJobApplication,
 } from "@/lib/data/workflowsClient";
 import { submitSafetyReport } from "@/lib/data/marketplaceClient";
+import { SaveJobButton } from "@/components/jobs/SaveJobButton";
+import { Badge } from "@/components/ui/Badge";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
@@ -15,17 +19,27 @@ import {
   AlertIcon,
   BriefcaseIcon,
   CheckCircleIcon,
+  CloseIcon,
   FlagIcon,
+  UploadIcon,
 } from "@/components/ui/Icons";
 
-export function JobDetailActions({ job }) {
+export function JobDetailActions({
+  job,
+  isClosedOrExpired = false,
+  closedReason = "",
+}) {
+  const searchParams = useSearchParams();
   const { isAuthenticated, user, profile, openAuthPrompt, showToast } =
     useAuthGate();
 
   const [existingApp, setExistingApp] = useState(null);
-  const [applyOpen, setApplyOpen] = useState(false);
+  const [applyOpen, setApplyOpen] = useState(
+    !isClosedOrExpired && searchParams?.get("apply") === "1"
+  );
   const [phone, setPhone] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [cvFile, setCvFile] = useState(null);
   const [coverNote, setCoverNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -47,22 +61,61 @@ export function JobDetailActions({ job }) {
     };
   }, [user?.id, job?.slug]);
 
+  useEffect(() => {
+    if (profile?.phone && !phone) {
+      setPhone(profile.phone);
+    }
+  }, [profile?.phone, phone]);
+
   const handleOpenApply = () => {
+    if (isClosedOrExpired) return;
     if (!isAuthenticated) {
       openAuthPrompt({
         title: `Apply for ${job.title}`,
         message:
           "Join MOUAU Connect to submit your application directly and track its status in your dashboard.",
-        nextUrl: sanitizeNextUrl(jobHref, "/jobs"),
+        nextUrl: sanitizeNextUrl(`${jobHref}?apply=1`, "/jobs"),
       });
       return;
     }
     setApplyOpen((v) => !v);
+    setError("");
+  };
+
+  const handleCvPick = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const extOk = /\.(pdf|doc|docx|png|jpg|jpeg|webp)$/i.test(file.name || "");
+    const mimeOk = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+    ].includes(file.type);
+
+    if (!extOk && !mimeOk) {
+      setError("CV / Resume must be a PDF, DOC, DOCX, JPG, or PNG file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("CV / Resume file must be smaller than 5MB.");
+      return;
+    }
+    setCvFile(file);
+    setError("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (isClosedOrExpired) {
+      setError("This job is closed and is no longer accepting applications.");
+      return;
+    }
     if (!user?.id) return;
 
     setSubmitting(true);
@@ -77,6 +130,7 @@ export function JobDetailActions({ job }) {
       applicantEmail: user.email || "",
       applicantPhone: phone,
       portfolioUrl,
+      cvFile,
       coverNote,
     });
     setSubmitting(false);
@@ -89,6 +143,7 @@ export function JobDetailActions({ job }) {
     setExistingApp(application);
     setApplyOpen(false);
     setCoverNote("");
+    setCvFile(null);
     showToast("Application submitted! Track it in My Job Applications.");
   };
 
@@ -113,14 +168,21 @@ export function JobDetailActions({ job }) {
     showToast(repErr || "Safety report submitted. Thank you.");
   };
 
+  const statusMeta = existingApp ? getApplicationStatusMeta(existingApp.status) : null;
+  const isOwnListing = Boolean(user?.id && job?.employer_id && user.id === job.employer_id);
+
   return (
     <div className="mt-5 space-y-2.5">
       {existingApp ? (
-        <div className="space-y-2.5 rounded-xl border border-brand-500/30 bg-brand-600/10 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-brand-300">
-            <CheckCircleIcon className="h-4 w-4 shrink-0" />
-            <span>Application Submitted</span>
+        <div className="space-y-3 rounded-xl border border-brand-500/30 bg-brand-600/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-brand-300">
+              <CheckCircleIcon className="h-4 w-4 shrink-0" />
+              <span>Application Submitted</span>
+            </div>
+            {statusMeta && <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>}
           </div>
+
           <p className="text-[11px] text-slate-300">
             Applied on{" "}
             {new Date(existingApp.created_at).toLocaleDateString("en-NG", {
@@ -128,11 +190,45 @@ export function JobDetailActions({ job }) {
             })}
             .
           </p>
+
+          {existingApp.employer_note && (
+            <div className="rounded-lg border border-white/[0.08] bg-forest-950/75 p-2.5 text-xs text-slate-200">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-400">
+                Employer Update
+              </p>
+              <p className="mt-1 leading-relaxed">{existingApp.employer_note}</p>
+            </div>
+          )}
+
           <Link
             href="/dashboard/applications"
             className="btn-secondary w-full py-2"
           >
             View in My Applications
+          </Link>
+        </div>
+      ) : isOwnListing ? (
+        <div className="space-y-2.5 rounded-xl border border-brand-500/25 bg-brand-600/10 p-4">
+          <p className="text-xs font-semibold text-white">You posted this job</p>
+          <p className="text-[11px] text-slate-300">
+            Manage edits, close/reopen status, and review applicants from My Job Posts.
+          </p>
+          <Link href="/dashboard/jobs" className="btn-primary w-full py-2.5">
+            Manage in My Job Posts
+          </Link>
+        </div>
+      ) : isClosedOrExpired ? (
+        <div className="space-y-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
+            <AlertIcon className="h-4 w-4 shrink-0" />
+            <span>Applications Closed</span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-slate-300">
+            {closedReason ||
+              "This listing is no longer accepting new applications."}
+          </p>
+          <Link href="/jobs" className="btn-secondary w-full py-2">
+            Browse Open Jobs
           </Link>
         </div>
       ) : (
@@ -146,18 +242,20 @@ export function JobDetailActions({ job }) {
         </button>
       )}
 
-      {applyOpen && !existingApp && (
+      {applyOpen && !existingApp && !isClosedOrExpired && !isOwnListing && (
         <form
           onSubmit={handleSubmit}
-          className="space-y-3 rounded-xl border border-white/[0.1] bg-forest-950/90 p-4"
+          className="pop-in space-y-3 rounded-xl border border-white/[0.1] bg-forest-950/90 p-4"
           noValidate
         >
           <p className="text-xs font-semibold text-white">Quick Application</p>
           <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
+            <label htmlFor="app-phone" className="mb-1 block text-[11px] text-slate-400">
               Phone / WhatsApp (Optional)
             </label>
             <input
+              id="app-phone"
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="e.g. 0803 123 4567"
@@ -165,10 +263,11 @@ export function JobDetailActions({ job }) {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Portfolio / LinkedIn / CV Link (Optional)
+            <label htmlFor="app-portfolio" className="mb-1 block text-[11px] text-slate-400">
+              Portfolio / LinkedIn / Drive Link (Optional)
             </label>
             <input
+              id="app-portfolio"
               type="url"
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}
@@ -176,17 +275,56 @@ export function JobDetailActions({ job }) {
               className={`${INPUT_CLASS} py-2 text-xs`}
             />
           </div>
+
           <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Why are you a great fit? <span className="text-rose-400">*</span>
-            </label>
+            <p className="mb-1 text-[11px] text-slate-400">
+              Attach CV / Resume (Optional · PDF, DOC, DOCX, Image · max 5MB)
+            </p>
+            {cvFile ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-500/30 bg-brand-600/10 px-3 py-2 text-xs">
+                <span className="truncate font-medium text-brand-200">
+                  {cvFile.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCvFile(null)}
+                  aria-label="Remove CV file"
+                  className="shrink-0 rounded p-0.5 text-slate-300 hover:text-white"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-brand-500/50 hover:text-white">
+                <UploadIcon className="h-3.5 w-3.5 text-brand-400" />
+                <span>Upload CV / Document</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
+                  onChange={handleCvPick}
+                  className="sr-only"
+                />
+              </label>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="app-covernote" className="block text-[11px] text-slate-400">
+                Why are you a great fit? <span className="text-rose-400">*</span>
+              </label>
+              <span className="text-[10px] tabular-nums text-slate-500">
+                {coverNote.length}/800
+              </span>
+            </div>
             <textarea
-              rows={3}
+              id="app-covernote"
+              rows={4}
               maxLength={800}
               value={coverNote}
               onChange={(e) => setCoverNote(e.target.value)}
               placeholder="Briefly share your relevant skills, department, or experience…"
-              className={`${INPUT_CLASS} py-2 text-xs`}
+              className={`${INPUT_CLASS} min-h-[115px] resize-y py-2 text-xs leading-relaxed`}
             />
           </div>
 
@@ -209,6 +347,8 @@ export function JobDetailActions({ job }) {
           </button>
         </form>
       )}
+
+      <SaveJobButton item={job} variant="button" />
 
       {isAuthenticated ? (
         <button

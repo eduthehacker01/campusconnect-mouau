@@ -1,437 +1,212 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   fetchOwnJobApplications,
-  withdrawJobApplication,
-  publishJobListing,
   fetchOwnPostedJobs,
-  deletePostedJob,
+  getApplicationStatusMeta,
+  withdrawJobApplication,
 } from "@/lib/data/workflowsClient";
-import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
-import { INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
-import { AlertIcon, BriefcaseIcon, PlusIcon } from "@/components/ui/Icons";
+import { ArrowLeftIcon, BriefcaseIcon } from "@/components/ui/Icons";
 
-const JOB_TYPES = [
-  "Part-time",
-  "Full-time",
-  "Remote",
-  "Freelance",
-  "Temporary",
-  "Internship",
-];
-
-function ApplicationsAndJobsContent() {
+function ApplicationsContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, profile, showToast } = useAuthGate();
+  const { user, showToast } = useAuthGate();
+
+  const wantsPostRedirect = searchParams.get("post") === "1";
 
   const [applications, setApplications] = useState([]);
-  const [postedJobs, setPostedJobs] = useState([]);
+  const [postedCount, setPostedCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [showPostForm, setShowPostForm] = useState(
-    searchParams.get("post") === "1"
-  );
-
-  const [form, setForm] = useState({
-    title: "",
-    employerName: "",
-    jobType: JOB_TYPES[0],
-    campusLocation: USER_LOCATIONS[0],
-    workHours: "Flexible student shifts",
-    salaryText: "",
-    deadline: "",
-    description: "",
-    requirementsText: "",
-  });
-  const [posting, setPosting] = useState(false);
-  const [error, setError] = useState("");
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState(null);
+  const [withdrawingId, setWithdrawingId] = useState(null);
 
   useEffect(() => {
-    if (searchParams.get("post") === "1") setShowPostForm(true);
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (profile?.full_name && !form.employerName) {
-      setForm((p) => ({ ...p, employerName: profile.full_name }));
+    if (wantsPostRedirect) {
+      router.replace("/dashboard/jobs?post=1");
     }
-  }, [profile?.full_name, form.employerName]);
+  }, [wantsPostRedirect, router]);
 
-  useEffect(() => {
-    let mounted = true;
+  const loadApplications = useCallback(async () => {
     if (!user?.id) return;
-    Promise.all([
+    setLoading(true);
+    const [apps, posted] = await Promise.all([
       fetchOwnJobApplications(user.id),
       fetchOwnPostedJobs(user.id),
-    ]).then(([apps, jobs]) => {
-      if (!mounted) return;
-      setApplications(apps);
-      setPostedJobs(jobs);
-      setLoading(false);
-    });
-    return () => {
-      mounted = false;
-    };
+    ]);
+    setApplications(apps);
+    setPostedCount(posted.length);
+    setLoading(false);
   }, [user?.id]);
 
-  const handlePublishJob = async (e) => {
-    e.preventDefault();
-    setError("");
+  useEffect(() => {
+    if (wantsPostRedirect) return;
+    loadApplications();
+  }, [wantsPostRedirect, loadApplications]);
+
+  const stats = useMemo(() => {
+    let shortlistedOrInterview = 0;
+    let hired = 0;
+    for (const app of applications) {
+      const st = String(app.status || "submitted").toLowerCase();
+      if (st === "shortlisted" || st === "interview" || st === "reviewed") {
+        shortlistedOrInterview += 1;
+      } else if (st === "hired") {
+        hired += 1;
+      }
+    }
+    return {
+      total: applications.length,
+      activeProgress: shortlistedOrInterview,
+      hired,
+    };
+  }, [applications]);
+
+  const handleWithdraw = async (applicationId) => {
     if (!user?.id) return;
+    setWithdrawingId(applicationId);
+    const { error } = await withdrawJobApplication(applicationId, user.id);
+    setWithdrawingId(null);
 
-    setPosting(true);
-    const { job, error: pubErr } = await publishJobListing({
-      userId: user.id,
-      employerName: form.employerName,
-      employerVerified: profile?.kyc_status === "approved",
-      title: form.title,
-      jobType: form.jobType,
-      campusLocation: form.campusLocation,
-      workHours: form.workHours,
-      salaryText: form.salaryText,
-      deadline: form.deadline,
-      description: form.description,
-      requirementsText: form.requirementsText,
-    });
-    setPosting(false);
-
-    if (pubErr) {
-      setError(pubErr);
+    if (error) {
+      showToast(error.message || "Could not withdraw application.", "error");
       return;
     }
 
-    setPostedJobs((prev) => [job, ...prev]);
-    setForm({
-      title: "",
-      employerName: profile?.full_name || "",
-      jobType: JOB_TYPES[0],
-      campusLocation: USER_LOCATIONS[0],
-      workHours: "Flexible student shifts",
-      salaryText: "",
-      deadline: "",
-      description: "",
-      requirementsText: "",
-    });
-    setShowPostForm(false);
-    showToast("Job posted live on MOUAU Connect!");
+    setConfirmWithdrawId(null);
+    setApplications((prev) => prev.filter((item) => item.id !== applicationId));
+    showToast("Application withdrawn.", "info");
   };
 
-  const handleDeleteJob = async (jobId) => {
-    if (!user?.id) return;
-    const { error: delErr } = await deletePostedJob(jobId, user.id);
-    if (delErr) {
-      showToast(delErr);
-      return;
-    }
-    setPostedJobs((prev) => prev.filter((j) => j.id !== jobId));
-    showToast("Job listing deleted.");
-  };
-
-  const handleWithdraw = async (appId) => {
-    if (!user?.id) return;
-    const { error: wdErr } = await withdrawJobApplication(appId, user.id);
-    if (wdErr) {
-      showToast(wdErr);
-      return;
-    }
-    setApplications((prev) => prev.filter((a) => a.id !== appId));
-    showToast("Application withdrawn.");
-  };
+  if (wantsPostRedirect) {
+    return (
+      <div className="surface-panel p-6 text-xs text-slate-400">
+        Opening Employer Job Posts…
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-            Work & Internships
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-            Jobs & Applications
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/jobs" className="btn-secondary">
-            Browse Jobs
-          </Link>
-          <button
-            type="button"
-            onClick={() => setShowPostForm((v) => !v)}
-            className="btn-primary"
+          <Link
+            href="/jobs"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-400 transition hover:text-brand-300"
           >
-            <PlusIcon className="h-3.5 w-3.5" />
-            <span>{showPostForm ? "Close Form" : "Post a Job"}</span>
-          </button>
+            <ArrowLeftIcon className="h-3.5 w-3.5" />
+            <span>Back to Jobs</span>
+          </Link>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-400">
+            Job Seeker Workspace
+          </p>
+          <h1 className="mt-1 text-xl font-bold text-white sm:text-2xl">
+            My Job Applications
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Track status updates and employer feedback for jobs you applied to.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard/saved" className="btn-secondary">
+            Saved Jobs
+          </Link>
+          <Link href="/dashboard/jobs" className="btn-secondary">
+            <BriefcaseIcon className="h-3.5 w-3.5" />
+            <span>
+              {postedCount > 0 ? `My Job Posts (${postedCount})` : "Post / Manage Jobs"}
+            </span>
+          </Link>
+          <Link href="/jobs" className="btn-primary">
+            Explore Jobs
+          </Link>
         </div>
       </div>
 
-      {/* Post a Job Form */}
-      {showPostForm && (
-        <form
-          onSubmit={handlePublishJob}
-          className="surface-panel space-y-4 p-6"
-          noValidate
-        >
-          <h2 className="text-sm font-semibold text-white">
-            Publish a Job Opportunity
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Job Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                value={form.title}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, title: e.target.value }))
-                }
-                placeholder="e.g. Part-Time Graphics Designer"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Employer / Business Name <span className="text-rose-400">*</span>
-              </label>
-              <input
-                value={form.employerName}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, employerName: e.target.value }))
-                }
-                placeholder="e.g. Umudike Print Studio"
-                className={INPUT_CLASS}
-              />
-            </div>
+      {/* Compact Stats */}
+      {!loading && applications.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Submitted</p>
+            <p className="mt-0.5 text-lg font-bold text-white">{stats.total}</p>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Job Type
-              </label>
-              <select
-                value={form.jobType}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, jobType: e.target.value }))
-                }
-                className={INPUT_CLASS}
-              >
-                {JOB_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Location
-              </label>
-              <select
-                value={form.campusLocation}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, campusLocation: e.target.value }))
-                }
-                className={INPUT_CLASS}
-              >
-                {USER_LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Compensation
-              </label>
-              <input
-                value={form.salaryText}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, salaryText: e.target.value }))
-                }
-                placeholder="e.g. ₦50,000 / month"
-                className={INPUT_CLASS}
-              />
-            </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">In Progress</p>
+            <p className="mt-0.5 text-lg font-bold text-brand-400">
+              {stats.activeProgress}
+            </p>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Work Hours
-              </label>
-              <input
-                value={form.workHours}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, workHours: e.target.value }))
-                }
-                placeholder="e.g. 15 hrs/week (Flexible)"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Application Deadline
-              </label>
-              <input
-                value={form.deadline}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, deadline: e.target.value }))
-                }
-                placeholder="e.g. 30 Dec 2026"
-                className={INPUT_CLASS}
-              />
-            </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Selected</p>
+            <p className="mt-0.5 text-lg font-bold text-gold-400">{stats.hired}</p>
           </div>
+        </div>
+      )}
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Role Description <span className="text-rose-400">*</span>
-            </label>
-            <textarea
-              rows={3}
-              maxLength={1200}
-              value={form.description}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="Describe the responsibilities, ideal candidate, and how applicants will work…"
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Key Requirements (one per line, optional)
-            </label>
-            <textarea
-              rows={2}
-              value={form.requirementsText}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, requirementsText: e.target.value }))
-              }
-              placeholder={"Good communication skills\nAvailable 3 days a week around MOUAU"}
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          {error && (
+      {/* Applications List */}
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2].map((idx) => (
             <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300"
-            >
-              <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 border-t border-white/[0.06] pt-4">
-            <button
-              type="button"
-              onClick={() => setShowPostForm(false)}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button type="submit" disabled={posting} className="btn-primary px-6">
-              {posting ? "Publishing…" : "Publish Job"}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Jobs You Posted */}
-      {postedJobs.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-white">
-            Jobs You Posted ({postedJobs.length})
-          </h2>
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            {postedJobs.map((job) => (
-              <article key={job.id} className="surface-panel p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="brand">{job.job_type}</Badge>
-                  <span className="text-[11px] text-slate-400">
-                    {job.salary_text}
-                  </span>
-                </div>
-                <Link
-                  href={`/jobs/${job.slug}`}
-                  className="mt-2.5 block text-sm font-semibold text-white transition hover:text-brand-300"
-                >
-                  {job.title}
-                </Link>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {job.employer_name} · {job.campus_location}
-                </p>
-                <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3">
-                  <Link
-                    href={`/jobs/${job.slug}`}
-                    className="btn-secondary px-3 py-1.5"
-                  >
-                    View Live
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteJob(job.id)}
-                    className="btn-danger px-3 py-1.5"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Submitted Applications */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-white">
-          My Job Applications ({applications.length})
-        </h2>
-
-        {loading ? (
-          <div className="surface-panel p-6 text-xs text-slate-400">
-            Loading your job applications…
-          </div>
-        ) : applications.length === 0 ? (
-          <div className="surface-panel p-8 text-center">
-            <BriefcaseIcon className="mx-auto h-6 w-6 text-slate-500" />
-            <p className="mt-2 text-sm font-semibold text-white">
-              No job applications yet
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Explore part-time, remote, and internship roles around MOUAU and
-              Umudike and apply directly through the platform.
-            </p>
-            <Link href="/jobs" className="btn-primary mt-4 inline-flex">
-              Explore Job Opportunities
+              key={idx}
+              className="surface-panel h-36 animate-pulse border-white/[0.06] bg-forest-900/40"
+            />
+          ))}
+        </div>
+      ) : applications.length === 0 ? (
+        <div className="surface-panel p-8 text-center">
+          <p className="text-sm font-semibold text-white">
+            You haven&apos;t applied for any jobs yet
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-xs text-slate-400">
+            Browse verified campus jobs, remote contracts, and internships around
+            Umudike and submit your application directly.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link href="/jobs" className="btn-primary">
+              Browse Open Jobs
+            </Link>
+            <Link href="/dashboard/saved" className="btn-secondary">
+              View Saved Jobs
             </Link>
           </div>
-        ) : (
-          <div className="space-y-3.5">
-            {applications.map((app) => (
-              <article key={app.id} className="surface-panel p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {applications.map((app) => {
+            const statusMeta = getApplicationStatusMeta(app.status);
+            const isConfirming = confirmWithdrawId === app.id;
+            const isBusy = withdrawingId === app.id;
+
+            return (
+              <article key={app.id} className="surface-panel p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="brand">{app.status}</Badge>
-                      <span className="text-[11px] text-slate-500">
+                      <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                      <span className="text-[11px] text-slate-400">
                         Applied{" "}
                         {new Date(app.created_at).toLocaleDateString("en-NG", {
                           dateStyle: "medium",
                         })}
                       </span>
+                      {app.updated_at && app.updated_at !== app.created_at && (
+                        <span className="text-[11px] text-slate-500">
+                          · Updated{" "}
+                          {new Date(app.updated_at).toLocaleDateString("en-NG", {
+                            dateStyle: "medium",
+                          })}
+                        </span>
+                      )}
                     </div>
+
                     <Link
                       href={`/jobs/${app.job_slug}`}
                       className="mt-2 block text-base font-semibold text-white transition hover:text-brand-300"
@@ -443,31 +218,101 @@ function ApplicationsAndJobsContent() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/jobs/${app.job_slug}`}
                       className="btn-secondary px-3 py-1.5"
                     >
                       View Job
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleWithdraw(app.id)}
-                      className="btn-danger px-3 py-1.5"
-                    >
-                      Withdraw
-                    </button>
+                    {!isConfirming ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmWithdrawId(app.id)}
+                        className="btn-danger px-3 py-1.5"
+                      >
+                        Withdraw
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleWithdraw(app.id)}
+                          className="btn-danger px-3 py-1.5"
+                        >
+                          {isBusy ? "Withdrawing…" : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmWithdrawId(null)}
+                          className="btn-secondary px-2.5 py-1.5"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <p className="mt-3 rounded-lg border border-white/[0.06] bg-forest-950/60 p-3 text-xs leading-relaxed text-slate-300">
-                  {app.cover_note}
-                </p>
+                {/* Employer Status Feedback */}
+                {app.employer_note && (
+                  <div className="mt-3 rounded-lg border border-brand-500/25 bg-brand-500/10 p-3 text-xs text-slate-100">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-300">
+                      Update from {app.employer_name}
+                    </p>
+                    <p className="mt-1 leading-relaxed text-slate-200">
+                      {app.employer_note}
+                    </p>
+                  </div>
+                )}
+
+                {/* Submitted Details */}
+                {(app.applicant_phone || app.portfolio_url || app.cv_url) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
+                    {app.applicant_phone && (
+                      <span className="text-slate-400">
+                        Phone: <span className="text-slate-200">{app.applicant_phone}</span>
+                      </span>
+                    )}
+                    {app.cv_url && (
+                      <a
+                        href={app.cv_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-brand-400 underline-offset-2 hover:underline"
+                      >
+                        View Uploaded CV ↗
+                      </a>
+                    )}
+                    {app.portfolio_url && (
+                      <a
+                        href={app.portfolio_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-brand-400 underline-offset-2 hover:underline"
+                      >
+                        Portfolio Link ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {/* Cover Note */}
+                <div className="mt-3 rounded-lg border border-white/[0.06] bg-forest-950/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Your Cover Note
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-300">
+                    {app.cover_note}
+                  </p>
+                </div>
               </article>
-            ))}
-          </div>
-        )}
-      </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -477,11 +322,11 @@ export default function DashboardApplicationsPage() {
     <Suspense
       fallback={
         <div className="surface-panel p-6 text-xs text-slate-400">
-          Loading jobs & applications…
+          Loading your job applications…
         </div>
       }
     >
-      <ApplicationsAndJobsContent />
+      <ApplicationsContent />
     </Suspense>
   );
 }

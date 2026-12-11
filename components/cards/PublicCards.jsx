@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
+import { SaveJobButton } from "@/components/jobs/SaveJobButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
@@ -142,15 +143,17 @@ export function ProductCard({ item }) {
 export function JobCard({ job }) {
   return (
     <article
-      className={`surface-card flex flex-col justify-between p-5 ${
-        job.is_featured ? "border-brand-500/35 bg-[#0d190e]" : ""
+      className={`surface-card flex flex-col justify-between p-5 active:scale-[0.995] ${
+        job.is_featured && !job.is_expired ? "border-brand-500/35 bg-[#0d190e]" : ""
       }`}
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="brand">{job.job_type}</Badge>
-            {job.is_expired ? (
+            {job.is_closed ? (
+              <Badge variant="danger">Closed</Badge>
+            ) : job.is_expired ? (
               <Badge variant="danger">Expired</Badge>
             ) : (
               job.is_featured && <Badge variant="goldSubtle">Featured</Badge>
@@ -206,11 +209,11 @@ export function JobCard({ job }) {
         </Link>
         {job.is_expired ? (
           <span className="inline-flex items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 text-xs font-medium text-slate-500">
-            Closed
+            {job.is_closed ? "Closed" : "Expired"}
           </span>
         ) : (
           <ProtectedActionButton
-            href={`/jobs/${job.slug}`}
+            href={`/jobs/${job.slug}?apply=1`}
             promptTitle="Apply for this job"
             promptMessage="Create a free MOUAU Connect account to apply for jobs directly through the platform."
             className="btn-secondary px-4"
@@ -218,6 +221,7 @@ export function JobCard({ job }) {
             Apply
           </ProtectedActionButton>
         )}
+        <SaveJobButton item={job} variant="icon" />
       </div>
     </article>
   );

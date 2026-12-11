@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
@@ -5,6 +7,7 @@ import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { JobCard } from "@/components/cards/PublicCards";
 import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
+import { AlertIcon, ArrowLeftIcon, CheckCircleIcon } from "@/components/ui/Icons";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -22,20 +25,56 @@ export default async function JobDetailPage({ params }) {
 
   if (!job) notFound();
 
+  const isClosed = Boolean(job.is_closed || job.status === "closed");
+  const isExpired = Boolean(job.is_expired);
+  const closedReason = isClosed
+    ? "The employer has closed this vacancy and is no longer taking new applications."
+    : isExpired
+    ? `The application deadline (${job.deadline}) has passed.`
+    : "";
+
   return (
-    <div className="space-y-8">
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Jobs", href: "/jobs" },
-          { label: job.title },
-        ]}
-      />
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/jobs"
+            aria-label="Back to Jobs"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-brand-400 transition hover:bg-white/[0.08] hover:text-brand-300"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+          </Link>
+          <Breadcrumbs
+            items={[
+              { label: "Home", href: "/" },
+              { label: "Jobs", href: "/jobs" },
+              { label: job.title },
+            ]}
+          />
+        </div>
+      </div>
+
+      {isExpired && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div>
+            <p className="font-semibold text-white">
+              {isClosed ? "This job listing has been closed" : "This job listing has expired"}
+            </p>
+            <p className="mt-0.5 text-slate-300">{closedReason}</p>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
+        <article className="space-y-6 surface-panel p-5 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{job.job_type}</Badge>
+            {isClosed ? (
+              <Badge variant="danger">Closed</Badge>
+            ) : isExpired ? (
+              <Badge variant="danger">Expired</Badge>
+            ) : null}
             <Badge variant="goldSubtle">Deadline: {job.deadline}</Badge>
             <Badge variant="subtle">{job.campus_location}</Badge>
           </div>
@@ -44,10 +83,13 @@ export default async function JobDetailPage({ params }) {
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {job.title}
             </h1>
-            <p className="mt-2 text-sm font-semibold text-slate-300">
-              {job.employer_name}{" "}
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-300">
+              <span>{job.employer_name}</span>
               {job.employer_verified && (
-                <span className="text-emerald-400">✔ Verified Employer</span>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-400">
+                  <CheckCircleIcon className="h-3.5 w-3.5" />
+                  Verified Employer
+                </span>
               )}
             </p>
           </div>
@@ -120,7 +162,13 @@ export default async function JobDetailPage({ params }) {
               {job.campus_location}
             </p>
 
-            <JobDetailActions job={job} />
+            <Suspense fallback={<div className="mt-5 h-24 animate-pulse rounded-xl bg-white/[0.04]" />}>
+              <JobDetailActions
+                job={job}
+                isClosedOrExpired={isExpired}
+                closedReason={closedReason}
+              />
+            </Suspense>
           </div>
         </aside>
       </div>

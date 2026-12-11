@@ -14,11 +14,11 @@ export function PostJobTrigger() {
         title: "Post a Job on MOUAU Connect",
         message:
           "Create a free account to post job openings and connect with candidates around MOUAU, Umudike, and Umuahia.",
-        nextUrl: "/dashboard/applications?post=1",
+        nextUrl: "/dashboard/jobs?post=1",
       });
       return;
     }
-    router.push("/dashboard/applications?post=1");
+    router.push("/dashboard/jobs?post=1");
   };
 
   return (

@@ -18,6 +18,7 @@ import { BookmarkIcon, ShoppingBagIcon } from "@/components/ui/Icons";
 
 const SAVED_FILTERS = [
   { key: "all", label: "All", browseHref: "/marketplace", browseLabel: "Browse Marketplace" },
+  { key: "job", label: "Jobs", browseHref: "/jobs", browseLabel: "Explore Jobs" },
   { key: "product", label: "Products", browseHref: "/marketplace", browseLabel: "Explore Marketplace" },
   { key: "opportunity", label: "Opportunities", browseHref: "/opportunities", browseLabel: "Explore Opportunities" },
   { key: "accommodation", label: "Accommodation", browseHref: "/accommodation", browseLabel: "Explore Accommodation" },
@@ -26,6 +27,7 @@ const SAVED_FILTERS = [
 ];
 
 const TYPE_LABELS = {
+  job: "Job",
   product: "Product",
   opportunity: "Opportunity",
   accommodation: "Accommodation",
