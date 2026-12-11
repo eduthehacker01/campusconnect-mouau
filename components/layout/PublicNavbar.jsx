@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
@@ -23,6 +23,19 @@ export function PublicNavbar() {
   const { isAuthenticated, user, profile, signOut, openAuthPrompt } = useAuthGate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const p = pathname || "/";
+    const isMarketplace = p === "/marketplace" || p.startsWith("/marketplace/");
+    const isAuth = /^\/(login|signup|forgot-password|reset-password|auth\/)/i.test(p);
+    if (!isMarketplace && !isAuth) {
+      const full = `${window.location.pathname}${window.location.search || ""}`;
+      try {
+        window.sessionStorage.setItem("mouau_prev_non_marketplace_url", full);
+      } catch {}
+    }
+  }, [pathname]);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 

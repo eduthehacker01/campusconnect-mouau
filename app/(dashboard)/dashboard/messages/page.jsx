@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { MarketplaceBackButton } from "@/components/marketplace/MarketplaceBackButton";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { usePresence } from "@/components/auth/PresenceProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -47,7 +48,52 @@ import {
   MessageSquareIcon,
   PlusIcon,
   SearchIcon,
+  ShoppingBagIcon,
 } from "@/components/ui/Icons";
+
+function extractConversationProduct(conv, enquiryContext, activePeerUsername) {
+  if (
+    enquiryContext?.itemTitle &&
+    (!enquiryContext.recipientTo ||
+      normalizeUsername(enquiryContext.recipientTo) ===
+        normalizeUsername(conv?.username || ""))
+  ) {
+    return {
+      title: enquiryContext.itemTitle,
+      price: enquiryContext.itemPrice || "",
+      url: enquiryContext.itemUrl || "",
+      fromUrl: true,
+    };
+  }
+  const msgs = conv?.messages || [];
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const body = msgs[i]?.body || "";
+    const match = body.match(
+      /enquiring about "([^"]+)"(?:\s*\((₦[\d,]+)\))? on MOUAU Connect(?:\s*\((\/marketplace\/[a-z0-9-]+)\))?/i
+    );
+    if (match) {
+      return {
+        title: match[1],
+        price: match[2] || "",
+        url: match[3] || "",
+        fromUrl: false,
+      };
+    }
+  }
+  if (
+    enquiryContext?.itemTitle &&
+    activePeerUsername &&
+    normalizeUsername(activePeerUsername) === normalizeUsername(conv?.username || "")
+  ) {
+    return {
+      title: enquiryContext.itemTitle,
+      price: enquiryContext.itemPrice || "",
+      url: enquiryContext.itemUrl || "",
+      fromUrl: true,
+    };
+  }
+  return null;
+}
 
 /* Custom read receipt: closed eye = sent, open eye = recipient has opened it */
 function SeenEye({ read, className = "h-3.5 w-3.5" }) {
@@ -206,7 +252,9 @@ function getPeerKey(msg, currentUserId) {
 }
 
 function MessagesContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const fromParam = sanitizeNextUrl(searchParams.get("from") || "", "");
   const { user, profile, showToast } = useAuthGate();
   const { onlineUsernames } = usePresence();
   const { startCall, phase: callPhase } = useCall();
@@ -251,12 +299,13 @@ function MessagesContent() {
   // Incoming listing/service enquiry context from URL parameters
   const [enquiryContext, setEnquiryContext] = useState(() => {
     const itemTitle = (searchParams.get("itemTitle") || "").trim();
+    const itemPrice = (searchParams.get("itemPrice") || "").trim();
     const rawUrl = (searchParams.get("itemUrl") || "").trim();
     const itemUrl = rawUrl ? sanitizeNextUrl(rawUrl, "") : "";
     const recipientName = (searchParams.get("name") || "").trim();
     const recipientTo = normalizeUsername(searchParams.get("to") || "");
     if (!itemTitle) return null;
-    return { itemTitle, itemUrl, recipientName, recipientTo };
+    return { itemTitle, itemPrice, itemUrl, recipientName, recipientTo };
   });
 
   // New chat inline bar
@@ -357,11 +406,12 @@ function MessagesContent() {
   const inputRef = useRef(null);
   const appliedContextKeyRef = useRef("");
 
-  // Sync incoming URL parameters (to, name, itemTitle, itemUrl) and prefill starter draft once
+  // Sync incoming URL parameters (to, name, itemTitle, itemPrice, itemUrl) and prefill starter draft once
   useEffect(() => {
     const to = normalizeUsername(searchParams.get("to") || "");
     const name = (searchParams.get("name") || "").trim();
     const itemTitle = (searchParams.get("itemTitle") || "").trim();
+    const itemPrice = (searchParams.get("itemPrice") || "").trim();
     const rawUrl = (searchParams.get("itemUrl") || "").trim();
     const itemUrl = rawUrl ? sanitizeNextUrl(rawUrl, "") : "";
 
@@ -372,16 +422,19 @@ function MessagesContent() {
     if (itemTitle) {
       setEnquiryContext({
         itemTitle,
+        itemPrice,
         itemUrl,
         recipientName: name,
         recipientTo: to,
       });
 
-      const contextKey = `${to}|${name}|${itemTitle}|${itemUrl}`;
+      const contextKey = `${to}|${name}|${itemTitle}|${itemPrice}|${itemUrl}`;
       if (appliedContextKeyRef.current !== contextKey) {
         appliedContextKeyRef.current = contextKey;
         const greetingTarget = name || (to ? `@${to}` : "there");
-        const starter = `Hi ${greetingTarget}, I'm enquiring about "${itemTitle}" on MOUAU Connect. Is it still available?`;
+        const pricePart = itemPrice ? ` (${itemPrice})` : "";
+        const urlPart = itemUrl ? ` (${itemUrl})` : "";
+        const starter = `Hi ${greetingTarget}, I'm enquiring about "${itemTitle}"${pricePart} on MOUAU Connect${urlPart}. Is it still available?`;
         setDraft((prev) => (prev.trim() ? prev : starter));
       }
 
@@ -390,6 +443,16 @@ function MessagesContent() {
       }
     }
   }, [searchParams]);
+
+  const handleCloseConversation = () => {
+    setActivePeer(null);
+    if (searchParams.get("to")) {
+      const targetUrl = fromParam
+        ? `/dashboard/messages?from=${encodeURIComponent(fromParam)}`
+        : "/dashboard/messages";
+      router.replace(targetUrl, { scroll: false });
+    }
+  };
 
   // Initial load + 12s background polling (stable; Realtime deferred until DB setup)
   const loadMessages = async () => {
@@ -1464,18 +1527,26 @@ function MessagesContent() {
           activePeer ? "hidden lg:flex" : "flex"
         }`}
       >
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-            MOUAU Messenger
-          </p>
-          <h1 className="mt-0.5 text-xl font-bold tracking-tight text-white sm:text-2xl">
-            Chats
-            {totalUnread > 0 && (
-              <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-600 px-1.5 align-middle text-[11px] font-bold text-white">
-                {totalUnread}
-              </span>
-            )}
-          </h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <MarketplaceBackButton
+            mode="to-marketplace"
+            explicitHref={fromParam}
+            fallbackHref="/marketplace"
+            ariaLabel="Back to Marketplace"
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              MOUAU Messenger
+            </p>
+            <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
+              Chats
+              {totalUnread > 0 && (
+                <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-600 px-1.5 align-middle text-[11px] font-bold text-white">
+                  {totalUnread}
+                </span>
+              )}
+            </h1>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -1794,6 +1865,20 @@ function MessagesContent() {
                               {formatShortTime(conv.lastMessage?.created_at)}
                             </span>
                           </div>
+                          {(() => {
+                            const convProduct = extractConversationProduct(
+                              conv,
+                              enquiryContext,
+                              activePeer?.username
+                            );
+                            if (!convProduct) return null;
+                            return (
+                              <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium text-brand-300">
+                                <ShoppingBagIcon className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{convProduct.title}</span>
+                              </p>
+                            );
+                          })()}
                           <div className="mt-0.5 flex items-center justify-between gap-2">
                             {!conv.isSelf &&
                             typingPeers.has(normalizeUsername(conv.username)) ? (
@@ -1901,9 +1986,10 @@ function MessagesContent() {
                 <div className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setActivePeer(null)}
-                    aria-label="Back to chat list"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
+                    onClick={handleCloseConversation}
+                    aria-label="Back to Marketplace Inbox"
+                    title="Back to Inbox"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-slate-200 transition hover:bg-white/[0.08] hover:text-white active:scale-95"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -2096,37 +2182,53 @@ function MessagesContent() {
               </div>
               )}
 
-              {/* Contextual Listing / Service Enquiry Card */}
-              {enquiryContext && (
-                <div className="flex items-center justify-between gap-3 border-b border-brand-500/25 bg-brand-600/10 px-3.5 py-2.5 text-xs sm:px-4">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-                      Enquiring About
-                    </p>
-                    <p className="truncate font-semibold text-white">
-                      {enquiryContext.itemTitle}
-                    </p>
+              {/* Contextual Listing / Product Association Strip */}
+              {(() => {
+                const activeConvProduct = extractConversationProduct(
+                  currentConversation,
+                  enquiryContext,
+                  activePeer?.username
+                );
+                if (!activeConvProduct) return null;
+                return (
+                  <div className="flex items-center justify-between gap-3 border-b border-brand-500/25 bg-brand-600/10 px-3.5 py-2.5 text-xs sm:px-4">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-600/20 text-brand-300">
+                        <ShoppingBagIcon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+                          {activeConvProduct.fromUrl ? "Enquiring About" : "Associated Listing"}
+                        </p>
+                        <p className="truncate font-semibold text-white">
+                          {activeConvProduct.title}
+                          {activeConvProduct.price ? ` · ${activeConvProduct.price}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {activeConvProduct.url && (
+                        <Link
+                          href={activeConvProduct.url}
+                          className="rounded-lg border border-brand-500/35 bg-forest-950/70 px-2.5 py-1 text-[11px] font-semibold text-brand-300 transition hover:bg-brand-600/20 hover:text-white"
+                        >
+                          View Product
+                        </Link>
+                      )}
+                      {activeConvProduct.fromUrl && enquiryContext && (
+                        <button
+                          type="button"
+                          onClick={() => setEnquiryContext(null)}
+                          aria-label="Dismiss listing context"
+                          className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+                        >
+                          <CloseIcon className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {enquiryContext.itemUrl && (
-                      <Link
-                        href={enquiryContext.itemUrl}
-                        className="rounded-lg border border-brand-500/35 bg-forest-950/70 px-2.5 py-1 text-[11px] font-semibold text-brand-300 transition hover:bg-brand-600/20 hover:text-white"
-                      >
-                        View Listing
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setEnquiryContext(null)}
-                      aria-label="Dismiss listing context"
-                      className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
-                    >
-                      <CloseIcon className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Clean Message History Thread */}
               <div className="relative flex min-h-0 flex-1 flex-col">

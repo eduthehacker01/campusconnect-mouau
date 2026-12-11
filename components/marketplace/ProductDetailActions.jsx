@@ -10,11 +10,11 @@ import {
 } from "@/lib/data/marketplaceClient";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
-import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import {
   BookmarkIcon,
   FlagIcon,
   MessageSquareIcon,
+  ShareIcon,
 } from "@/components/ui/Icons";
 
 const REPORT_REASONS = [
@@ -51,13 +51,28 @@ export function ProductDetailActions({ item }) {
     };
   }, [user?.id, item?.slug]);
 
+  const isOwnListing = Boolean(
+    user?.id && item?.seller_id && user.id === item.seller_id
+  );
+  const isSold = item?.status === "sold";
+
   const handleContactSeller = () => {
-    const targetUsername = item.seller_username || "";
-    const dest = targetUsername
-      ? `/dashboard/messages?to=${encodeURIComponent(
-          targetUsername
-        )}&name=${encodeURIComponent(item.seller_name || "")}`
-      : "/dashboard/messages";
+    if (isOwnListing) {
+      router.push(`/dashboard/products?edit=${encodeURIComponent(item.slug)}`);
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (item.seller_username) params.set("to", item.seller_username);
+    if (item.seller_name) params.set("name", item.seller_name);
+    if (item.title) params.set("itemTitle", item.title);
+    if (item.price_ngn !== undefined && item.price_ngn !== null) {
+      params.set("itemPrice", formatNaira(item.price_ngn));
+    }
+    params.set("itemUrl", itemHref);
+    params.set("from", itemHref);
+
+    const dest = `/dashboard/messages?${params.toString()}`;
 
     if (!isAuthenticated) {
       openAuthPrompt({
@@ -69,6 +84,30 @@ export function ProductDetailActions({ item }) {
       return;
     }
     router.push(dest);
+  };
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    const shareUrl = `${window.location.origin}${itemHref}`;
+    const shareText = `${item.title} (${formatNaira(item.price_ngn)}) on MOUAU Connect`;
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({
+          title: item.title,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("Listing link copied to clipboard!");
+        return;
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+    showToast("Copy link from your address bar to share this listing.");
   };
 
   const handleSaveToggle = async () => {
@@ -122,7 +161,7 @@ export function ProductDetailActions({ item }) {
     setReporting(true);
     const { error } = await submitSafetyReport({
       userId: user.id,
-      targetType: "marketplace_listing",
+      targetType: "marketplace",
       targetId: item.slug || item.id,
       reason,
       details,
@@ -142,44 +181,53 @@ export function ProductDetailActions({ item }) {
     <div className="mt-5 space-y-2.5">
       <button
         type="button"
+        disabled={isSold && !isOwnListing}
         onClick={handleContactSeller}
-        className="btn-primary w-full py-2.5 text-sm"
+        className="btn-primary w-full py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-55"
       >
         <MessageSquareIcon className="h-4 w-4" />
-        <span>Contact Seller</span>
+        <span>
+          {isOwnListing
+            ? "Manage Your Listing"
+            : isSold
+            ? "Item Marked as Sold"
+            : "Contact Seller"}
+        </span>
       </button>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={handleSaveToggle}
+          disabled={saving}
+          className="btn-secondary w-full"
+        >
+          <BookmarkIcon
+            className={`h-3.5 w-3.5 ${
+              saved ? "fill-brand-400 text-brand-400" : ""
+            }`}
+          />
+          <span>{saved ? "Saved" : "Save Listing"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleShare}
+          className="btn-secondary w-full"
+        >
+          <ShareIcon className="h-3.5 w-3.5" />
+          <span>Share</span>
+        </button>
+      </div>
 
       <button
         type="button"
-        onClick={handleSaveToggle}
-        disabled={saving}
-        className="btn-secondary w-full"
+        onClick={handleReportClick}
+        className="btn-danger w-full"
       >
-        <BookmarkIcon
-          className={`h-3.5 w-3.5 ${
-            saved ? "fill-brand-400 text-brand-400" : ""
-          }`}
-        />
-        <span>{saved ? "Saved in Wishlist" : "Save Product"}</span>
+        <FlagIcon className="h-3.5 w-3.5" />
+        <span>Report Listing</span>
       </button>
-
-      {isAuthenticated ? (
-        <button
-          type="button"
-          onClick={handleReportClick}
-          className="btn-danger w-full"
-        >
-          <FlagIcon className="h-3.5 w-3.5" />
-          <span>Report Listing</span>
-        </button>
-      ) : (
-        <ReportListingButton
-          targetType="marketplace"
-          targetId={item.slug || item.id}
-          targetTitle={item.title}
-          label="Report Listing"
-        />
-      )}
 
       {reportOpen && (
         <form

@@ -6,6 +6,7 @@ import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { ProductMediaGallery } from "@/components/marketplace/ProductMediaGallery";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
+import { MarketplaceBackButton } from "@/components/marketplace/MarketplaceBackButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SellerReviewsSection } from "@/components/marketplace/SellerReviewsSection";
 import { extractProductMedia } from "@/lib/constants/marketplace";
@@ -19,6 +20,8 @@ import {
   MapPinIcon,
 } from "@/components/ui/Icons";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { item } = await getMarketplaceBySlug(slug);
@@ -31,7 +34,7 @@ export async function generateMetadata({ params }) {
 
 export default async function ProductDetailPage({ params }) {
   const { slug } = await params;
-  const { item, related } = await getMarketplaceBySlug(slug);
+  const { item, related, sellerListings = [] } = await getMarketplaceBySlug(slug);
 
   if (!item) notFound();
 
@@ -39,18 +42,28 @@ export default async function ProductDetailPage({ params }) {
   const { images, videoUrl } = extractProductMedia(item);
 
   return (
-    <div className="space-y-8">
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Marketplace", href: "/marketplace" },
-          { label: item.title },
-        ]}
-      />
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <MarketplaceBackButton
+          mode="to-marketplace"
+          fallbackHref="/marketplace"
+          ariaLabel="Back to Marketplace"
+          label="Back to Marketplace"
+        />
+        <div className="hidden min-w-0 sm:block">
+          <Breadcrumbs
+            items={[
+              { label: "Home", href: "/" },
+              { label: "Marketplace", href: "/marketplace" },
+              { label: item.title },
+            ]}
+          />
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Product Information */}
-        <article className="surface-panel space-y-6 overflow-hidden p-6 sm:p-8 lg:col-span-8">
+        <article className="surface-panel space-y-6 overflow-hidden p-4 sm:p-6 lg:col-span-8 lg:p-8">
           <ProductMediaGallery
             title={item.title}
             category={item.category}
@@ -62,6 +75,7 @@ export default async function ProductDetailPage({ params }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{item.category}</Badge>
             <Badge variant="subtle">Condition: {item.condition}</Badge>
+            {item.status === "sold" && <Badge variant="gold">Sold</Badge>}
             <Badge variant="subtle">
               <MapPinIcon className="h-3 w-3" />
               {item.campus_location}
@@ -69,7 +83,7 @@ export default async function ProductDetailPage({ params }) {
           </div>
 
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="break-words text-xl font-bold tracking-tight text-white sm:text-3xl">
               {item.title}
             </h1>
             <p className="mt-3 text-2xl font-bold tabular-nums text-white sm:text-3xl">
@@ -81,7 +95,7 @@ export default async function ProductDetailPage({ params }) {
             <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
               Product Description
             </h2>
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-300">
               {item.description}
             </p>
           </div>
@@ -94,15 +108,23 @@ export default async function ProductDetailPage({ params }) {
 
         {/* Sticky Seller & Action Sidebar */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="surface-panel p-6">
+          <div className="surface-panel p-5 sm:p-6">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Seller Information
             </h2>
 
             <div className="mt-4 flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
-                {initials(item.seller_name)}
-              </div>
+              {item.seller_avatar_url ? (
+                <img
+                  src={item.seller_avatar_url}
+                  alt={item.seller_name}
+                  className="h-12 w-12 shrink-0 rounded-xl border border-white/15 object-cover"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-sm font-bold text-brand-300">
+                  {initials(item.seller_name)}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 font-semibold text-white">
                   <span className="truncate">{item.seller_name}</span>
@@ -113,15 +135,24 @@ export default async function ProductDetailPage({ params }) {
                     />
                   )}
                 </p>
+                {item.seller_verified && (
+                  <p className="mt-0.5 text-[11px] font-medium text-brand-400">
+                    Verified Seller
+                  </p>
+                )}
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-                  <MapPinIcon className="h-3 w-3 text-slate-500" />
-                  <span>{item.campus_location}</span>
+                  <MapPinIcon className="h-3 w-3 shrink-0 text-slate-500" />
+                  <span className="truncate">{item.campus_location}</span>
                 </p>
               </div>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <SellerStarRating count={sellerReviews.length} />
+              {sellerReviews.length > 0 ? (
+                <SellerStarRating count={sellerReviews.length} />
+              ) : (
+                <p className="text-xs text-slate-400">No ratings yet</p>
+              )}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -137,7 +168,9 @@ export default async function ProductDetailPage({ params }) {
                 href="#seller-reviews"
                 className="inline-block text-xs font-medium text-amber-300 transition hover:text-amber-200 hover:underline"
               >
-                Give / read seller reviews →
+                {sellerReviews.length > 0
+                  ? "Give / read seller reviews →"
+                  : "Leave first review →"}
               </a>
             </div>
 
@@ -147,6 +180,20 @@ export default async function ProductDetailPage({ params }) {
       </div>
 
       <SellerReviewsSection item={item} initialReviews={sellerReviews} />
+
+      {/* Other Listings from Seller */}
+      {sellerListings.length > 0 && (
+        <section>
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-white">
+            More from {item.seller_name}
+          </h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {sellerListings.map((listing) => (
+              <ProductCard key={listing.id} item={listing} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Related Products */}
       {related.length > 0 && (

@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { LOCATIONS } from "@/lib/constants/locations";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PublishProductTrigger } from "@/components/marketplace/PublishProductTrigger";
 import { MarketplaceGridCard } from "@/components/marketplace/MarketplaceGridCard";
 import {
+  MarketplaceBackButton,
+  rememberMarketplaceUrl,
+} from "@/components/marketplace/MarketplaceBackButton";
+import {
+  AlertIcon,
   BookmarkIcon,
   CheckCircleIcon,
   ChevronDownIcon,
@@ -128,6 +134,7 @@ const STAR_OPTIONS = [
 
 export function MarketplaceBrowser({
   products = [],
+  loadError = null,
   referenceNowMs = 0,
   categories = [],
   conditions = [],
@@ -144,6 +151,8 @@ export function MarketplaceBrowser({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { isAuthenticated, openAuthPrompt } = useAuthGate();
+  const [isPending, startTransition] = useTransition();
 
   const [q, setQ] = useState(initialQ);
   const [location, setLocation] = useState(initialLocation);
@@ -154,6 +163,13 @@ export function MarketplaceBrowser({
   const [verifiedOnly, setVerifiedOnly] = useState(initialVerifiedOnly);
   const [sort, setSort] = useState(initialSort);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const invalidPriceRange =
+    minPrice !== "" &&
+    maxPrice !== "" &&
+    !Number.isNaN(Number(minPrice)) &&
+    !Number.isNaN(Number(maxPrice)) &&
+    Number(minPrice) > Number(maxPrice);
 
   useEffect(() => {
     setQ(initialQ);
@@ -175,6 +191,43 @@ export function MarketplaceBrowser({
     initialVerifiedOnly,
     initialSort,
   ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    rememberMarketplaceUrl(`${window.location.pathname}${window.location.search || ""}`);
+  }, [
+    initialQ,
+    initialLocation,
+    initialCategory,
+    initialCondition,
+    initialMinPrice,
+    initialMaxPrice,
+    initialMinStars,
+    initialVerifiedOnly,
+    initialSort,
+  ]);
+
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMobileFiltersOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileFiltersOpen]);
+
+  const handleProtectedNav = (href, promptTitle, promptMessage) => {
+    const safeHref = sanitizeNextUrl(href, "/marketplace");
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        title: promptTitle,
+        message: promptMessage,
+        nextUrl: safeHref,
+      });
+      return;
+    }
+    router.push(safeHref);
+  };
 
   const buildUrl = (overrides = {}) => {
     const next = {
@@ -222,8 +275,25 @@ export function MarketplaceBrowser({
   };
 
   const applyFilters = (overrides = {}, { closeMobile = false } = {}) => {
-    router.push(buildUrl(overrides), { scroll: false });
+    const nextMin =
+      overrides.minPrice !== undefined ? overrides.minPrice : minPrice;
+    const nextMax =
+      overrides.maxPrice !== undefined ? overrides.maxPrice : maxPrice;
+    if (
+      nextMin !== "" &&
+      nextMax !== "" &&
+      !Number.isNaN(Number(nextMin)) &&
+      !Number.isNaN(Number(nextMax)) &&
+      Number(nextMin) > Number(nextMax)
+    ) {
+      return;
+    }
+    const targetUrl = buildUrl(overrides);
+    rememberMarketplaceUrl(targetUrl);
     if (closeMobile) setMobileFiltersOpen(false);
+    startTransition(() => {
+      router.push(targetUrl, { scroll: false });
+    });
   };
 
   const handleSearchSubmit = (e) => {
@@ -241,7 +311,10 @@ export function MarketplaceBrowser({
     setVerifiedOnly(false);
     setSort("newest");
     setMobileFiltersOpen(false);
-    router.push(pathname, { scroll: false });
+    rememberMarketplaceUrl(pathname);
+    startTransition(() => {
+      router.push(pathname, { scroll: false });
+    });
   };
 
   const advancedFilterCount =
@@ -356,16 +429,22 @@ export function MarketplaceBrowser({
           {/* Sidebar Header + Search */}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-white">
-                Marketplace
-              </h1>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <MarketplaceBackButton
+                  mode="marketplace-home"
+                  ariaLabel="Back to previous page"
+                />
+                <h1 className="truncate text-xl font-bold tracking-tight text-white">
+                  Marketplace
+                </h1>
+              </div>
               {hasAnyFilter && (
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="text-xs font-medium text-brand-400 hover:text-brand-300"
+                  className="shrink-0 text-xs font-medium text-brand-400 hover:text-brand-300"
                 >
-                  Reset all
+                  Clear all
                 </button>
               )}
             </div>
@@ -419,35 +498,56 @@ export function MarketplaceBrowser({
               <span>Browse all</span>
             </button>
 
-            <Link
-              href="/dashboard/messages"
-              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/messages?from=marketplace",
+                  "Marketplace Inbox",
+                  "Sign in to message sellers, reply to buyers, and manage your Marketplace enquiries."
+                )
+              }
+              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-slate-200">
                 <MessageSquareIcon className="h-4 w-4" />
               </span>
               <span>Inbox</span>
-            </Link>
+            </button>
 
-            <Link
-              href="/dashboard/saved"
-              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/saved?from=marketplace",
+                  "Buying · Saved Products",
+                  "Sign in to view and manage your saved Marketplace wishlist items."
+                )
+              }
+              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-slate-200">
                 <BookmarkIcon className="h-4 w-4" />
               </span>
               <span>Buying · Saved</span>
-            </Link>
+            </button>
 
-            <Link
-              href="/dashboard/products"
-              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/products?from=marketplace",
+                  "Selling · My Listings",
+                  "Sign in to publish items, manage photos, edit prices, or mark products as sold."
+                )
+              }
+              className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-slate-200">
                 <WrenchIcon className="h-4 w-4" />
               </span>
               <span>Selling · My Listings</span>
-            </Link>
+            </button>
 
             <div className="pt-2">
               <PublishProductTrigger
@@ -552,6 +652,11 @@ export function MarketplaceBrowser({
                   className={`${INPUT_CLASS} py-2 text-xs`}
                 />
               </div>
+              {invalidPriceRange && (
+                <p className="mt-1.5 text-[11px] font-medium text-rose-300">
+                  Min price cannot be greater than Max price.
+                </p>
+              )}
             </div>
 
             {/* Condition */}
@@ -652,10 +757,11 @@ export function MarketplaceBrowser({
 
             <button
               type="button"
+              disabled={invalidPriceRange || isPending}
               onClick={() => applyFilters({ q, minPrice, maxPrice, verifiedOnly })}
-              className="btn-primary w-full py-2"
+              className="btn-primary w-full py-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Apply Filters
+              {isPending ? "Applying…" : "Apply Filters"}
             </button>
           </div>
 
@@ -703,32 +809,67 @@ export function MarketplaceBrowser({
 
       {/* ================= RIGHT MAIN FEED + MOBILE HEADER ================= */}
       <section className="min-w-0 flex-1 space-y-4">
-        {/* Mobile-only Header & Facebook-style Action Strip */}
+        {/* Mobile-only Header & App Action Strip */}
         <div className="space-y-3 lg:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Marketplace
-            </h1>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard/saved"
-                aria-label="Saved items"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] hover:text-white"
-              >
-                <BookmarkIcon className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/dashboard/messages"
-                aria-label="Marketplace inbox"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] hover:text-white"
-              >
-                <MessageSquareIcon className="h-4 w-4" />
-              </Link>
-              <PublishProductTrigger
-                label="Sell"
-                className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/15 hover:bg-brand-500"
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <MarketplaceBackButton
+                mode="marketplace-home"
+                ariaLabel="Back to previous page"
               />
+              <h1 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
+                Marketplace
+              </h1>
             </div>
+            <PublishProductTrigger
+              label="Sell"
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/15 hover:bg-brand-500 active:scale-95"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/saved?from=marketplace",
+                  "Buying · Saved Products",
+                  "Sign in to view and manage your saved Marketplace wishlist items."
+                )
+              }
+              className="flex min-h-[38px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] active:scale-95"
+            >
+              <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+              <span className="truncate">Saved</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/products?from=marketplace",
+                  "Selling · My Listings",
+                  "Sign in to publish items, manage photos, edit prices, or mark products as sold."
+                )
+              }
+              className="flex min-h-[38px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] active:scale-95"
+            >
+              <WrenchIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+              <span className="truncate">My Listings</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleProtectedNav(
+                  "/dashboard/messages?from=marketplace",
+                  "Marketplace Inbox",
+                  "Sign in to message sellers, reply to buyers, and manage your Marketplace enquiries."
+                )
+              }
+              className="flex min-h-[38px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] active:scale-95"
+            >
+              <MessageSquareIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+              <span className="truncate">Inbox</span>
+            </button>
           </div>
 
           {/* Mobile Search + Filter Toggle */}
@@ -805,182 +946,266 @@ export function MarketplaceBrowser({
             })}
           </div>
 
-          {/* Mobile Expandable Filter Panel */}
+          {/* Mobile Filter Bottom Sheet Drawer */}
           {mobileFiltersOpen && (
-            <div className="pop-in space-y-3 rounded-2xl border border-white/[0.1] bg-forest-900/95 p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="mobile-mp-location"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Location
-                  </label>
-                  <select
-                    id="mobile-mp-location"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    {LOCATIONS.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="mobile-mp-condition"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Condition
-                  </label>
-                  <select
-                    id="mobile-mp-condition"
-                    value={condition}
-                    onChange={(e) => setCondition(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    {conditions.map((cond) => (
-                      <option key={cond} value={cond}>
-                        {cond === "All" ? "Any Condition" : cond}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="mobile-mp-stars"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Seller Rating
-                  </label>
-                  <select
-                    id="mobile-mp-stars"
-                    value={minStars}
-                    onChange={(e) => setMinStars(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    {STAR_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="mobile-mp-sort"
-                    className="mb-1 block text-xs font-medium text-slate-300"
-                  >
-                    Sort by
-                  </label>
-                  <select
-                    id="mobile-mp-sort"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    {sortOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
-                    Price Range (₦)
-                  </span>
-                  <div className="mb-2 flex flex-wrap gap-1.5">
-                    {PRICE_PRESETS.map((preset) => {
-                      const active =
-                        String(minPrice || "") === preset.min &&
-                        String(maxPrice || "") === preset.max;
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => {
-                            setMinPrice(preset.min);
-                            setMaxPrice(preset.max);
-                          }}
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                            active
-                              ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
-                              : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:text-white"
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
+            <div
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs lg:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Marketplace Filters"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setMobileFiltersOpen(false);
+              }}
+            >
+              <div className="pop-in flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-white/[0.12] bg-forest-900 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-white">Filters &amp; Sort</h2>
+                    {advancedFilterCount > 0 && (
+                      <span className="rounded-full bg-brand-600/25 px-2 py-0.5 text-[11px] font-semibold text-brand-300">
+                        {advancedFilterCount} active
+                      </span>
+                    )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      min="0"
-                      value={minPrice}
-                      onChange={(e) => setMinPrice(e.target.value)}
-                      placeholder="Min ₦"
-                      aria-label="Minimum price"
-                      className={INPUT_CLASS}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      value={maxPrice}
-                      onChange={(e) => setMaxPrice(e.target.value)}
-                      placeholder="Max ₦"
-                      aria-label="Maximum price"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    aria-label="Close filters"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-slate-300 hover:text-white"
+                  >
+                    <CloseIcon className="h-4 w-4" />
+                  </button>
                 </div>
 
-                <label className="sm:col-span-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-slate-200">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <CheckCircleIcon className="h-4 w-4 text-brand-400" />
-                    Verified Sellers Only
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={verifiedOnly}
-                    onChange={(e) => setVerifiedOnly(e.target.checked)}
-                    className="h-4 w-4 accent-brand-500"
-                  />
-                </label>
-              </div>
+                <div className="grid grid-cols-1 gap-3 overflow-y-auto px-4 py-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="mobile-mp-location"
+                      className="mb-1 block text-xs font-medium text-slate-300"
+                    >
+                      Location
+                    </label>
+                    <select
+                      id="mobile-mp-location"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className={INPUT_CLASS}
+                    >
+                      {LOCATIONS.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] pt-3">
-                {hasAnyFilter && (
+                  <div>
+                    <label
+                      htmlFor="mobile-mp-condition"
+                      className="mb-1 block text-xs font-medium text-slate-300"
+                    >
+                      Condition
+                    </label>
+                    <select
+                      id="mobile-mp-condition"
+                      value={condition}
+                      onChange={(e) => setCondition(e.target.value)}
+                      className={INPUT_CLASS}
+                    >
+                      {conditions.map((cond) => (
+                        <option key={cond} value={cond}>
+                          {cond === "All" ? "Any Condition" : cond}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="mobile-mp-stars"
+                      className="mb-1 block text-xs font-medium text-slate-300"
+                    >
+                      Seller Rating
+                    </label>
+                    <select
+                      id="mobile-mp-stars"
+                      value={minStars}
+                      onChange={(e) => setMinStars(e.target.value)}
+                      className={INPUT_CLASS}
+                    >
+                      {STAR_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="mobile-mp-sort"
+                      className="mb-1 block text-xs font-medium text-slate-300"
+                    >
+                      Sort by
+                    </label>
+                    <select
+                      id="mobile-mp-sort"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                      className={INPUT_CLASS}
+                    >
+                      {sortOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <span className="mb-1 block text-xs font-medium text-slate-300">
+                      Price Range (₦)
+                    </span>
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {PRICE_PRESETS.map((preset) => {
+                        const active =
+                          String(minPrice || "") === preset.min &&
+                          String(maxPrice || "") === preset.max;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              setMinPrice(preset.min);
+                              setMaxPrice(preset.max);
+                            }}
+                            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                              active
+                                ? "border-brand-500/50 bg-brand-600/20 text-brand-300"
+                                : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:text-white"
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        value={minPrice}
+                        onChange={(e) => setMinPrice(e.target.value)}
+                        placeholder="Min ₦"
+                        aria-label="Minimum price"
+                        className={INPUT_CLASS}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        value={maxPrice}
+                        onChange={(e) => setMaxPrice(e.target.value)}
+                        placeholder="Max ₦"
+                        aria-label="Maximum price"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    {invalidPriceRange && (
+                      <p className="mt-1.5 text-[11px] font-medium text-rose-300">
+                        Min price cannot be greater than Max price.
+                      </p>
+                    )}
+                  </div>
+
+                  <label className="sm:col-span-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-slate-200">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <CheckCircleIcon className="h-4 w-4 text-brand-400" />
+                      Verified Sellers Only
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={verifiedOnly}
+                      onChange={(e) => setVerifiedOnly(e.target.checked)}
+                      className="h-4 w-4 accent-brand-500"
+                    />
+                  </label>
+                </div>
+
+                <div
+                  className="flex items-center justify-between gap-2 border-t border-white/[0.08] bg-forest-950/90 px-4 py-3"
+                  style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+                >
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="btn-ghost"
+                    className="btn-ghost min-h-[40px]"
                   >
                     Clear All
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyFilters(
-                      { q, location, condition, minPrice, maxPrice, minStars, verifiedOnly, sort },
-                      { closeMobile: true }
-                    )
-                  }
-                  className="btn-primary"
-                >
-                  Apply Filters
-                </button>
+                  <button
+                    type="button"
+                    disabled={invalidPriceRange || isPending}
+                    onClick={() =>
+                      applyFilters(
+                        { q, location, condition, minPrice, maxPrice, minStars, verifiedOnly, sort },
+                        { closeMobile: true }
+                      )
+                    }
+                    className="btn-primary min-h-[40px] px-6 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isPending ? "Applying…" : "Apply Filters"}
+                  </button>
+                </div>
               </div>
             </div>
+          )}
+        </div>
+
+        {/* Load Error Banner */}
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <span className="inline-flex items-center gap-2">
+              <AlertIcon className="h-4 w-4 shrink-0" />
+              <span>{loadError}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => router.refresh()}
+              className="rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-500/25"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
+
+        {/* Matching Product Count & Clear All Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-slate-300">
+            <span className="font-semibold tabular-nums text-white">
+              {products.length} {products.length === 1 ? "product" : "products"}
+            </span>
+            {hasAnyFilter && (
+              <span className="text-slate-400">matching your filters</span>
+            )}
+            {isPending && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-brand-400">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-400 border-t-transparent" />
+                Updating…
+              </span>
+            )}
+          </div>
+          {hasAnyFilter && (
+            <button
+              type="button"
+              onClick={resetAll}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-400 transition hover:text-brand-300"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+              <span>Clear all filters</span>
+            </button>
           )}
         </div>
 

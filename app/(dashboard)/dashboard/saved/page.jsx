@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { fetchSavedItems, toggleSavedItem } from "@/lib/data/marketplaceClient";
+import { MarketplaceBackButton } from "@/components/marketplace/MarketplaceBackButton";
+import {
+  fetchProductsBySlugs,
+  fetchSavedItems,
+  toggleSavedItem,
+} from "@/lib/data/marketplaceClient";
+import { extractProductMedia } from "@/lib/constants/marketplace";
+import { sanitizeNextUrl } from "@/lib/utils/auth";
+import { formatNaira } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
-import { BookmarkIcon } from "@/components/ui/Icons";
+import { BookmarkIcon, ShoppingBagIcon } from "@/components/ui/Icons";
 
 const SAVED_FILTERS = [
   { key: "all", label: "All", browseHref: "/marketplace", browseLabel: "Browse Marketplace" },
@@ -29,19 +38,45 @@ function normalizeSavedType(rawType) {
   return String(rawType || "product").trim().toLowerCase();
 }
 
-export default function DashboardSavedPage() {
+function DashboardSavedContent() {
+  const searchParams = useSearchParams();
   const { user, showToast } = useAuthGate();
+
+  const fromParam = sanitizeNextUrl(searchParams.get("from") || "", "");
+  const initialFilter =
+    fromParam === "/marketplace" || searchParams.get("type") === "product"
+      ? "product"
+      : "all";
+
   const [items, setItems] = useState([]);
+  const [productMap, setProductMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("all");
+  const [activeFilter, setActiveFilter] = useState(initialFilter);
 
   useEffect(() => {
     let mounted = true;
-    if (!user?.id) return;
-    fetchSavedItems(user.id).then((rows) => {
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    fetchSavedItems(user.id).then(async (rows) => {
       if (!mounted) return;
       setItems(rows);
-      setLoading(false);
+      const productSlugs = rows
+        .filter((r) => normalizeSavedType(r.item_type) === "product")
+        .map((r) => r.item_slug)
+        .filter(Boolean);
+      if (productSlugs.length > 0) {
+        const products = await fetchProductsBySlugs(productSlugs);
+        if (mounted) {
+          const map = {};
+          for (const p of products) {
+            if (p?.slug) map[p.slug] = p;
+          }
+          setProductMap(map);
+        }
+      }
+      if (mounted) setLoading(false);
     });
     return () => {
       mounted = false;
@@ -90,15 +125,23 @@ export default function DashboardSavedPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-            Wishlist &amp; Bookmarks
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-            My Saved Items
-          </h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <MarketplaceBackButton
+            mode="to-marketplace"
+            explicitHref={fromParam}
+            fallbackHref="/marketplace"
+            ariaLabel="Back to Marketplace"
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              Buying &amp; Wishlist
+            </p>
+            <h1 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
+              My Saved Items
+            </h1>
+          </div>
         </div>
-        <Link href={activeFilterMeta.browseHref} className="btn-secondary">
+        <Link href={activeFilterMeta.browseHref} className="btn-secondary min-h-[38px]">
           {activeFilterMeta.browseLabel}
         </Link>
       </div>
@@ -169,33 +212,73 @@ export default function DashboardSavedPage() {
           {filteredItems.map((item) => {
             const typeKey = normalizeSavedType(item.item_type);
             const typeLabel = TYPE_LABELS[typeKey] || item.item_type;
+            const liveProduct =
+              typeKey === "product" ? productMap[item.item_slug] : null;
+            const { coverImage } = liveProduct
+              ? extractProductMedia(liveProduct)
+              : { coverImage: null };
+            const isSold = liveProduct?.status === "sold";
+            const displayTitle = liveProduct?.title || item.item_title;
+            const displayPrice =
+              liveProduct?.price_ngn !== undefined && liveProduct?.price_ngn !== null
+                ? formatNaira(liveProduct.price_ngn)
+                : item.item_price_text;
+
             return (
               <div
                 key={item.id}
-                className="surface-panel flex items-center justify-between gap-3 p-4"
+                className="surface-panel flex items-center justify-between gap-3 p-3.5 sm:p-4"
               >
-                <div className="min-w-0">
-                  <Badge variant="subtle">{typeLabel}</Badge>
-                  <Link
-                    href={item.item_href}
-                    className="mt-2 block truncate text-sm font-semibold text-white transition hover:text-brand-300"
-                  >
-                    {item.item_title}
-                  </Link>
-                  {item.item_price_text && (
-                    <p className="mt-0.5 text-xs font-semibold tabular-nums text-brand-400">
-                      {item.item_price_text}
-                    </p>
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {typeKey === "product" && (
+                    <Link
+                      href={item.item_href}
+                      className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-forest-950"
+                    >
+                      {coverImage ? (
+                        <img
+                          src={coverImage}
+                          alt={displayTitle}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <ShoppingBagIcon className="h-5 w-5 text-brand-400" />
+                      )}
+                    </Link>
                   )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="subtle">{typeLabel}</Badge>
+                      {isSold && <Badge variant="gold">Sold</Badge>}
+                    </div>
+                    <Link
+                      href={item.item_href}
+                      className="mt-1.5 block truncate text-sm font-semibold text-white transition hover:text-brand-300"
+                    >
+                      {displayTitle}
+                    </Link>
+                    {displayPrice && (
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-brand-400">
+                        {displayPrice}
+                      </p>
+                    )}
+                    {liveProduct && (
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {liveProduct.condition} · {liveProduct.campus_location}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+
+                <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                   <Link href={item.item_href} className="btn-secondary px-3 py-1.5">
                     Open
                   </Link>
                   <button
                     type="button"
                     onClick={() => handleRemove(item)}
-                    className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
+                    className="min-h-[32px] px-1 text-[11px] font-medium text-slate-400 transition hover:text-rose-400"
                   >
                     Remove
                   </button>
@@ -208,3 +291,18 @@ export default function DashboardSavedPage() {
     </div>
   );
 }
+
+export default function DashboardSavedPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="surface-panel p-6 text-xs text-slate-400">
+          Loading saved items…
+        </div>
+      }
+    >
+      <DashboardSavedContent />
+    </Suspense>
+  );
+}
+

@@ -1,6 +1,8 @@
 import { MarketplaceBrowser } from "@/components/marketplace/MarketplaceBrowser";
 import { MARKETPLACE_BROWSE_CATEGORIES } from "@/lib/constants/marketplace";
-import { getMarketplaceListings } from "@/lib/data/publicQueries";
+import { getMarketplaceListingsSafe } from "@/lib/data/publicQueries";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Marketplace",
@@ -30,7 +32,7 @@ export default async function MarketplacePage({ searchParams }) {
   const verifiedOnly = sp.verified === "1" || sp.verified === "true";
   const sort = typeof sp.sort === "string" ? sp.sort : "newest";
 
-  const products = await getMarketplaceListings({
+  const { products, error } = await getMarketplaceListingsSafe({
     q,
     category,
     location,
@@ -45,6 +47,7 @@ export default async function MarketplacePage({ searchParams }) {
   return (
     <MarketplaceBrowser
       products={products}
+      loadError={error}
       referenceNowMs={Date.now()}
       categories={MARKETPLACE_BROWSE_CATEGORIES}
       conditions={MARKETPLACE_CONDITIONS}
