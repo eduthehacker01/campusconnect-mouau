@@ -771,12 +771,16 @@ function PublishHubContent() {
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
                 Event Description <span className="text-rose-400">*</span>
               </label>
+              <p className="mb-2 text-xs leading-relaxed text-slate-400">
+                Explain what the event is about, who should attend, and what people can expect. Include useful details such as activities, requirements, or what to bring.
+              </p>
               <textarea
                 required
+                minLength={10}
                 rows={3}
                 value={eventForm.description}
                 onChange={(e) => setEventForm((p) => ({ ...p, description: e.target.value }))}
-                placeholder="Share what attendees should expect…"
+                placeholder="Example: A networking evening for MOUAU students interested in technology, with short talks, introductions, and time to meet other builders. Open to students from every department."
                 className={INPUT_CLASS}
               />
             </div>
