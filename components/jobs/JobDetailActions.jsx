@@ -37,6 +37,7 @@ export function JobDetailActions({
   const [applyOpen, setApplyOpen] = useState(
     !isClosedOrExpired && searchParams?.get("apply") === "1"
   );
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [cvFile, setCvFile] = useState(null);
@@ -60,6 +61,12 @@ export function JobDetailActions({
       mounted = false;
     };
   }, [user?.id, job?.slug]);
+
+  useEffect(() => {
+    if (user?.email && !email) {
+      setEmail(user.email);
+    }
+  }, [user?.email, email]);
 
   useEffect(() => {
     if (profile?.phone && !phone) {
@@ -118,8 +125,14 @@ export function JobDetailActions({
     }
     if (!user?.id) return;
 
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid Gmail or email address to receive status updates.");
+      return;
+    }
+
     setSubmitting(true);
-    const { application, error: appErr } = await submitJobApplication({
+    const { application, email: emailResult, error: appErr } = await submitJobApplication({
       userId: user.id,
       jobSlug: job.slug,
       jobTitle: job.title,
@@ -127,7 +140,7 @@ export function JobDetailActions({
       campusLocation: job.campus_location,
       applicantName:
         profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member",
-      applicantEmail: user.email || "",
+      applicantEmail: cleanEmail,
       applicantPhone: phone,
       portfolioUrl,
       cvFile,
@@ -144,7 +157,11 @@ export function JobDetailActions({
     setApplyOpen(false);
     setCoverNote("");
     setCvFile(null);
-    showToast("Application submitted! Track it in My Job Applications.");
+    showToast(
+      emailResult?.sent
+        ? `Application submitted! Confirmation sent to ${cleanEmail}.`
+        : "Application submitted! Track updates in My Job Applications."
+    );
   };
 
   const handleReport = async () => {
@@ -249,6 +266,23 @@ export function JobDetailActions({
           noValidate
         >
           <p className="text-xs font-semibold text-white">Quick Application</p>
+          <div>
+            <label htmlFor="app-email" className="mb-1 block text-[11px] text-slate-400">
+              Email / Gmail for Updates <span className="text-rose-400">*</span>
+            </label>
+            <input
+              id="app-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="e.g. yourname@gmail.com"
+              className={`${INPUT_CLASS} py-2 text-xs`}
+            />
+            <p className="mt-1 text-[10px] text-slate-500">
+              You&apos;ll receive in-app and email updates here if shortlisted, selected/hired, or not selected.
+            </p>
+          </div>
           <div>
             <label htmlFor="app-phone" className="mb-1 block text-[11px] text-slate-400">
               Phone / WhatsApp (Optional)
