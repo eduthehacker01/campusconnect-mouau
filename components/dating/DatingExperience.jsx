@@ -63,10 +63,23 @@ function DatingTopBar({
   onSelectProfile,
   onSelectDiscover,
   onOpenUpgrade,
+  showBack,
+  onBack,
 }) {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-xl">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
+        {showBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back within Dating"
+            title="Back within Dating"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-slate-200 transition hover:border-rose-400/40 hover:text-white"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onSelectDiscover}
@@ -454,6 +467,12 @@ export function DatingExperience() {
   const [likesSubTab, setLikesSubTab] = useState("liked-you"); // liked-you | you-liked | matches
   const [editing, setEditing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [previousTab, setPreviousTab] = useState("discover");
+
+  const selectTab = (nextTab) => {
+    if (nextTab !== tab) setPreviousTab(tab);
+    setTab(nextTab);
+  };
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -942,6 +961,11 @@ export function DatingExperience() {
         likesLeft={likesLeft}
         paidUntil={state?.paidUntil}
         activeTab={tab}
+        showBack={isAuthenticated && Boolean(state?.profile) && !activeChat && (tab !== "discover" || editing)}
+        onBack={() => {
+          if (editing) { setEditing(false); return; }
+          setTab(previousTab === tab ? "discover" : previousTab);
+        }}
         onSelectProfile={() => {
           setActiveChat(null);
           setEditing(false);
@@ -962,7 +986,7 @@ export function DatingExperience() {
       {showBottomDock && (
         <DatingBottomDock
           activeTab={tab}
-          onSelect={setTab}
+          onSelect={selectTab}
           incomingLikesCount={state.incomingLikesCount || 0}
           viewsCount={state.viewsCount || 0}
           unreadChatCount={state.unreadChatCount || 0}
