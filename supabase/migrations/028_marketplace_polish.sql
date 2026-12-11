@@ -12,10 +12,10 @@ create policy "Public read published marketplace"
   on public.marketplace_listings for select
   using (status in ('published', 'sold'));
 
--- 3. Prevent duplicate safety reports from the same authenticated user on the same target
+-- 3. Prevent duplicate Marketplace listing reports from the same authenticated user on the same target
 create unique index if not exists reports_unique_user_target_idx
   on public.reports (reporter_id, target_type, target_id)
-  where reporter_id is not null;
+  where reporter_id is not null and target_type in ('marketplace', 'marketplace_listing');
 
 drop policy if exists "Users view own reports" on public.reports;
 create policy "Users view own reports"
