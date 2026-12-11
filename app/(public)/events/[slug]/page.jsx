@@ -6,6 +6,7 @@ import { EventDetailActions } from "@/components/events/EventDetailActions";
 import { getEventBySlug } from "@/lib/data/publicQueries";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
+import { formatEventDateTime, formatEventEntryFee, safeExternalUrl } from "@/lib/utils/events";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -83,7 +84,8 @@ export default async function EventDetailPage({ params }) {
           <div className="space-y-5 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="gold">{event.category}</Badge>
-              <Badge variant="verified">{/^free(?:\b|\s*\()/i.test(event.entry_fee || "") ? "FREE" : `Entry: ${event.entry_fee}`}</Badge>
+              {event.status === "cancelled" ? <Badge variant="subtle">Cancelled</Badge> : event.is_past ? <Badge variant="subtle">Completed</Badge> : <Badge variant="verified">Upcoming</Badge>}
+              <Badge variant="verified">{/^free(?:\b|\s*\()/i.test(event.entry_fee || "") ? formatEventEntryFee(event.entry_fee) : `Entry: ${formatEventEntryFee(event.entry_fee)}`}</Badge>
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -93,7 +95,7 @@ export default async function EventDetailPage({ params }) {
             <div className="grid gap-3 rounded-2xl border border-white/[0.08] bg-forest-950/75 p-4 sm:grid-cols-2 text-xs">
               <div>
                 <p className="text-brand-300/70">Date & Time</p>
-                <p className="mt-1 font-bold text-white">{event.date_label}</p>
+                  <p className="mt-1 font-bold text-white">{formatEventDateTime(event.starts_at, event.ends_at)}</p>
               </div>
               <div>
                 <p className="text-brand-300/70">Venue</p>
@@ -104,7 +106,7 @@ export default async function EventDetailPage({ params }) {
               <div>
                 <p className="text-brand-300/70">Entry Fee</p>
                 <p className="mt-1 font-extrabold text-gold-400">
-                  {/^free(?:\b|\s*\()/i.test(event.entry_fee || "") ? "FREE" : event.entry_fee || "Not specified"}
+                  {formatEventEntryFee(event.entry_fee)}
                 </p>
               </div>
               <div>
@@ -112,6 +114,14 @@ export default async function EventDetailPage({ params }) {
                 <p className="mt-1 font-bold text-white">{event.organiser_name}</p>
               </div>
             </div>
+
+            {(event.directions || event.registration_instructions || event.registration_url) && (
+              <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
+                {event.directions && <div><h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">Directions</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{event.directions}</p></div>}
+                {event.registration_instructions && <div><h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">Registration</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{event.registration_instructions}</p></div>}
+                {safeExternalUrl(event.registration_url) && <a href={safeExternalUrl(event.registration_url)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-500">Register for this event</a>}
+              </div>
+            )}
 
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">

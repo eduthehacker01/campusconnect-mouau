@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon } from "@/components/ui/Icons";
 
-export function EventsBackButton({ href = "/events", label = "Back" }) {
+export function EventsBackButton({ href = "/events", label = "Back", allowAnyInternal = false }) {
   const router = useRouter();
   return (
     <button
@@ -12,7 +12,10 @@ export function EventsBackButton({ href = "/events", label = "Back" }) {
         const referrer = document.referrer;
         try {
           const previous = new URL(referrer);
-          if (previous.origin === window.location.origin && previous.pathname.startsWith("/events")) return router.back();
+          const validPrevious = previous.origin === window.location.origin && (
+            allowAnyInternal ? previous.pathname !== window.location.pathname : previous.pathname === "/events"
+          );
+          if (validPrevious) return router.back();
         } catch {}
         router.push(href);
       }}

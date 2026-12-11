@@ -10,6 +10,8 @@ export function EventRsvpButton({ event }) {
   const { isAuthenticated, user, openAuthPrompt, showToast } = useAuthGate();
   const [rsvpStatus, setRsvpStatus] = useState(null);
   const [extraGoing, setExtraGoing] = useState(0);
+  const [extraInterested, setExtraInterested] = useState(0);
+  const [countsLoaded, setCountsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -19,6 +21,8 @@ export function EventRsvpButton({ event }) {
       if (!mounted) return;
       setRsvpStatus(res.status);
       setExtraGoing(res.extraGoing || 0);
+      setExtraInterested(res.extraInterested || 0);
+      setCountsLoaded(true);
     });
     return () => {
       mounted = false;
@@ -60,6 +64,7 @@ export function EventRsvpButton({ event }) {
       if (nextStatus === "going") n += 1;
       return n;
     });
+    if (prev === "interested") setExtraInterested((count) => Math.max(0, count - 1));
 
     if (nextStatus === "going") showToast("You're marked as Going!");
     else showToast("RSVP removed.");
@@ -69,14 +74,15 @@ export function EventRsvpButton({ event }) {
   const isGoing = rsvpStatus === "going";
 
   return (
+    <div className="min-w-0 flex-1">
     <button
       type="button"
       onClick={handleClick}
       disabled={busy}
       className={
         isGoing
-          ? "btn-secondary border-brand-500/50 bg-brand-600/20 px-3.5 text-brand-300"
-          : "btn-secondary px-3.5"
+          ? "btn-secondary w-full border-brand-500/50 bg-brand-600/20 px-3.5 text-brand-300"
+          : "btn-secondary w-full px-3.5"
       }
     >
       {isGoing ? (
@@ -85,8 +91,10 @@ export function EventRsvpButton({ event }) {
         <BellIcon className="h-3.5 w-3.5 text-brand-400" />
       )}
       <span>
-        {isGoing ? `Going (${goingTotal})` : `I'm Going (${goingTotal})`}
+        {isGoing ? `Going${countsLoaded ? ` (${goingTotal})` : ""}` : `I'm Going${countsLoaded ? ` (${goingTotal})` : ""}`}
       </span>
     </button>
+    <p className="mt-1 text-center text-[10px] text-slate-500">{countsLoaded ? `${extraInterested} interested · ${goingTotal} going` : "Loading attendance…"}</p>
+    </div>
   );
 }

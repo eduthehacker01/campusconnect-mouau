@@ -26,6 +26,7 @@ export function EventDetailActions({ event }) {
   const [rsvpStatus, setRsvpStatus] = useState(null); // null | 'going' | 'interested'
   const [extraGoing, setExtraGoing] = useState(0);
   const [extraInterested, setExtraInterested] = useState(0);
+  const [countsLoaded, setCountsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const eventHref = `/events/${event.slug}`;
@@ -38,6 +39,7 @@ export function EventDetailActions({ event }) {
       setRsvpStatus(res.status);
       setExtraGoing(res.extraGoing);
       setExtraInterested(res.extraInterested);
+      setCountsLoaded(true);
     });
     if (!event?.organiser_username && event?.organiser_id) {
       const supabase = getSupabaseBrowserClient();
@@ -110,10 +112,17 @@ export function EventDetailActions({ event }) {
 
   return (
     <div>
-      <p className="mt-2 text-xs font-medium text-brand-400">
-        {interestedTotal} Interested · {goingTotal} Going
-      </p>
-
+      {event.status === "cancelled" && (
+        <div role="status" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm font-semibold text-rose-200">This event has been cancelled.</div>
+      )}
+      {event.status === "published" && !event.is_past && (
+        <p className="mt-2 text-xs font-medium text-brand-400">{countsLoaded ? `${interestedTotal} Interested · ${goingTotal} Going` : "Loading attendance…"}</p>
+      )}
+      {event.status === "published" && event.is_past && (
+        <div role="status" className="rounded-xl border border-white/[0.1] bg-white/[0.04] p-3 text-sm font-semibold text-slate-300">This event has ended. RSVPs are closed.</div>
+      )}
+      {event.status !== "cancelled" && !event.is_past && (
+      <>
       <div className="mt-5 space-y-2.5">
         <button
           type="button"
@@ -132,8 +141,8 @@ export function EventDetailActions({ event }) {
           )}
           <span>
             {rsvpStatus === "going"
-              ? `Going (${goingTotal})`
-              : `I'm Going (${goingTotal})`}
+              ? `Going${countsLoaded ? ` (${goingTotal})` : ""}`
+              : `I'm Going${countsLoaded ? ` (${goingTotal})` : ""}`}
           </span>
         </button>
 
@@ -156,8 +165,8 @@ export function EventDetailActions({ event }) {
           />
           <span>
             {rsvpStatus === "interested"
-              ? `Interested (${interestedTotal})`
-              : `I'm Interested (${interestedTotal})`}
+              ? `Interested${countsLoaded ? ` (${interestedTotal})` : ""}`
+              : `I'm Interested${countsLoaded ? ` (${interestedTotal})` : ""}`}
           </span>
         </button>
 
@@ -228,6 +237,8 @@ export function EventDetailActions({ event }) {
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

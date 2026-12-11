@@ -5,6 +5,7 @@ import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
 import { SaveJobButton } from "@/components/jobs/SaveJobButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
+import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
 import { formatNaira, initials } from "@/lib/utils/format";
@@ -274,11 +275,12 @@ export function EventCard({ event }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <Badge variant="brand">{event.category}</Badge>
-              {event.is_past && <Badge variant="subtle">Past Event</Badge>}
+              {event.is_cancelled && <Badge variant="subtle">Cancelled</Badge>}
+              {event.is_past && !event.is_cancelled && <Badge variant="subtle">Completed</Badge>}
               {event.is_sample && <Badge variant="subtle">Sample</Badge>}
             </div>
             <span className="text-xs font-semibold text-brand-300">
-              {event.entry_fee}
+              {formatEventEntryFee(event.entry_fee)}
             </span>
           </div>
 
@@ -301,6 +303,10 @@ export function EventCard({ event }) {
             </p>
           </div>
 
+          {event.organiser_name && (
+            <p className="mt-2 text-[11px] text-slate-400">Organised by <span className="font-medium text-slate-300">{event.organiser_name}</span></p>
+          )}
+
           <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
             {event.description}
           </p>
@@ -312,7 +318,7 @@ export function EventCard({ event }) {
           <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
             Event Details
           </Link>
-          {!event.is_past && <EventRsvpButton event={event} />}
+          {!event.is_past && !event.is_cancelled && <EventRsvpButton event={event} />}
         </div>
         <EventOwnerControls event={event} />
       </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { fetchOwnEventRsvps, setEventRsvp } from "@/lib/data/workflowsClient";
+import { fetchOwnEventRsvps, getEventRsvpState, setEventRsvp } from "@/lib/data/workflowsClient";
 import {
   deleteEventListing,
   fetchPublishedEventsByUser,
@@ -11,11 +11,13 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { CalendarIcon } from "@/components/ui/Icons";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
+import { formatEventDateTime, formatEventEntryFee } from "@/lib/utils/events";
 
 export default function DashboardEventsPage() {
   const { user, showToast } = useAuthGate();
   const [rsvps, setRsvps] = useState([]);
   const [publishedEvents, setPublishedEvents] = useState([]);
+  const [attendance, setAttendance] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,6 +31,8 @@ export default function DashboardEventsPage() {
       setRsvps(rsvpRows);
       setPublishedEvents(pubRows);
       setLoading(false);
+      Promise.all(pubRows.map(async (event) => [event.slug, await getEventRsvpState(user.id, event.slug)]))
+        .then((rows) => { if (mounted) setAttendance(Object.fromEntries(rows)); });
     });
     return () => {
       mounted = false;
@@ -103,7 +107,10 @@ export default function DashboardEventsPage() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="brand">{ev.category}</Badge>
-                    <span className="text-[11px] text-slate-400">{ev.entry_fee}</span>
+                    <div className="flex items-center gap-2">
+                      {ev.status === "cancelled" ? <Badge variant="subtle">Cancelled</Badge> : new Date(ev.ends_at || ev.starts_at) <= new Date() ? <Badge variant="subtle">Completed</Badge> : <Badge variant="verified">Published</Badge>}
+                      <span className="text-[11px] text-slate-400">{formatEventEntryFee(ev.entry_fee)}</span>
+                    </div>
                   </div>
                   <Link
                     href={`/events/${ev.slug}`}
@@ -112,8 +119,11 @@ export default function DashboardEventsPage() {
                     {ev.title}
                   </Link>
                   {ev.date_label && (
-                    <p className="mt-1 text-xs text-slate-300">{ev.date_label}</p>
+                    <p className="mt-1 text-xs text-slate-300">{formatEventDateTime(ev.starts_at, ev.ends_at)}</p>
                   )}
+                  <p className="mt-2 text-[11px] text-slate-400">
+                    {attendance[ev.slug] ? `${attendance[ev.slug].extraGoing} Going · ${attendance[ev.slug].extraInterested} Interested` : "Loading attendance…"}
+                  </p>
                   <p className="mt-0.5 text-xs text-slate-400">
                     {ev.venue} · {ev.campus_location}
                   </p>

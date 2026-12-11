@@ -22,6 +22,7 @@ import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const TABS = [
   { key: "event", label: "Event" },
@@ -32,7 +33,10 @@ const TABS = [
 
 const EVENT_CATS = [
   "Social & Awards",
+  "Social & Entertainment",
+  "Parties & Celebrations",
   "Tech Conference",
+  "Tech & Innovation",
   "Departmental Event",
   "Fellowship & Faith",
   "Sports & Recreation",
@@ -40,9 +44,12 @@ const EVENT_CATS = [
   "Business & Entrepreneurship",
   "Seminar & Training",
   "Workshop",
+  "Scholarships & Opportunities",
+  "Community Events",
   "Other",
 ];
 const MAX_EVENT_VIDEOS = 4;
+const MAX_EVENT_PHOTOS = 8;
 const SERVICE_CATS = [
   "Website Development",
   "Laundry",
@@ -57,6 +64,17 @@ const ACCOM_TYPES = [
   "Shared Apartment",
   "Roommate Needed",
 ];
+
+function toLagosLocalDateTime(isoValue) {
+  if (!isoValue) return "";
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date).reduce((acc, part) => { acc[part.type] = part.value; return acc; }, {});
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
 
 function PublishHubContent() {
   const searchParams = useSearchParams();
@@ -76,12 +94,17 @@ function PublishHubContent() {
     category: EVENT_CATS[0],
     customCategory: "",
     startsAt: "",
+    endsAt: "",
     dateLabel: "",
     venue: "",
     campusLocation: "",
+    directions: "",
     entryFee: "Free",
     description: "",
+    registrationInstructions: "",
+    registrationUrl: "",
   });
+  const [eventDraftRestored, setEventDraftRestored] = useState(false);
   const [eventMedia, setEventMedia] = useState([]); // [{ id, file?, url?, existing?, kind: 'image'|'video', previewUrl }]
   const [editingEventId, setEditingEventId] = useState(null);
   const eventMediaInputRef = useRef(null);
@@ -122,6 +145,21 @@ function PublishHubContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    if (searchParams.get("edit")) { setEventDraftRestored(true); return; }
+    try {
+      const saved = sessionStorage.getItem(`mouau-event-draft-${user.id}`);
+      if (saved) setEventForm((current) => ({ ...current, ...JSON.parse(saved) }));
+    } catch {}
+    setEventDraftRestored(true);
+  }, [user?.id, searchParams]);
+
+  useEffect(() => {
+    if (!eventDraftRestored || !user?.id || searchParams.get("edit")) return;
+    try { sessionStorage.setItem(`mouau-event-draft-${user.id}`, JSON.stringify(eventForm)); } catch {}
+  }, [eventDraftRestored, eventForm, user?.id, searchParams]);
+
+  useEffect(() => {
     const editSlug = searchParams.get("edit");
     if (!editSlug || !user?.id) return;
     let active = true;
@@ -130,31 +168,20 @@ function PublishHubContent() {
       setActiveTab("event");
       setEditingEventId(ev.id);
       const isPresetCat = EVENT_CATS.slice(0, -1).includes(ev.category);
-      let formattedStart = "";
-      if (ev.starts_at) {
-        const d = new Date(ev.starts_at);
-        if (!Number.isNaN(d.getTime())) {
-          const parts = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Africa/Lagos",
-            year: "numeric", month: "2-digit", day: "2-digit",
-            hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-          }).formatToParts(d).reduce((acc, part) => {
-            acc[part.type] = part.value;
-            return acc;
-          }, {});
-          formattedStart = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
-        }
-      }
       setEventForm({
         title: ev.title || "",
         category: isPresetCat ? ev.category : "Other",
         customCategory: isPresetCat ? "" : ev.category || "",
-        startsAt: formattedStart,
+        startsAt: toLagosLocalDateTime(ev.starts_at),
+        endsAt: toLagosLocalDateTime(ev.ends_at),
         dateLabel: ev.date_label || "",
         venue: ev.venue || "",
         campusLocation: ev.campus_location || "",
+        directions: ev.directions || "",
         entryFee: ev.entry_fee || "Free",
         description: ev.description || "",
+        registrationInstructions: ev.registration_instructions || "",
+        registrationUrl: ev.registration_url || "",
       });
       const existingList = Array.isArray(ev.media_urls) && ev.media_urls.length > 0
         ? ev.media_urls
@@ -188,13 +215,37 @@ function PublishHubContent() {
     if (files.length === 0) return;
 
     const currentVideos = eventMedia.filter((m) => m.kind === "video").length;
+    const currentPhotos = eventMedia.filter((m) => m.kind === "image").length;
     let addedVideos = 0;
+    let addedPhotos = 0;
     const accepted = [];
 
     for (const file of files) {
       const isVideo = file.type.startsWith("video/");
       const isImage = file.type.startsWith("image/");
-      if (!isVideo && !isImage) continue;
+      if (!isVideo && !isImage) {
+        setError("Choose JPG, PNG, WebP, MP4, or WebM event media.");
+        continue;
+      }
+      if (isImage && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setError("Event photos must be JPG, PNG, or WebP images.");
+        continue;
+      }
+      if (isVideo && !["video/mp4", "video/webm"].includes(file.type)) {
+        setError("Event videos must be MP4 or WebM files.");
+        continue;
+      }
+      if (isImage) {
+        if (currentPhotos + addedPhotos >= MAX_EVENT_PHOTOS) {
+          setError(`You can upload a maximum of ${MAX_EVENT_PHOTOS} event photos.`);
+          continue;
+        }
+      }
+      if (file.size > (isVideo ? 25 : 8) * 1024 * 1024) {
+        setError(`Each event ${isVideo ? "video" : "photo"} must be ${isVideo ? "25" : "8"}MB or smaller.`);
+        continue;
+      }
+      if (isImage) addedPhotos += 1;
       if (isVideo) {
         if (currentVideos + addedVideos >= MAX_EVENT_VIDEOS) {
           setError(`You can upload a maximum of ${MAX_EVENT_VIDEOS} videos per event.`);
@@ -228,6 +279,35 @@ function PublishHubContent() {
 
   const payListingFeeIfRequired = async (feeNgn, label) => {
     if (planStatus.isFreePromoActive) return { ok: true };
+    const verifyEventPayment = async (reference) => {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return { ok: false, error: "Please log in again to verify your payment.", status: 401 };
+      const response = await fetch("/api/events/verify-publish-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ reference }),
+      });
+      const result = await response.json();
+      return { ok: response.ok && result.ok, error: result.error, status: response.status, code: result.code };
+    };
+    if (label === "event") {
+      const pendingRef = sessionStorage.getItem(`mouau-pending-event-payment-${user.id}`);
+      if (pendingRef) {
+        try {
+          const priorResult = await verifyEventPayment(pendingRef);
+          if (priorResult.ok) {
+            sessionStorage.removeItem(`mouau-pending-event-payment-${user.id}`);
+            return { ok: true };
+          }
+          if (priorResult.code === "payment_failed") sessionStorage.removeItem(`mouau-pending-event-payment-${user.id}`);
+          else return { ok: false, error: priorResult.error || "Retry verification with the same transaction reference." };
+        } catch {
+          return { ok: false, error: "Payment status could not be checked. Retry before starting another payment." };
+        }
+      }
+    }
     const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
     if (!publicKey) {
       return {
@@ -245,16 +325,34 @@ function PublishHubContent() {
         document.head.appendChild(s);
       });
     }
+    const reference = `CC-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    if (label === "event") sessionStorage.setItem(`mouau-pending-event-payment-${user.id}`, reference);
     return new Promise((resolve) => {
+      let callbackStarted = false;
       const handler = window.PaystackPop.setup({
         key: publicKey,
         email: user?.email || "member@mouauconnect.com",
         amount: feeNgn * 100,
         currency: "NGN",
-        ref: `CC-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        metadata: { listing_type: label },
-        callback: () => resolve({ ok: true }),
-        onClose: () => resolve({ ok: false, error: "Payment cancelled." }),
+        ref: reference,
+        metadata: { listing_type: label, user_id: user?.id },
+        callback: async (response) => {
+          callbackStarted = true;
+          if (label !== "event") return resolve({ ok: true });
+          try {
+            const result = await verifyEventPayment(response?.reference || reference);
+            if (result.ok) sessionStorage.removeItem(`mouau-pending-event-payment-${user.id}`);
+            resolve(result.ok
+              ? { ok: true }
+              : { ok: false, error: result.error || "Payment verification failed. Retry with the same transaction reference." });
+          } catch {
+            resolve({ ok: false, error: "Could not verify the payment. Retry verification before making another payment." });
+          }
+        },
+        onClose: () => {
+          if (label === "event" && !callbackStarted) sessionStorage.removeItem(`mouau-pending-event-payment-${user.id}`);
+          resolve({ ok: false, error: "Payment cancelled." });
+        },
       });
       handler.openIframe();
     });
@@ -262,6 +360,7 @@ function PublishHubContent() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError("");
     setPublishedLink(null);
     if (!user?.id) return;
@@ -271,22 +370,45 @@ function PublishHubContent() {
       return;
     }
 
+    if (activeTab === "event") {
+      const start = new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(eventForm.startsAt) ? `${eventForm.startsAt}:00+01:00` : eventForm.startsAt);
+      const end = eventForm.endsAt ? new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(eventForm.endsAt) ? `${eventForm.endsAt}:00+01:00` : eventForm.endsAt) : null;
+      const fee = eventForm.entryFee.trim();
+      const feeAmounts = fee.match(/[\d,]+(?:\.\d{1,2})?/g) || [];
+      if (eventForm.title.trim().length < 3) return setError("Enter an event title with at least 3 characters.");
+      if (!eventForm.category.trim()) return setError("Select an event category.");
+      if (eventForm.description.trim().length < 10) return setError("Add an event description with at least 10 characters.");
+      if (!eventForm.venue.trim()) return setError("Enter the event venue.");
+      if (!eventForm.campusLocation.trim()) return setError("Enter the town or general location.");
+      if (!/^free(?:\b|\s*\()/i.test(fee) && (!feeAmounts.length || !feeAmounts.some((amount) => Number(amount.replaceAll(",", "")) > 0))) return setError("Enter a valid entry fee or enter Free.");
+      if (!eventForm.startsAt || Number.isNaN(start.getTime())) return setError("Enter a valid start date and time.");
+      if (start.getTime() < Date.now() - 60_000) return setError("The event start must be in the future.");
+      if (end && (Number.isNaN(end.getTime()) || end <= start)) return setError("The event end must be after the start.");
+      if (eventForm.registrationUrl.trim()) {
+        try { const url = new URL(eventForm.registrationUrl); if (!["http:", "https:"].includes(url.protocol)) throw new Error(); }
+        catch { return setError("Enter a valid registration link beginning with http:// or https://."); }
+      }
+    }
+
+    setSubmitting(true);
+
     if (!editingEventId && (activeTab === "event" || activeTab === "accommodation")) {
       const feeNgn =
         activeTab === "event" ? EVENT_PUBLISH_FEE_NGN : ACCOMMODATION_PUBLISH_FEE_NGN;
       try {
         const payRes = await payListingFeeIfRequired(feeNgn, activeTab);
         if (!payRes.ok) {
+          setSubmitting(false);
           setError(payRes.error || "Payment is required to publish.");
           return;
         }
       } catch (err) {
+        setSubmitting(false);
         setError(err?.message || "Payment failed.");
         return;
       }
     }
 
-    setSubmitting(true);
     let result = { item: null, error: "Unsupported type" };
     let href = "/";
 
@@ -372,10 +494,14 @@ function PublishHubContent() {
         title: "",
         customCategory: "",
         startsAt: "",
+        endsAt: "",
         dateLabel: "",
         venue: "",
         campusLocation: "",
+        directions: "",
         description: "",
+        registrationInstructions: "",
+        registrationUrl: "",
       }));
     } else if (activeTab === "service") {
       setServiceForm((p) => ({ ...p, title: "", priceText: "", description: "" }));
@@ -388,7 +514,7 @@ function PublishHubContent() {
 
   return (
     <div className="space-y-6">
-      {activeTab === "event" && <EventsBackButton href="/events" label={editingEventId ? "Back to My Events" : "Back to Events"} />}
+      {activeTab === "event" && <EventsBackButton href={editingEventId ? "/dashboard/events" : "/events"} label={editingEventId ? "Back to My Events" : "Back to Events"} />}
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
           Community Publishing
@@ -482,6 +608,7 @@ function PublishHubContent() {
                   Event Title <span className="text-rose-400">*</span>
                 </label>
                 <input
+                  required
                   value={eventForm.title}
                   onChange={(e) => setEventForm((p) => ({ ...p, title: e.target.value }))}
                   placeholder="e.g. MOUAU Tech & Builders Meetup"
@@ -493,6 +620,7 @@ function PublishHubContent() {
                   Category
                 </label>
                 <select
+                  required
                   value={eventForm.category}
                   onChange={(e) => setEventForm((p) => ({ ...p, category: e.target.value }))}
                   className={INPUT_CLASS}
@@ -539,24 +667,25 @@ function PublishHubContent() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
+                <label htmlFor="event-ends-at" className="mb-1.5 block text-xs font-medium text-slate-300">End Date &amp; Time (Optional)</label>
+                <input id="event-ends-at" type="datetime-local" value={eventForm.endsAt} onChange={(e) => setEventForm((p) => ({ ...p, endsAt: e.target.value }))} className={INPUT_CLASS} />
+                <p className="mt-1 text-[11px] text-slate-500">For events with a known finish time, including multi-day events.</p>
+              </div>
+              <div>
+                <label htmlFor="event-entry-fee" className="mb-1.5 block text-xs font-medium text-slate-300">Entry Fee</label>
+                <input id="event-entry-fee" required value={eventForm.entryFee} onChange={(e) => setEventForm((p) => ({ ...p, entryFee: e.target.value }))} placeholder="Free or ₦5,000 (Regular) / ₦15,000 (VIP)" className={INPUT_CLASS} />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
                   Venue <span className="text-rose-400">*</span>
                 </label>
-                <input
+                  <input
+                  required
                   value={eventForm.venue}
                   onChange={(e) => setEventForm((p) => ({ ...p, venue: e.target.value }))}
                   placeholder="e.g. Anyim Pius Auditorium"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Entry Fee
-                </label>
-                <input
-                  value={eventForm.entryFee}
-                  onChange={(e) => setEventForm((p) => ({ ...p, entryFee: e.target.value }))}
-                  placeholder="Free or ₦1,500"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -566,12 +695,17 @@ function PublishHubContent() {
                 Location
               </label>
               <input
+                required
                 type="text"
                 value={eventForm.campusLocation}
                 onChange={(e) => setEventForm((p) => ({ ...p, campusLocation: e.target.value }))}
                 placeholder="Type event location (e.g. MOUAU Main Gate, Umudike)"
                 className={INPUT_CLASS}
               />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">Directions (Optional)</label>
+              <input value={eventForm.directions} onChange={(e) => setEventForm((p) => ({ ...p, directions: e.target.value }))} placeholder="Nearby landmark or directions" className={INPUT_CLASS} />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
@@ -638,12 +772,23 @@ function PublishHubContent() {
                 Event Description <span className="text-rose-400">*</span>
               </label>
               <textarea
+                required
                 rows={3}
                 value={eventForm.description}
                 onChange={(e) => setEventForm((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Share what attendees should expect…"
                 className={INPUT_CLASS}
               />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">Registration Instructions (Optional)</label>
+                <textarea rows={2} value={eventForm.registrationInstructions} onChange={(e) => setEventForm((p) => ({ ...p, registrationInstructions: e.target.value }))} placeholder="How attendees should register" className={INPUT_CLASS} />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">Registration Link (Optional)</label>
+                <input type="url" value={eventForm.registrationUrl} onChange={(e) => setEventForm((p) => ({ ...p, registrationUrl: e.target.value }))} placeholder="https://..." className={INPUT_CLASS} />
+              </div>
             </div>
           </>
         )}
