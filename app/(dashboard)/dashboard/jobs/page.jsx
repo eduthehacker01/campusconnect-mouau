@@ -4,11 +4,15 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  countApplicationStatuses,
   deletePostedJob,
+  fetchApplicationHistory,
   fetchEmployerJobApplicants,
   fetchOwnPostedJobs,
   getApplicationStatusMeta,
+  normalizeApplicationStatus,
   publishJobListing,
   togglePostedJobStatus,
   updateJobApplicationStatus,
@@ -18,6 +22,8 @@ import { isDeadlineExpired } from "@/lib/utils/contentStatus";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { JobFormWithPreview } from "@/components/jobs/JobFormWithPreview";
+import { ApplicationTimeline } from "@/components/jobs/ApplicationTimeline";
+import { SecureCvButton } from "@/components/jobs/SecureCvButton";
 import {
   ArrowLeftIcon,
   BriefcaseIcon,
@@ -28,11 +34,10 @@ import {
 
 const EMPLOYER_STATUS_OPTIONS = [
   { value: "submitted", label: "Submitted" },
-  { value: "reviewed", label: "Under Review" },
+  { value: "under_review", label: "Under Review" },
   { value: "shortlisted", label: "Shortlisted" },
-  { value: "interview", label: "Interview Invited" },
-  { value: "hired", label: "Hired / Selected" },
-  { value: "rejected", label: "Not Selected" },
+  { value: "selected", label: "Selected / Hired" },
+  { value: "not_selected", label: "Not Selected" },
 ];
 
 function MyJobPostsContent() {
@@ -41,6 +46,8 @@ function MyJobPostsContent() {
 
   const [postedJobs, setPostedJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
+  const [historyByApp, setHistoryByApp] = useState({});
+  const [applicantProfiles, setApplicantProfiles] = useState({});
   const [loading, setLoading] = useState(true);
 
   const [formMode, setFormMode] = useState(
@@ -73,8 +80,31 @@ function MyJobPostsContent() {
         jobs.map((j) => j.slug)
       );
       setApplicants(apps);
+      if (apps.length > 0) {
+        const history = await fetchApplicationHistory(apps.map((a) => a.id));
+        setHistoryByApp(history);
+
+        const userIds = Array.from(new Set(apps.map((a) => a.user_id).filter(Boolean)));
+        const supabase = getSupabaseBrowserClient();
+        if (supabase && userIds.length > 0) {
+          const { data: profs } = await supabase
+            .from("profiles")
+            .select("id, username, full_name, department")
+            .in("id", userIds);
+          if (Array.isArray(profs)) {
+            const map = {};
+            for (const p of profs) map[p.id] = p;
+            setApplicantProfiles(map);
+          }
+        }
+      } else {
+        setHistoryByApp({});
+        setApplicantProfiles({});
+      }
     } else {
       setApplicants([]);
+      setHistoryByApp({});
+      setApplicantProfiles({});
     }
     setLoading(false);
   }, [user?.id]);
@@ -82,6 +112,40 @@ function MyJobPostsContent() {
   useEffect(() => {
     loadEmployerWorkspace();
   }, [loadEmployerWorkspace]);
+
+  // Realtime sync for new applications, withdrawals, and status history
+  useEffect(() => {
+    if (!user?.id) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel(`employer-jobs-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "job_applications" },
+        () => {
+          loadEmployerWorkspace();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "job_application_events" },
+        () => {
+          loadEmployerWorkspace();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, loadEmployerWorkspace]);
+
+  const applicantStats = useMemo(
+    () => countApplicationStatuses(applicants),
+    [applicants]
+  );
 
   const applicantsByJobSlug = useMemo(() => {
     const map = new Map();
@@ -192,25 +256,54 @@ function MyJobPostsContent() {
 
   const handleUpdateApplicant = async (app) => {
     const draft = draftEdits[app.id] || {};
-    const nextStatus = draft.status ?? app.status;
-    const nextNote = draft.employer_note ?? (app.employer_note || "");
+    const currentStatus = normalizeApplicationStatus(app.status);
+    const nextStatus = draft.status ?? currentStatus;
+    const nextNote = draft.employer_note ?? "";
 
     setSavingAppId(app.id);
-    const { application, error } = await updateJobApplicationStatus({
-      applicationId: app.id,
-      status: nextStatus,
-      employerNote: nextNote,
-    });
+    const { application, unchanged, email, error } =
+      await updateJobApplicationStatus({
+        applicationId: app.id,
+        status: nextStatus,
+        employerNote: nextNote,
+      });
     setSavingAppId(null);
 
     if (error) {
-      showToast(error);
+      showToast(error, "error");
       return;
     }
-    setApplicants((prev) =>
-      prev.map((row) => (row.id === application.id ? application : row))
-    );
-    showToast("Applicant status updated.");
+
+    if (unchanged) {
+      showToast("No status or message changes to save.", "info");
+      return;
+    }
+
+    if (application) {
+      setApplicants((prev) =>
+        prev.map((row) => (row.id === application.id ? application : row))
+      );
+    }
+
+    // Clear the message draft so subsequent updates don't resend the same note
+    setDraftEdits((prev) => {
+      const next = { ...prev };
+      delete next[app.id];
+      return next;
+    });
+
+    await loadEmployerWorkspace();
+
+    if (email?.sent) {
+      showToast("Application updated, in-app notification & email sent.");
+    } else if (email?.error) {
+      showToast(
+        `Application updated & in-app notification created (email not sent: ${email.error})`,
+        "info"
+      );
+    } else {
+      showToast("Application updated and applicant notified.");
+    }
   };
 
   return (
@@ -248,6 +341,41 @@ function MyJobPostsContent() {
           </button>
         </div>
       </div>
+
+      {!loading && applicants.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Total Applicants</p>
+            <p className="mt-0.5 text-lg font-bold text-white">
+              {applicantStats.total}
+            </p>
+          </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Submitted</p>
+            <p className="mt-0.5 text-lg font-bold text-slate-200">
+              {applicantStats.submitted}
+            </p>
+          </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">In Progress</p>
+            <p className="mt-0.5 text-lg font-bold text-brand-400">
+              {applicantStats.in_progress}
+            </p>
+          </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Selected</p>
+            <p className="mt-0.5 text-lg font-bold text-gold-400">
+              {applicantStats.selected}
+            </p>
+          </div>
+          <div className="surface-panel px-3.5 py-2.5">
+            <p className="text-[11px] text-slate-400">Not Selected</p>
+            <p className="mt-0.5 text-lg font-bold text-slate-400">
+              {applicantStats.not_selected}
+            </p>
+          </div>
+        </div>
+      )}
 
       {formMode && (
         <JobFormWithPreview
@@ -441,12 +569,15 @@ function MyJobPostsContent() {
                     ) : (
                       <div className="space-y-3">
                         {jobApps.map((app) => {
-                          const meta = getApplicationStatusMeta(app.status);
+                          const normalizedStatus = normalizeApplicationStatus(app.status);
+                          const meta = getApplicationStatusMeta(normalizedStatus);
                           const draft = draftEdits[app.id] || {};
-                          const selectedStatus = draft.status ?? app.status;
-                          const noteValue =
-                            draft.employer_note ?? (app.employer_note || "");
+                          const selectedStatus = draft.status ?? normalizedStatus;
+                          const noteValue = draft.employer_note ?? "";
                           const isBusy = savingAppId === app.id;
+                          const isWithdrawn = normalizedStatus === "withdrawn";
+                          const applicantProfile = applicantProfiles[app.user_id];
+                          const appEvents = historyByApp[app.id] || [];
 
                           return (
                             <div
@@ -491,6 +622,14 @@ function MyJobPostsContent() {
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
+                                  {applicantProfile?.username && (
+                                    <Link
+                                      href={`/people/${applicantProfile.username}`}
+                                      className="btn-secondary px-3 py-1.5 text-[11px]"
+                                    >
+                                      View Profile
+                                    </Link>
+                                  )}
                                   {app.portfolio_url && (
                                     <a
                                       href={app.portfolio_url}
@@ -501,16 +640,10 @@ function MyJobPostsContent() {
                                       Portfolio ↗
                                     </a>
                                   )}
-                                  {app.cv_url && (
-                                    <a
-                                      href={app.cv_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="btn-secondary border-brand-500/35 px-3 py-1.5 text-[11px] text-brand-300"
-                                    >
-                                      View CV ↗
-                                    </a>
-                                  )}
+                                  <SecureCvButton
+                                    application={app}
+                                    onError={(msg) => showToast(msg, "error")}
+                                  />
                                 </div>
                               </div>
 
@@ -518,72 +651,89 @@ function MyJobPostsContent() {
                                 {app.cover_note}
                               </p>
 
-                              {/* Employer Review Controls */}
-                              <div className="grid gap-2.5 border-t border-white/[0.06] pt-3 sm:grid-cols-12">
-                                <div className="sm:col-span-4">
-                                  <label
-                                    htmlFor={`status-${app.id}`}
-                                    className="mb-1 block text-[11px] text-slate-400"
-                                  >
-                                    Application Status
-                                  </label>
-                                  <select
-                                    id={`status-${app.id}`}
-                                    value={selectedStatus}
-                                    onChange={(e) =>
-                                      setDraftEdits((prev) => ({
-                                        ...prev,
-                                        [app.id]: {
-                                          ...prev[app.id],
-                                          status: e.target.value,
-                                        },
-                                      }))
-                                    }
-                                    className={`${INPUT_CLASS} py-2 text-xs`}
-                                  >
-                                    {EMPLOYER_STATUS_OPTIONS.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                <div className="sm:col-span-6">
-                                  <label
-                                    htmlFor={`note-${app.id}`}
-                                    className="mb-1 block text-[11px] text-slate-400"
-                                  >
-                                    Message / Note for Applicant (Optional)
-                                  </label>
-                                  <input
-                                    id={`note-${app.id}`}
-                                    value={noteValue}
-                                    onChange={(e) =>
-                                      setDraftEdits((prev) => ({
-                                        ...prev,
-                                        [app.id]: {
-                                          ...prev[app.id],
-                                          employer_note: e.target.value,
-                                        },
-                                      }))
-                                    }
-                                    placeholder="e.g. Shortlisted for interview on Friday at 10 AM"
-                                    className={`${INPUT_CLASS} py-2 text-xs`}
-                                  />
-                                </div>
-
-                                <div className="flex items-end sm:col-span-2">
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => handleUpdateApplicant(app)}
-                                    className="btn-primary w-full py-2"
-                                  >
-                                    {isBusy ? "Saving…" : "Update"}
-                                  </button>
-                                </div>
+                              {/* Status & Communication History */}
+                              <div className="rounded-lg border border-white/[0.06] bg-black/20 p-3">
+                                <ApplicationTimeline
+                                  compact
+                                  events={appEvents}
+                                  currentStatus={normalizedStatus}
+                                  createdAt={app.created_at}
+                                  employerName={job.employer_name || "Employer"}
+                                />
                               </div>
+
+                              {/* Employer Review Controls */}
+                              {isWithdrawn ? (
+                                <p className="border-t border-white/[0.06] pt-3 text-xs text-slate-400">
+                                  This applicant withdrew their application. Status changes are disabled.
+                                </p>
+                              ) : (
+                                <div className="grid gap-2.5 border-t border-white/[0.06] pt-3 sm:grid-cols-12">
+                                  <div className="sm:col-span-4">
+                                    <label
+                                      htmlFor={`status-${app.id}`}
+                                      className="mb-1 block text-[11px] text-slate-400"
+                                    >
+                                      Application Status
+                                    </label>
+                                    <select
+                                      id={`status-${app.id}`}
+                                      value={selectedStatus}
+                                      onChange={(e) =>
+                                        setDraftEdits((prev) => ({
+                                          ...prev,
+                                          [app.id]: {
+                                            ...prev[app.id],
+                                            status: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      className={`${INPUT_CLASS} py-2 text-xs`}
+                                    >
+                                      {EMPLOYER_STATUS_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div className="sm:col-span-6">
+                                    <label
+                                      htmlFor={`note-${app.id}`}
+                                      className="mb-1 block text-[11px] text-slate-400"
+                                    >
+                                      Message / Note for Applicant (Optional)
+                                    </label>
+                                    <input
+                                      id={`note-${app.id}`}
+                                      value={noteValue}
+                                      onChange={(e) =>
+                                        setDraftEdits((prev) => ({
+                                          ...prev,
+                                          [app.id]: {
+                                            ...prev[app.id],
+                                            employer_note: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder="Add interview details or feedback to send to the applicant"
+                                      className={`${INPUT_CLASS} py-2 text-xs`}
+                                    />
+                                  </div>
+
+                                  <div className="flex items-end sm:col-span-2">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleUpdateApplicant(app)}
+                                      className="btn-primary w-full py-2"
+                                    >
+                                      {isBusy ? "Saving…" : "Update"}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           );
                         })}

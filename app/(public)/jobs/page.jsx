@@ -8,6 +8,8 @@ import { PostJobTrigger } from "@/components/jobs/PostJobTrigger";
 import { getJobs } from "@/lib/data/publicQueries";
 import { BookmarkIcon, BriefcaseIcon, ArrowRightIcon } from "@/components/ui/Icons";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Jobs",
   description:

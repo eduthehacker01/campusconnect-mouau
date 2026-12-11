@@ -201,7 +201,7 @@ export function JobDetailActions({
           )}
 
           <Link
-            href="/dashboard/applications"
+            href={`/dashboard/applications?app=${existingApp.id}`}
             className="btn-secondary w-full py-2"
           >
             View in My Applications

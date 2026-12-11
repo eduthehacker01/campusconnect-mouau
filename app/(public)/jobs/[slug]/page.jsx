@@ -9,6 +9,8 @@ import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
 import { AlertIcon, ArrowLeftIcon, CheckCircleIcon } from "@/components/ui/Icons";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { job } = await getJobBySlug(slug);
