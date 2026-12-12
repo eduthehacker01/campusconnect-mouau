@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   PRIMARY_NAV_LINKS,
   EXPLORE_NAV_LINKS,
@@ -11,13 +12,17 @@ import {
   CategoryIcon,
   ChevronDownIcon,
   CloseIcon,
+  MessageSquareIcon,
 } from "@/components/ui/Icons";
 
 export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile, onSignOut }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { openAuthPrompt } = useAuthGate();
   const [exploreOpen, setExploreOpen] = useState(true);
   const [query, setQuery] = useState("");
+  const panelRef = useRef(null);
+  const closeButtonRef = useRef(null);
 
   useEffect(() => {
     onClose();
@@ -25,15 +30,42 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
 
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = panelRef.current?.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
+      document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
+      previousFocus?.focus?.();
     };
-  }, [open]);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -50,6 +82,10 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="MOUAU Connect navigation"
         onClick={(e) => e.stopPropagation()}
         className="flex h-[100dvh] w-80 max-w-[85vw] touch-pan-y flex-col overflow-y-auto overscroll-contain border-r border-white/[0.08] bg-forest-950 p-5 shadow-2xl"
       >
@@ -58,6 +94,7 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
             MOUAU Connect
           </span>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
@@ -109,6 +146,27 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
             );
           })}
         </nav>
+
+        <Link
+          href="/dashboard/messages"
+          onClick={(event) => {
+            if (!isAuthenticated) {
+              event.preventDefault();
+              onClose();
+              openAuthPrompt({
+                title: "Open MOUAU Connect Chats",
+                message: "Log in or create a free account to message friends, sellers, and community members.",
+                nextUrl: "/dashboard/messages",
+              });
+            } else {
+              onClose();
+            }
+          }}
+          className={`mt-2 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition ${pathname?.startsWith("/dashboard/messages") ? "bg-brand-600/15 text-brand-300" : "text-slate-300 hover:bg-white/[0.05] hover:text-white"}`}
+        >
+          <MessageSquareIcon className="h-4 w-4" />
+          Chats
+        </Link>
 
         {EXPLORE_NAV_LINKS.length > 0 && (
           <div className="mt-4 border-t border-white/[0.08] pt-4">

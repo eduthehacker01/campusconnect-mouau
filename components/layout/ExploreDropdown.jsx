@@ -10,6 +10,8 @@ export function ExploreDropdown() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuId = "public-explore-menu";
 
   const isExploreActive = EXPLORE_NAV_LINKS.some((item) =>
     pathname?.startsWith(item.href)
@@ -27,7 +29,10 @@ export function ExploreDropdown() {
       }
     };
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     const handleWindowScroll = (e) => {
       if (containerRef.current && containerRef.current.contains(e.target)) return;
@@ -48,10 +53,19 @@ export function ExploreDropdown() {
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls={menuId}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => containerRef.current?.querySelector('[role="menuitem"]')?.focus());
+          }
+        }}
         className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${isExploreActive || open
           ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
           : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
@@ -66,6 +80,7 @@ export function ExploreDropdown() {
 
       {open && (
         <div
+          id={menuId}
           role="menu"
           aria-label="Explore MOUAU Connect"
           className="pop-in absolute left-0 top-11 z-50 max-h-[calc(100dvh-5rem)] w-[450px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/[0.14] bg-forest-900 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
@@ -85,6 +100,22 @@ export function ExploreDropdown() {
                         href={item.href}
                         role="menuitem"
                         onClick={() => setOpen(false)}
+                        onKeyDown={(event) => {
+                          const items = [...containerRef.current.querySelectorAll('[role="menuitem"]')];
+                          const index = items.indexOf(event.currentTarget);
+                          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                            event.preventDefault();
+                            const direction = event.key === "ArrowDown" ? 1 : -1;
+                            items[(index + direction + items.length) % items.length]?.focus();
+                          } else if (event.key === "Home" || event.key === "End") {
+                            event.preventDefault();
+                            items[event.key === "Home" ? 0 : items.length - 1]?.focus();
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            setOpen(false);
+                            triggerRef.current?.focus();
+                          }
+                        }}
                         className={`group flex items-start gap-2.5 rounded-lg p-2.5 transition ${active
                           ? "bg-brand-600/15 ring-1 ring-inset ring-brand-500/30"
                           : "hover:bg-white/[0.05]"
