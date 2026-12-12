@@ -18,9 +18,23 @@ import {
   startDatingCheckout,
   touchDatingPresence,
 } from "@/lib/data/datingClient";
-import { DatingProfileForm } from "@/components/dating/DatingProfileForm";
-import { DatingChat, DatingChatsInbox } from "@/components/dating/DatingChat";
-import { DatingAreaMap } from "@/components/dating/DatingAreaMap";
+import dynamic from "next/dynamic";
+const DatingProfileForm = dynamic(
+  () => import("@/components/dating/DatingProfileForm").then((m) => m.DatingProfileForm),
+  { ssr: false }
+);
+const DatingChat = dynamic(
+  () => import("@/components/dating/DatingChat").then((m) => m.DatingChat),
+  { ssr: false }
+);
+const DatingChatsInbox = dynamic(
+  () => import("@/components/dating/DatingChat").then((m) => m.DatingChatsInbox),
+  { ssr: false }
+);
+const DatingAreaMap = dynamic(
+  () => import("@/components/dating/DatingAreaMap").then((m) => m.DatingAreaMap),
+  { ssr: false }
+);
 import {
   DatingDiscover,
   DatingLikedYou,

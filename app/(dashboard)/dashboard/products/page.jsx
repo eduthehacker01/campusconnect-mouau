@@ -83,8 +83,10 @@ function ProductsManagerContent() {
     condition: CONDITIONS[1].value,
     customCondition: "",
     priceNgn: "",
+    isNegotiable: false,
     campusLocation: USER_LOCATIONS[0],
     customLocation: "",
+    pickupSpot: "Main Gate",
     description: "",
   });
   const [photoItems, setPhotoItems] = useState([]);
@@ -102,8 +104,10 @@ function ProductsManagerContent() {
       condition: CONDITIONS[1].value,
       customCondition: "",
       priceNgn: "",
+      isNegotiable: false,
       campusLocation: USER_LOCATIONS[0],
       customLocation: "",
+      pickupSpot: "Main Gate",
       description: "",
     });
     setEditingListing(null);
@@ -152,8 +156,10 @@ function ProductsManagerContent() {
       condition: hasCond ? item.condition : item.condition ? "Other" : CONDITIONS[1].value,
       customCondition: hasCond ? "" : item.condition || "",
       priceNgn: item.price_ngn !== undefined && item.price_ngn !== null ? String(item.price_ngn) : "",
+      isNegotiable: Boolean(item.is_negotiable),
       campusLocation: hasLoc ? item.campus_location : item.campus_location ? "Other" : USER_LOCATIONS[0],
       customLocation: hasLoc ? "" : item.campus_location || "",
+      pickupSpot: item.pickup_spot || "Main Gate",
       description: item.description || "",
     });
     const { images, videoUrl } = extractProductMedia(item);
@@ -430,7 +436,9 @@ function ProductsManagerContent() {
           category: resolvedCategory,
           condition: resolvedCondition,
           priceNgn: form.priceNgn,
+          isNegotiable: Boolean(form.isNegotiable),
           campusLocation: resolvedLocation,
+          pickupSpot: form.pickupSpot,
           description: form.description,
           imageFiles: newImageFiles,
           existingImageUrls: retainedExistingUrls,
@@ -473,7 +481,9 @@ function ProductsManagerContent() {
         category: resolvedCategory,
         condition: resolvedCondition,
         priceNgn: form.priceNgn,
+        isNegotiable: Boolean(form.isNegotiable),
         campusLocation: resolvedLocation,
+        pickupSpot: form.pickupSpot,
         description: form.description,
         imageFiles: newImageFiles,
         videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
@@ -714,10 +724,22 @@ function ProductsManagerContent() {
                 placeholder="e.g. 185000"
                 className={INPUT_CLASS}
               />
+              <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.isNegotiable)}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, isNegotiable: e.target.checked }));
+                    setIsDirty(true);
+                  }}
+                  className="h-3.5 w-3.5 rounded border-white/20 bg-forest-950 text-brand-600 focus:ring-brand-500"
+                />
+                <span>Price is Negotiable</span>
+              </label>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
                 htmlFor="prod-cat"
@@ -821,6 +843,30 @@ function ProductsManagerContent() {
                   className={`${INPUT_CLASS} mt-2`}
                 />
               )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="prod-pickup"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Campus Pickup Spot
+              </label>
+              <select
+                id="prod-pickup"
+                value={form.pickupSpot}
+                onChange={(e) => {
+                  setForm((p) => ({ ...p, pickupSpot: e.target.value }));
+                  setIsDirty(true);
+                }}
+                className={INPUT_CLASS}
+              >
+                <option value="Main Gate">Main Gate</option>
+                <option value="Library">Library</option>
+                <option value="Hostel">Hostel</option>
+                <option value="Umudike">Umudike</option>
+                <option value="Any Public Campus Spot">Any Public Campus Spot</option>
+              </select>
             </div>
           </div>
 

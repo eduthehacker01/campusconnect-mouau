@@ -82,10 +82,11 @@ export default async function ProductDetailPage({ params }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{item.category}</Badge>
             <Badge variant="subtle">Condition: {item.condition}</Badge>
+            {item.is_negotiable && <Badge variant="verified">Negotiable</Badge>}
             {item.status === "sold" && <Badge variant="gold">Sold</Badge>}
             <Badge variant="subtle">
               <MapPinIcon className="h-3 w-3" />
-              {item.campus_location}
+              {item.pickup_spot ? `Pickup: ${item.pickup_spot}` : item.campus_location}
             </Badge>
           </div>
 

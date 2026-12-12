@@ -72,11 +72,7 @@ export default async function JobDetailPage({ params }) {
         <article className="space-y-6 surface-panel p-5 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{job.job_type}</Badge>
-            {isClosed ? (
-              <Badge variant="danger">Closed</Badge>
-            ) : isExpired ? (
-              <Badge variant="danger">Expired</Badge>
-            ) : null}
+            {(isClosed || isExpired) && <Badge variant="danger">Closed</Badge>}
             <Badge variant="goldSubtle">Deadline: {job.deadline}</Badge>
             <Badge variant="subtle">{job.campus_location}</Badge>
           </div>
@@ -88,7 +84,7 @@ export default async function JobDetailPage({ params }) {
             <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-300">
               <span>{job.employer_name}</span>
               {job.employer_verified && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-400">
+                <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/35 bg-gold-400/10 px-2.5 py-0.5 text-xs font-semibold text-gold-300">
                   <CheckCircleIcon className="h-3.5 w-3.5" />
                   Verified Employer
                 </span>

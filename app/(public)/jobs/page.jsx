@@ -18,12 +18,11 @@ export const metadata = {
 
 const JOB_TYPES = [
   "All",
+  "SIWES / Internship",
   "Part-time",
-  "Full-time",
   "Remote",
-  "Freelance",
-  "Temporary",
-  "Internship",
+  "On-campus",
+  "Quick Gigs",
 ];
 
 export default async function JobsPage({ searchParams }) {

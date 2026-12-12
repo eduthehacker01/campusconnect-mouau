@@ -37,6 +37,10 @@ export function JobFormWithPreview({
   const initialLoc = initialValues.campusLocation || USER_LOCATIONS[0];
   const hasPresetLoc = USER_LOCATIONS.includes(initialLoc);
 
+  const initialUnpaid = /^unpaid\s*\/\s*volunteer$/i.test(
+    String(initialValues.salaryText || "").trim()
+  );
+
   const [form, setForm] = useState({
     title: initialValues.title || "",
     employerName: initialValues.employerName || "",
@@ -44,12 +48,17 @@ export function JobFormWithPreview({
     campusLocation: hasPresetLoc ? initialLoc : "Other",
     customLocation: hasPresetLoc ? "" : initialLoc,
     workHours: initialValues.workHours || "Flexible student shifts",
-    salaryText: initialValues.salaryText || "",
+    salaryText: initialUnpaid ? "" : initialValues.salaryText || "",
+    isUnpaid: initialUnpaid,
     deadline: initialValues.deadline || "",
     description: initialValues.description || "",
     requirementsText: initialValues.requirementsText || "",
     applicationInstructions: initialValues.applicationInstructions || "",
   });
+
+  const resolvedSalaryText = form.isUnpaid
+    ? "Unpaid / Volunteer"
+    : form.salaryText.trim();
 
   const [previewMode, setPreviewMode] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -78,6 +87,12 @@ export function JobFormWithPreview({
       setLocalError("Please enter the job location.");
       return false;
     }
+    if (!form.isUnpaid && form.salaryText.trim().length < 2) {
+      setLocalError(
+        "Please enter a pay/stipend range in Naira (e.g. ₦30,000 - ₦50,000/month) or check Unpaid / Volunteer."
+      );
+      return false;
+    }
     if (form.description.trim().length < 15) {
       setLocalError("Please provide a role description (at least 15 characters).");
       return false;
@@ -96,6 +111,7 @@ export function JobFormWithPreview({
 
     await onSubmit({
       ...form,
+      salaryText: resolvedSalaryText,
       campusLocation: resolvedLocation || USER_LOCATIONS[0],
     });
   };
@@ -329,17 +345,35 @@ export function JobFormWithPreview({
             </div>
 
             <div>
-              <label htmlFor="job-salary" className="mb-1.5 block text-xs font-medium text-slate-300">
-                Compensation
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="job-salary" className="block text-xs font-medium text-slate-300">
+                  Pay / Stipend (₦) <span className="text-rose-400">*</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.isUnpaid)}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        isUnpaid: e.target.checked,
+                        salaryText: e.target.checked ? "" : p.salaryText,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 rounded border-white/20 bg-forest-950 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span>Unpaid / Volunteer</span>
+                </label>
+              </div>
               <input
                 id="job-salary"
-                value={form.salaryText}
+                disabled={Boolean(form.isUnpaid)}
+                value={form.isUnpaid ? "Unpaid / Volunteer" : form.salaryText}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, salaryText: e.target.value }))
                 }
-                placeholder="e.g. ₦50,000 / month"
-                className={INPUT_CLASS}
+                placeholder="e.g. ₦30,000 - ₦50,000 / month"
+                className={`${INPUT_CLASS} disabled:opacity-60`}
               />
             </div>
           </div>

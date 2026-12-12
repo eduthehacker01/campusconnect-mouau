@@ -54,7 +54,11 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
             </div>
           )}
 
-          {isJustListed ? (
+          {item.status === "sold" ? (
+            <span className="absolute left-2 top-2 rounded-md border border-gold-400/50 bg-black/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm">
+              Sold
+            </span>
+          ) : isJustListed ? (
             <span className="absolute left-2 top-2 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold tracking-tight text-slate-900 shadow-sm">
               Just listed
             </span>
@@ -92,9 +96,16 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
 
         <div className="px-0.5 pt-2">
           <div className="flex items-baseline justify-between gap-1.5">
-            <p className="text-[15px] font-bold leading-tight tabular-nums text-white sm:text-base">
-              {formatNaira(item.price_ngn)}
-            </p>
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <p className="text-[15px] font-bold leading-tight tabular-nums text-white sm:text-base">
+                {formatNaira(item.price_ngn)}
+              </p>
+              {item.is_negotiable && (
+                <span className="shrink-0 rounded bg-brand-600/20 px-1.5 py-0.5 text-[9px] font-semibold text-brand-300">
+                  Negotiable
+                </span>
+              )}
+            </div>
             {item.category && (
               <span className="truncate text-[10px] font-medium text-brand-400/90">
                 {item.category}
@@ -107,7 +118,11 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
           </h3>
 
           <div className="mt-1 flex items-center justify-between gap-1.5 text-[11px] text-slate-400 sm:text-xs">
-            <span className="truncate">{item.campus_location}</span>
+            <span className="truncate">
+              {item.pickup_spot
+                ? `Pickup: ${item.pickup_spot}`
+                : item.campus_location}
+            </span>
 
             <span className="inline-flex shrink-0 items-center gap-1">
               {sellerStars > 0 && (

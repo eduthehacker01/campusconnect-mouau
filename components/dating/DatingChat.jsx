@@ -10,8 +10,15 @@ import {
   MessageAttachment,
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
-import { ChatCameraModal } from "@/components/chat/ChatCameraModal";
-import { ReportUserModal } from "@/components/ui/ReportUserModal";
+import dynamic from "next/dynamic";
+const ChatCameraModal = dynamic(
+  () => import("@/components/chat/ChatCameraModal").then((m) => m.ChatCameraModal),
+  { ssr: false }
+);
+const ReportUserModal = dynamic(
+  () => import("@/components/ui/ReportUserModal").then((m) => m.ReportUserModal),
+  { ssr: false }
+);
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import {
   blockDatingUser,
@@ -28,7 +35,10 @@ import {
   unblockDatingUser,
   unmatchDatingUser,
 } from "@/lib/data/datingClient";
-import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
+const DatingProfileModal = dynamic(
+  () => import("@/components/dating/DatingProfileModal").then((m) => m.DatingProfileModal),
+  { ssr: false }
+);
 import { initials } from "@/lib/utils/format";
 import { useMobileChatViewport } from "@/lib/hooks/useMobileChatViewport";
 import {

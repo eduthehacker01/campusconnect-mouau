@@ -41,6 +41,7 @@ export function JobDetailActions({
   const [phone, setPhone] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [cvFile, setCvFile] = useState(null);
+  const [useSavedCv, setUseSavedCv] = useState(true);
   const [coverNote, setCoverNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -144,6 +145,10 @@ export function JobDetailActions({
       applicantPhone: phone,
       portfolioUrl,
       cvFile,
+      savedCvPath:
+        !cvFile && useSavedCv && profile?.default_cv_path
+          ? profile.default_cv_path
+          : null,
       coverNote,
     });
     setSubmitting(false);
@@ -314,6 +319,24 @@ export function JobDetailActions({
             <p className="mb-1 text-[11px] text-slate-400">
               Attach CV / Resume (Optional · PDF, DOC, DOCX, Image · max 5MB)
             </p>
+            {profile?.default_cv_path && !cvFile && (
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-brand-500/30 bg-brand-600/10 px-3 py-2 text-xs">
+                <label className="flex min-w-0 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={useSavedCv}
+                    onChange={(e) => setUseSavedCv(e.target.checked)}
+                    className="h-3.5 w-3.5 shrink-0 rounded border-white/20 bg-forest-950 text-brand-600"
+                  />
+                  <span className="truncate font-medium text-brand-200">
+                    1-Click Saved CV: {profile.default_cv_name || "Saved Resume"}
+                  </span>
+                </label>
+                <span className="shrink-0 text-[10px] font-semibold text-brand-300">
+                  {useSavedCv ? "Attached" : "Off"}
+                </span>
+              </div>
+            )}
             {cvFile ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-500/30 bg-brand-600/10 px-3 py-2 text-xs">
                 <span className="truncate font-medium text-brand-200">
@@ -331,7 +354,11 @@ export function JobDetailActions({
             ) : (
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-brand-500/50 hover:text-white">
                 <UploadIcon className="h-3.5 w-3.5 text-brand-400" />
-                <span>Upload CV / Document</span>
+                <span>
+                  {profile?.default_cv_path
+                    ? "Or upload a different CV"
+                    : "Upload CV / Document"}
+                </span>
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
@@ -339,6 +366,15 @@ export function JobDetailActions({
                   className="sr-only"
                 />
               </label>
+            )}
+            {!profile?.default_cv_path && (
+              <p className="mt-1 text-[10px] text-slate-400">
+                Tip: Save a default CV in{" "}
+                <Link href="/dashboard/profile" className="text-brand-400 hover:underline">
+                  My Profile
+                </Link>{" "}
+                for 1-click applications.
+              </p>
             )}
           </div>
 

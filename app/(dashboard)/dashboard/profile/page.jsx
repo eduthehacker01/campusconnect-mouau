@@ -17,6 +17,11 @@ import {
   uploadProfileImage,
   logAccountActivity,
 } from "@/lib/data/profileClient";
+import {
+  saveProfileDefaultCv,
+  clearProfileDefaultCv,
+  getJobResumeSignedUrl,
+} from "@/lib/data/workflowsClient";
 import { INPUT_CLASS, initials } from "@/lib/utils/format";
 import {
   AlertIcon,
@@ -30,6 +35,47 @@ const MOUAU_COLLEGES = COLLEGES.filter((c) => c !== "Umuahia Community");
 
 export default function DashboardProfilePage() {
   const { user, profile, refreshProfile, showToast } = useAuthGate();
+  const [cvBusy, setCvBusy] = useState(false);
+
+  const handleSavedCvUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !user?.id) return;
+    setCvBusy(true);
+    const { error: cvErr } = await saveProfileDefaultCv(user.id, file);
+    setCvBusy(false);
+    if (cvErr) {
+      showToast(cvErr, "error");
+      return;
+    }
+    await refreshProfile();
+    showToast("Saved CV updated! You can now 1-click apply on Jobs.");
+  };
+
+  const handleOpenSavedCv = async () => {
+    if (!profile?.default_cv_path) return;
+    const { url, error: urlErr } = await getJobResumeSignedUrl({
+      cv_path: profile.default_cv_path,
+    });
+    if (urlErr || !url) {
+      showToast(urlErr || "Unable to open saved CV.", "error");
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleRemoveSavedCv = async () => {
+    if (!user?.id) return;
+    setCvBusy(true);
+    const { error: rmErr } = await clearProfileDefaultCv(user.id);
+    setCvBusy(false);
+    if (rmErr) {
+      showToast(rmErr, "error");
+      return;
+    }
+    await refreshProfile();
+    showToast("Saved CV removed.");
+  };
 
   const [form, setForm] = useState({
     full_name: "",
@@ -593,6 +639,75 @@ export default function DashboardProfilePage() {
           </button>
         </div>
       </form>
+
+      {/* Saved Default CV for 1-Click Job Applications */}
+      <section className="surface-panel space-y-3 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              Jobs &amp; SIWES
+            </p>
+            <h2 className="mt-0.5 text-base font-bold text-white">
+              Saved CV (1-Click Apply)
+            </h2>
+            <p className="mt-1 text-xs text-gray-200">
+              Upload your CV once (PDF, DOC, DOCX, or image · max 5MB) and attach
+              it in one click whenever you apply for jobs on MOUAU Connect.
+            </p>
+          </div>
+          <label className="btn-primary cursor-pointer px-4 py-2 text-xs">
+            <UploadIcon className="h-3.5 w-3.5" />
+            <span>
+              {cvBusy
+                ? "Uploading…"
+                : profile?.default_cv_path
+                ? "Replace Saved CV"
+                : "Upload Default CV"}
+            </span>
+            <input
+              type="file"
+              disabled={cvBusy}
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
+              onChange={handleSavedCvUpload}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        {profile?.default_cv_path ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-4 py-3 text-xs">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-white">
+                {profile.default_cv_name || "Saved Resume"}
+              </p>
+              <p className="text-[11px] text-brand-300">
+                Stored privately · ready for 1-click job applications
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenSavedCv}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                View CV ↗
+              </button>
+              <button
+                type="button"
+                disabled={cvBusy}
+                onClick={handleRemoveSavedCv}
+                className="btn-danger px-3 py-1.5 text-xs"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400">
+            No saved CV uploaded yet.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

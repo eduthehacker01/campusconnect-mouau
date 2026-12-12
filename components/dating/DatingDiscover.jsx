@@ -23,7 +23,11 @@ import {
   unlikeDatingProfile,
   updateDatingInterestedIn,
 } from "@/lib/data/datingClient";
-import { DatingProfileModal } from "@/components/dating/DatingProfileModal";
+import dynamic from "next/dynamic";
+const DatingProfileModal = dynamic(
+  () => import("@/components/dating/DatingProfileModal").then((m) => m.DatingProfileModal),
+  { ssr: false }
+);
 import { initials } from "@/lib/utils/format";
 import {
   CheckCircleIcon,
