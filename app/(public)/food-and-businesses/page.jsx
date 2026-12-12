@@ -18,6 +18,7 @@ const BUSINESS_TYPES = [
   "Cafe & Bakery",
   "Workspace & Tech",
   "Beauty & Grooming",
+  "Retail & Gadgets",
 ];
 
 export default async function FoodAndBusinessesPage({ searchParams }) {

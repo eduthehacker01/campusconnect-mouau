@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { CommunityInteractiveHub } from "@/components/communities/CommunityInteractiveHub";
 import { getCommunityBySlug } from "@/lib/data/publicQueries";
 
@@ -22,6 +23,7 @@ export default async function CommunityDetailPage({ params }) {
 
   return (
     <div className="space-y-6">
+      <ExploreBackButton fallbackHref="/communities" label="Back to Communities" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },

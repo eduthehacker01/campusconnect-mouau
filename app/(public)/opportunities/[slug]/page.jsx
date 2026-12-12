@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getOpportunityBySlug } from "@/lib/data/publicQueries";
+import { safeExternalUrl } from "@/lib/utils/events";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -21,6 +23,7 @@ export default async function OpportunityDetailPage({ params }) {
 
   return (
     <div className="space-y-6">
+      <ExploreBackButton fallbackHref="/opportunities" label="Back to Opportunities" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -31,8 +34,11 @@ export default async function OpportunityDetailPage({ params }) {
 
       <article className="mx-auto max-w-4xl space-y-6 surface-panel p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="verified">{item.opportunity_type}</Badge>
-          <Badge variant="goldSubtle">{item.deadline}</Badge>
+          <Badge variant="brand">{item.opportunity_type}</Badge>
+          <Badge variant="subtle">{item.is_closed ? "Closed" : item.is_expired ? "Expired" : item.is_closing_soon ? "Closing soon" : "Open"}</Badge>
+          <Badge variant={item.is_expired ? "danger" : item.is_closing_soon ? "goldSubtle" : "subtle"}>
+            Deadline · {item.deadline}
+          </Badge>
           <Badge variant="subtle">Source: {item.source_name}</Badge>
         </div>
 
@@ -65,14 +71,16 @@ export default async function OpportunityDetailPage({ params }) {
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <a
-            href={item.official_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-700"
-          >
-            Visit Official Application Portal ↗
-          </a>
+          {safeExternalUrl(item.official_url) && (
+            <a
+              href={safeExternalUrl(item.official_url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-700"
+            >
+              Visit Official Application Portal ↗
+            </a>
+          )}
           <ListingDetailActions
             itemType="opportunity"
             itemSlug={item.slug}

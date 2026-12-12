@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
 import { ArticleCard } from "@/components/cards/PublicCards";
@@ -25,6 +26,7 @@ export default async function BloggerProfilePage({ params }) {
 
   return (
     <div className="space-y-8">
+      <ExploreBackButton fallbackHref="/bloggers" label="Back to Bloggers" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },

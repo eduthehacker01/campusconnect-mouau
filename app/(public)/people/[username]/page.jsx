@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { PublicProfileActions } from "@/components/profile/PublicProfileActions";
 import { PublicProfileTabs } from "@/components/profile/PublicProfileTabs";
@@ -76,6 +77,7 @@ export default async function PersonDetailPage({ params }) {
 
   return (
     <div className="space-y-8">
+      <ExploreBackButton fallbackHref="/people" label="Back to People" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },

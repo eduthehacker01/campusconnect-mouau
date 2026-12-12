@@ -8,7 +8,7 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
-import { formatNaira, initials } from "@/lib/utils/format";
+import { formatNaira, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -335,7 +335,7 @@ export function ServiceCard({ service }) {
             <Badge variant="brand">{service.category}</Badge>
             {service.is_sample && <Badge variant="subtle">Sample</Badge>}
           </div>
-          {!service.is_sample && (
+          {!service.is_sample && Number(service.review_count) > 0 && Number.isFinite(Number(service.rating_avg)) && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
               <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
               <span className="tabular-nums">{service.rating_avg}</span>
@@ -353,7 +353,7 @@ export function ServiceCard({ service }) {
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-300">
           <UserIcon className="h-3.5 w-3.5 text-slate-500" />
           <span>{service.provider_name}</span>
-          {service.provider_verified && (
+          {service.provider_verified && !service.is_sample && (
             <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
           )}
         </p>
@@ -389,9 +389,9 @@ export function ArticleCard({ article }) {
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <Badge variant="verified">
-            <CheckCircleIcon className="h-3 w-3" />
-            {article.author_badge}
+          <Badge variant={article.author_verified ? "verified" : "brand"}>
+            {article.author_verified && <CheckCircleIcon className="h-3 w-3" />}
+            {article.author_verified ? "Verified Blogger" : "Blogger"}
           </Badge>
           {article.is_popular && <Badge variant="goldSubtle">Popular</Badge>}
         </div>
@@ -407,14 +407,15 @@ export function ArticleCard({ article }) {
 
         <p className="mt-1.5 text-xs text-slate-400">
           By{" "}
-          <Link
-            href={`/bloggers/${article.author_username}`}
-            className="font-medium text-slate-200 transition hover:text-brand-300 hover:underline"
-          >
-            {article.author_name}
-          </Link>{" "}
+          {article.author_is_blogger ? (
+            <Link href={`/bloggers/${encodeURIComponent(article.author_username)}`} className="font-medium text-slate-200 transition hover:text-brand-300 hover:underline">
+              {article.author_name}
+            </Link>
+          ) : (
+            <span className="font-medium text-slate-200">{article.author_name}</span>
+          )}{" "}
           · {article.read_time_mins} min read ·{" "}
-          {Number(article.read_count).toLocaleString()} reads
+          {Number(article.read_count).toLocaleString()} reads · {formatDateShort(article.published_at)}
         </p>
 
         <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-slate-400">
@@ -429,7 +430,7 @@ export function ArticleCard({ article }) {
         >
           Read Article
         </Link>
-        <ProtectedActionButton
+        {article.author_is_blogger && <ProtectedActionButton
           href={`/bloggers/${article.author_username}`}
           promptTitle={`Follow ${article.author_name}`}
           promptMessage="Join MOUAU Connect to follow campus bloggers and get notified when they publish new articles."
@@ -437,7 +438,7 @@ export function ArticleCard({ article }) {
         >
           <PlusIcon className="h-3.5 w-3.5" />
           <span>Follow</span>
-        </ProtectedActionButton>
+        </ProtectedActionButton>}
       </div>
     </article>
   );
@@ -449,10 +450,7 @@ export function BusinessCard({ business }) {
       <div>
         <div className="flex items-center justify-between gap-2">
           <Badge variant="subtle">{business.business_type}</Badge>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
-            <StarIcon className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-            <span className="tabular-nums">{business.rating_avg}</span>
-          </span>
+          {business.verified && !business.is_sample && <Badge variant="verified">Verified</Badge>}
         </div>
 
         <Link
@@ -553,11 +551,13 @@ export function CommunityCard({ community, onMembershipChange }) {
 }
 
 export function PersonCard({ person }) {
+  if (!person?.username) return null;
+  const profileHref = `/people/${encodeURIComponent(person.username)}`;
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center gap-3">
-          <Link href={`/people/${person.username}`} className="shrink-0">
+          <Link href={profileHref} className="shrink-0">
             {person.avatar_url ? (
               <img
                 src={person.avatar_url}
@@ -572,7 +572,7 @@ export function PersonCard({ person }) {
           </Link>
           <div className="min-w-0">
             <Link
-              href={`/people/${person.username}`}
+              href={profileHref}
               className="group flex items-center gap-1.5"
             >
               <h3 className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300">
@@ -619,13 +619,13 @@ export function PersonCard({ person }) {
 
       <div className="mt-4 flex gap-2">
         <Link
-          href={`/people/${person.username}`}
+          href={profileHref}
           className="btn-secondary flex-1 py-2"
         >
           View Profile
         </Link>
         <ProtectedActionButton
-          href={`/people/${person.username}`}
+          href={profileHref}
           promptTitle={`Connect with ${person.full_name}`}
           promptMessage="Join MOUAU Connect to follow people, send direct messages, and build your campus network."
           className="btn-primary flex-1 py-2"
@@ -702,8 +702,10 @@ export function OpportunityCard({ item }) {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Badge variant="verified">{item.opportunity_type}</Badge>
-            {item.is_expired && <Badge variant="danger">Expired</Badge>}
+            <Badge variant="brand">{item.opportunity_type}</Badge>
+            <Badge variant={item.is_expired ? "danger" : item.is_closing_soon ? "goldSubtle" : "subtle"}>
+              {item.is_closed ? "Closed" : item.is_expired ? "Expired" : item.is_closing_soon ? "Closing soon" : "Open"}
+            </Badge>
             {item.is_sample && <Badge variant="subtle">Sample</Badge>}
           </div>
           <Badge variant="subtle">
@@ -751,6 +753,7 @@ export function LostFoundCard({ item }) {
           <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
             {item.item_status}
           </Badge>
+          <Badge variant={item.is_resolved ? "subtle" : "brand"}>{item.is_resolved ? "Resolved" : "Active"}</Badge>
           <span className="text-xs text-slate-400">{item.reported_label}</span>
         </div>
 

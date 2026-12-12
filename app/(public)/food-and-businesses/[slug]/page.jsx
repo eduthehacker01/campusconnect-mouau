@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getBusinessBySlug } from "@/lib/data/publicQueries";
@@ -22,6 +23,7 @@ export default async function BusinessDetailPage({ params }) {
 
   return (
     <div className="space-y-8">
+      <ExploreBackButton fallbackHref="/food-and-businesses" label="Back to Food & Businesses" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -34,8 +36,7 @@ export default async function BusinessDetailPage({ params }) {
         <article className="space-y-6 surface-panel p-6 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="gold">{business.business_type}</Badge>
-            <Badge variant="verified">★ {business.rating_avg}</Badge>
-            {business.verified && <Badge variant="verified">✔ Verified</Badge>}
+            {business.verified && !business.is_sample && <Badge variant="verified">✔ Verified</Badge>}
           </div>
 
           <div>

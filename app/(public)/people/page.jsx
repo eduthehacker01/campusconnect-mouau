@@ -10,24 +10,21 @@ export const metadata = {
     "Discover public profiles of MOUAU students, graduates, creatives, founders, and community members around Umudike and Umuahia.",
 };
 
-const INTEREST_FILTERS = [
-  "All",
-  "Programming",
-  "Entrepreneurship",
-  "Football",
-  "UI/UX Design",
-  "Photography",
-  "Blogging",
-  "Agribusiness",
-];
-
 export default async function PeoplePage({ searchParams }) {
   const sp = (await searchParams) || {};
   const q = typeof sp.q === "string" ? sp.q : "";
   const interest = typeof sp.interest === "string" ? sp.interest : "All";
   const location = typeof sp.location === "string" ? sp.location : "All Locations";
+  const department = typeof sp.department === "string" ? sp.department : "All";
+  const college = typeof sp.college === "string" ? sp.college : "All";
 
-  const people = await getPeople({ q, interest, location });
+  const [people, allPeople] = await Promise.all([
+    getPeople({ q, interest, location, department, college }),
+    getPeople(),
+  ]);
+  const departments = [...new Set(allPeople.map((person) => person.department).filter(Boolean))].sort();
+  const colleges = [...new Set(allPeople.map((person) => person.college || person.faculty).filter(Boolean))].sort();
+  const interests = ["All", ...new Set(allPeople.flatMap((person) => person.interests || []).filter(Boolean))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b));
 
   return (
     <div className="space-y-6">
@@ -42,7 +39,11 @@ export default async function PeoplePage({ searchParams }) {
         initialLocation={location}
         initialCategory={interest}
         categoryParamName="interest"
-        categories={INTEREST_FILTERS}
+        categories={interests}
+        extraFilters={[
+          { param: "college", label: "College", value: college, options: colleges },
+          { param: "department", label: "Department", value: department, options: departments },
+        ]}
         searchPlaceholder="Search people by name, department, college, or interest…"
       />
 

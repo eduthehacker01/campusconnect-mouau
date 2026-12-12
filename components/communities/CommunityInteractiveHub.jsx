@@ -503,6 +503,7 @@ export function CommunityInteractiveHub({ community }) {
   const [posts, setPosts] = useState([]);
   const [likedIds, setLikedIds] = useState(new Set());
   const [loadingPosts, setLoadingPosts] = useState(true);
+  const [postsError, setPostsError] = useState("");
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -513,24 +514,36 @@ export function CommunityInteractiveHub({ community }) {
 
   const loadData = useCallback(async () => {
     setLoadingPosts(true);
-    const [memState, fetchedPosts] = await Promise.all([
-      getCommunityMembershipState(user?.id || null, community.slug),
-      fetchCommunityPosts(community.slug),
-    ]);
-    setIsMember(memState.isMember);
-    setExtraMembers(memState.extraMembers);
-    setPosts(fetchedPosts);
-
-    if (user?.id && fetchedPosts.length > 0) {
-      const liked = await fetchUserLikedPostIds(
-        user.id,
-        fetchedPosts.map((p) => p.id)
-      );
-      setLikedIds(liked);
-    } else {
+    setPostsError("");
+    try {
+      const [memState, postsResult] = await Promise.all([
+        getCommunityMembershipState(user?.id || null, community.slug),
+        fetchCommunityPosts(community.slug),
+      ]);
+      setIsMember(memState.isMember);
+      setExtraMembers(memState.extraMembers);
+      setPosts(postsResult.posts);
+      setPostsError(postsResult.error || "");
       setLikedIds(new Set());
+      setLoadingPosts(false);
+
+      if (user?.id && postsResult.posts.length > 0) {
+        try {
+          const liked = await fetchUserLikedPostIds(
+            user.id,
+            postsResult.posts.map((p) => p.id)
+          );
+          setLikedIds(liked);
+        } catch {
+          // The public discussion list remains usable if personal like state fails.
+        }
+      }
+    } catch {
+      setPosts([]);
+      setPostsError("We couldn't load discussions right now. Please try again.");
+      setLikedIds(new Set());
+      setLoadingPosts(false);
     }
-    setLoadingPosts(false);
   }, [user?.id, community.slug]);
 
   useEffect(() => {
@@ -888,6 +901,13 @@ export function CommunityInteractiveHub({ community }) {
         {loadingPosts ? (
           <div className="surface-panel p-6 text-center text-xs text-slate-400">
             Loading discussions…
+          </div>
+        ) : postsError ? (
+          <div className="surface-panel p-6 text-center" role="alert">
+            <p className="text-sm text-slate-300">{postsError}</p>
+            <button type="button" onClick={loadData} className="btn-secondary mt-3 px-4 py-2 text-xs">
+              Try again
+            </button>
           </div>
         ) : posts.length === 0 ? (
           <div className="surface-panel p-8 text-center">

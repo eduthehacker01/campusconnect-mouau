@@ -18,6 +18,7 @@ export function UrlFilterBar({
   categories = [],
   conditionOptions = [],
   sortOptions = [],
+  extraFilters = [],
   showLocation = true,
   showPriceRange = false,
   showRatingFilter = false,
@@ -37,6 +38,9 @@ export function UrlFilterBar({
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [minStars, setMinStars] = useState(initialMinStars);
   const [sort, setSort] = useState(initialSort);
+  const [extraValues, setExtraValues] = useState(() =>
+    Object.fromEntries(extraFilters.map((filter) => [filter.param, filter.value ?? "All"]))
+  );
 
   const hasInitialAdvancedFilters =
     (showLocation && initialLocation !== "All Locations") ||
@@ -45,7 +49,8 @@ export function UrlFilterBar({
     (showRatingFilter && Boolean(initialMinStars)) ||
     (sortOptions.length > 0 &&
       Boolean(initialSort) &&
-      initialSort !== sortOptions[0]?.value);
+      initialSort !== sortOptions[0]?.value) ||
+    extraFilters.some((filter) => filter.value && filter.value !== "All");
 
   const [filtersOpen, setFiltersOpen] = useState(
     !collapsibleFilters || hasInitialAdvancedFilters
@@ -81,6 +86,10 @@ export function UrlFilterBar({
     setSort(initialSort);
   }, [initialSort]);
 
+  useEffect(() => {
+    setExtraValues(Object.fromEntries(extraFilters.map((filter) => [filter.param, filter.value ?? "All"])));
+  }, [extraFilters]);
+
   const pushParams = (overrides = {}) => {
     const params = new URLSearchParams();
     const nextQ = overrides.q !== undefined ? overrides.q : q;
@@ -113,6 +122,12 @@ export function UrlFilterBar({
     if (sortOptions.length > 0 && nextSort && nextSort !== sortOptions[0]?.value) {
       params.set("sort", nextSort);
     }
+    const nextExtra = { ...extraValues, ...(overrides.extraFilters || {}) };
+    setExtraValues(nextExtra);
+    for (const filter of extraFilters) {
+      const value = nextExtra[filter.param] ?? filter.value ?? "All";
+      if (value && value !== "All") params.set(filter.param, value);
+    }
 
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
@@ -132,6 +147,7 @@ export function UrlFilterBar({
     setMaxPrice("");
     setMinStars("");
     setSort(sortOptions[0]?.value || "");
+    setExtraValues(Object.fromEntries(extraFilters.map((filter) => [filter.param, "All"])));
     router.push(pathname);
   };
 
@@ -144,6 +160,7 @@ export function UrlFilterBar({
     sortOptions.length > 0 &&
       Boolean(initialSort) &&
       initialSort !== sortOptions[0]?.value,
+    ...extraFilters.map((filter) => filter.value && filter.value !== "All"),
   ].filter(Boolean).length;
 
   const hasActiveFilters =
@@ -545,6 +562,29 @@ export function UrlFilterBar({
               </div>
             )}
           </>
+        )}
+
+        {extraFilters.length > 0 && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {extraFilters.map((filter) => (
+              <div key={filter.param}>
+                <label htmlFor={`filter-${filter.param}`} className="mb-1 block text-[11px] font-medium text-slate-400">
+                  {filter.label}
+                </label>
+                <select
+                  id={`filter-${filter.param}`}
+                  value={extraValues[filter.param] ?? filter.value ?? "All"}
+                  onChange={(event) => pushParams({ extraFilters: { [filter.param]: event.target.value } })}
+                  className={INPUT_CLASS}
+                >
+                  <option value="All">All {filter.label}s</option>
+                  {filter.options.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
         )}
       </form>
 

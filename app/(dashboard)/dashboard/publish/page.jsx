@@ -52,10 +52,15 @@ const MAX_EVENT_VIDEOS = 4;
 const MAX_EVENT_PHOTOS = 8;
 const SERVICE_CATS = [
   "Website Development",
+  "Graphic Design",
+  "Photography",
+  "Catering",
+  "Cleaning",
   "Laundry",
   "Hairdressing & Makeup",
   "Private Tutoring",
   "Phone & Laptop Repairs",
+  "Other",
 ];
 const ACCOM_TYPES = [
   "Room",
@@ -972,7 +977,7 @@ function PublishHubContent() {
                 <input
                   value={lfForm.title}
                   onChange={(e) => setLfForm((p) => ({ ...p, title: e.target.value }))}
-                  placeholder="e.g. MOUAU Student ID Card (COLPAS)"
+                  placeholder="e.g. Student ID card (do not include a name or ID number)"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -1015,6 +1020,9 @@ function PublishHubContent() {
                 className={INPUT_CLASS}
               />
             </div>
+            <p role="note" className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-3 text-xs leading-relaxed text-slate-300">
+              Protect your information: do not include card or student ID numbers, private phone numbers, home addresses, passwords, or photos of sensitive documents. Arrange handovers through a safe public place or an official campus collection point.
+            </p>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
                 Extra Details

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
@@ -23,6 +24,7 @@ export default async function AccommodationDetailPage({ params }) {
 
   return (
     <div className="space-y-6">
+      <ExploreBackButton fallbackHref="/accommodation" label="Back to Accommodation" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },

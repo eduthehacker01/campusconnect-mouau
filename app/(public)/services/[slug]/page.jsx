@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getServiceBySlug } from "@/lib/data/publicQueries";
@@ -23,6 +24,7 @@ export default async function ServiceDetailPage({ params }) {
 
   return (
     <div className="space-y-6">
+      <ExploreBackButton fallbackHref="/services" label="Back to Services" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -36,7 +38,9 @@ export default async function ServiceDetailPage({ params }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{service.category}</Badge>
             <Badge variant="goldSubtle">
-              {service.rating_avg} ★ ({service.review_count} reviews)
+              {Number(service.review_count) > 0 && Number.isFinite(Number(service.rating_avg))
+                ? `${service.rating_avg} ★ (${service.review_count} reviews)`
+                : "No reviews yet"}
             </Badge>
             <Badge variant="subtle">{service.campus_location}</Badge>
           </div>
@@ -71,7 +75,7 @@ export default async function ServiceDetailPage({ params }) {
               <div>
                 <p className="font-semibold text-white">
                   {service.provider_name}{" "}
-                  {service.provider_verified && (
+                  {service.provider_verified && !service.is_sample && (
                     <span className="text-emerald-400">✔</span>
                   )}
                 </p>

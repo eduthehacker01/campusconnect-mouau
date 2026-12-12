@@ -7,7 +7,7 @@ import { getOpportunities } from "@/lib/data/publicQueries";
 export const metadata = {
   title: "Opportunities",
   description:
-    "Discover verified scholarships, internships, SIWES placements, grants, fellowships, competitions, and tech bootcamps.",
+    "Discover scholarships, internships, SIWES placements, grants, fellowships, competitions, bootcamps, and training programmes.",
 };
 
 const OPPORTUNITY_TYPES = [
@@ -19,6 +19,7 @@ const OPPORTUNITY_TYPES = [
   "Fellowship",
   "Competition",
   "Tech Bootcamp",
+  "Training Programme",
 ];
 
 export default async function OpportunitiesPage({ searchParams }) {
@@ -33,7 +34,7 @@ export default async function OpportunitiesPage({ searchParams }) {
       <PageHeader
         eyebrow="Academic & Career Growth"
         title="Opportunities"
-        description="Browse scholarships, internships, SIWES placements, grants, fellowships, competitions, and tech bootcamps with clear eligibility and official sources."
+        description="Browse scholarships, internships, SIWES placements, grants, fellowships, competitions, bootcamps, and training programmes with clear eligibility and source links."
       />
 
       <UrlFilterBar

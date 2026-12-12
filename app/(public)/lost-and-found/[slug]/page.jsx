@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
+import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { getLostFoundBySlug } from "@/lib/data/publicQueries";
 
 export async function generateMetadata({ params }) {
@@ -21,6 +23,7 @@ export default async function LostFoundDetailPage({ params }) {
 
   return (
     <div className="space-y-6">
+      <ExploreBackButton fallbackHref="/lost-and-found" label="Back to Lost & Found" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -30,10 +33,15 @@ export default async function LostFoundDetailPage({ params }) {
       />
 
       <article className="mx-auto max-w-3xl space-y-6 surface-panel p-6 sm:p-8">
+        <SafetyBanner
+          title="Protect your information"
+          message="Do not share card or student ID numbers, private phone numbers, home addresses, passwords, or photos of sensitive documents. Arrange handovers through a safe public place or an official campus collection point."
+        />
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
             {item.item_status}
           </Badge>
+          <Badge variant={item.is_resolved ? "subtle" : "brand"}>{item.is_resolved ? "Resolved" : "Active"}</Badge>
           <Badge variant="subtle">{item.reported_label}</Badge>
           <Badge variant="subtle">{item.campus_location}</Badge>
         </div>
@@ -75,6 +83,7 @@ export default async function LostFoundDetailPage({ params }) {
           contactPromptMessage="Join MOUAU Connect to message the owner or finder directly and arrange a safe handover."
           recipientUsername={item.reporter_username || ""}
           recipientName={item.reporter_name || "MOUAU Member"}
+          showContact={!item.is_resolved}
           saveLabel="Save Alert"
           savedLabel="Saved Alert"
           savePromptTitle="Save Lost & Found Alert"

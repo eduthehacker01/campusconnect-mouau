@@ -14,10 +14,15 @@ export const metadata = {
 const SERVICE_CATEGORIES = [
   "All",
   "Website Development",
+  "Graphic Design",
   "Laundry",
   "Hairdressing & Makeup",
   "Private Tutoring",
   "Phone & Laptop Repairs",
+  "Photography",
+  "Catering",
+  "Cleaning",
+  "Other",
 ];
 
 export default async function ServicesPage({ searchParams }) {

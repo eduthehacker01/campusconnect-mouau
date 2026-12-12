@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
@@ -31,6 +32,7 @@ export default async function BlogArticleDetailPage({ params }) {
 
   return (
     <div className="space-y-8">
+      <ExploreBackButton fallbackHref="/bloggers" label="Back to Bloggers" />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -42,7 +44,9 @@ export default async function BlogArticleDetailPage({ params }) {
       <article className="mx-auto max-w-3xl space-y-6 rounded-3xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-10 shadow-xl">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="gold">{article.category}</Badge>
-          <Badge variant="verified">✔ {article.author_badge}</Badge>
+          <Badge variant={article.author_verified ? "verified" : "brand"}>
+            {article.author_verified && "✔ "}{article.author_verified ? "Verified Blogger" : "Blogger"}
+          </Badge>
           <span className="text-xs text-slate-400">
             {article.read_time_mins} min read •{" "}
             {Number(article.read_count).toLocaleString()} reads
@@ -57,25 +61,26 @@ export default async function BlogArticleDetailPage({ params }) {
           <div>
             <p className="text-slate-300">
               Written by{" "}
-              <Link
-                href={`/bloggers/${article.author_username}`}
-                className="font-extrabold text-brand-400 hover:text-brand-300 hover:underline"
-              >
-                {article.author_name}
-              </Link>
+              {article.author_is_blogger ? (
+                <Link href={`/bloggers/${encodeURIComponent(article.author_username)}`} className="font-extrabold text-brand-400 hover:text-brand-300 hover:underline">
+                  {article.author_name}
+                </Link>
+              ) : (
+                <span className="font-extrabold text-brand-400">{article.author_name}</span>
+              )}
             </p>
             <p className="mt-0.5 text-brand-300/70">
               Published {formatDateShort(article.published_at)}
             </p>
           </div>
-          <BloggerFollowButton
+          {article.author_is_blogger && <BloggerFollowButton
             username={article.author_username}
             displayName={article.author_name}
             nextPath={`/bloggers/articles/${article.slug}`}
             followLabel="Follow Author"
             promptMessage="Join MOUAU Connect to follow campus bloggers and never miss an article."
             showCount={false}
-          />
+          />}
         </div>
 
         <div className="space-y-4 text-sm sm:text-base leading-relaxed text-slate-300">
