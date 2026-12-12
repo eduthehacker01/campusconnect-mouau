@@ -2,12 +2,17 @@ import Link from "next/link";
 import { PublicShell } from "@/components/layout/PublicShell";
 
 export const revalidate = 60;
+
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
-import { EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
+import {
+  EXPLORE_NAV_LINKS,
+  isSectionEnabled,
+} from "@/lib/constants/navigation";
 import {
   getMarketplaceListings,
+  getAccommodations,
   getJobs,
   getEvents,
   getServices,
@@ -17,6 +22,7 @@ import {
 } from "@/lib/data/publicQueries";
 import {
   ProductCard,
+  AccommodationCard,
   JobCard,
   EventCard,
   ServiceCard,
@@ -27,9 +33,11 @@ import {
 import {
   ArrowRightIcon,
   BriefcaseIcon,
+  BuildingIcon,
   CalendarIcon,
   CategoryIcon,
   GraduationCapIcon,
+  HeartIcon,
   ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
@@ -59,16 +67,65 @@ function SectionHeading({ eyebrow, title, href, linkLabel = "View all" }) {
   );
 }
 
-const HERO_QUICK_LINKS = [
-  { href: "/marketplace", label: "Marketplace", Icon: ShoppingBagIcon },
-  { href: "/jobs", label: "Jobs & Internships", Icon: BriefcaseIcon },
-  { href: "/events", label: "Upcoming Events", Icon: CalendarIcon },
-  { href: "/opportunities", label: "Scholarships & SIWES", Icon: GraduationCapIcon },
+const ALL_HERO_QUICK_LINKS = [
+  { href: "/marketplace", label: "Marketplace", Icon: ShoppingBagIcon, sectionKey: "marketplace" },
+  { href: "/accommodation", label: "Accommodation", Icon: BuildingIcon, sectionKey: "accommodation" },
+  { href: "/events", label: "Upcoming Events", Icon: CalendarIcon, sectionKey: "events" },
+  { href: "/dating", label: "Dating", Icon: HeartIcon, sectionKey: "dating", featured: true },
+  { href: "/jobs", label: "Jobs & Internships", Icon: BriefcaseIcon, sectionKey: "jobs" },
+  { href: "/opportunities", label: "Scholarships & SIWES", Icon: GraduationCapIcon, sectionKey: "opportunities" },
 ];
 
+const HERO_QUICK_LINKS = ALL_HERO_QUICK_LINKS.filter((item) =>
+  isSectionEnabled(item.sectionKey)
+);
+
+const CORE_LAUNCH_TILES = [
+  {
+    href: "/marketplace",
+    label: "Marketplace",
+    description: "Buy and sell laptops, phones, books, gadgets & campus essentials.",
+    Icon: ShoppingBagIcon,
+    sectionKey: "marketplace",
+  },
+  {
+    href: "/accommodation",
+    label: "Accommodation",
+    description: "Verified rooms, hostels, self-cons & roommate listings around Umudike.",
+    Icon: BuildingIcon,
+    sectionKey: "accommodation",
+  },
+  {
+    href: "/events",
+    label: "Events",
+    description: "Campus concerts, departmental nights, workshops & hangouts.",
+    Icon: CalendarIcon,
+    sectionKey: "events",
+  },
+  {
+    href: "/dating",
+    label: "Dating",
+    description: "Meet, match & chat privately with MOUAU students and singles nearby.",
+    Icon: HeartIcon,
+    sectionKey: "dating",
+    featured: true,
+  },
+].filter((item) => isSectionEnabled(item.sectionKey));
+
 export default async function HomePage() {
+  const showMarketplace = isSectionEnabled("marketplace");
+  const showAccommodation = isSectionEnabled("accommodation");
+  const showEvents = isSectionEnabled("events");
+  const showDating = isSectionEnabled("dating");
+  const showJobs = isSectionEnabled("jobs");
+  const showServices = isSectionEnabled("services");
+  const showBloggers = isSectionEnabled("bloggers");
+  const showFood = isSectionEnabled("food");
+  const showCommunities = isSectionEnabled("communities");
+
   const [
     products,
+    accommodations,
     jobs,
     events,
     services,
@@ -76,16 +133,18 @@ export default async function HomePage() {
     businesses,
     communities,
   ] = await Promise.all([
-    getMarketplaceListings(),
-    getJobs(),
-    getEvents(),
-    getServices(),
-    getArticles(),
-    getBusinesses(),
-    getCommunities(),
+    showMarketplace ? getMarketplaceListings() : [],
+    showAccommodation ? getAccommodations() : [],
+    showJobs ? getJobs() : [],
+    showEvents ? getEvents() : [],
+    showServices ? getServices() : [],
+    showBloggers ? getArticles() : [],
+    showFood ? getBusinesses() : [],
+    showCommunities ? getCommunities() : [],
   ]);
 
   const featuredProducts = products.slice(0, 3);
+  const featuredAccommodations = accommodations.slice(0, 3);
   const latestJobs = jobs.filter((j) => !j.is_expired).slice(0, 2);
   const upcomingEvents = events.filter((e) => !e.is_past).slice(0, 3);
   const popularServices = services.slice(0, 3);
@@ -114,22 +173,27 @@ export default async function HomePage() {
               </h1>
 
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3.5 sm:text-[15px]">
-                Discover products, part-time & remote jobs, campus events,
-                student services, lodges, scholarships, bloggers, and local
-                businesses around Michael Okpara University of Agriculture,
-                Umudike (MOUAU).
+                Buy and sell on Marketplace, find verified Accommodation &amp;
+                roommates, discover campus Events, and connect on Dating around
+                Michael Okpara University of Agriculture, Umudike (MOUAU).
               </p>
 
               <HomeSearchForm />
 
               <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:mt-4 sm:flex-wrap sm:overflow-visible">
-                {HERO_QUICK_LINKS.map(({ href, label, Icon }) => (
+                {HERO_QUICK_LINKS.map(({ href, label, Icon, featured }) => (
                   <Link
                     key={href}
                     href={href}
-                    className="btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
+                    className={`btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+                      featured ? "border-pink-500/30 text-pink-300 hover:border-pink-400/50" : ""
+                    }`}
                   >
-                    <Icon className="h-3.5 w-3.5 text-brand-400" />
+                    <Icon
+                      className={`h-3.5 w-3.5 ${
+                        featured ? "fill-pink-400 text-pink-400" : "text-brand-400"
+                      }`}
+                    />
                     <span>{label}</span>
                   </Link>
                 ))}
@@ -142,38 +206,73 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 2. Explore Categories (Compact 2-col app tiles on mobile, 4-col grid on desktop) */}
+        {/* 2. Core Launch Sections (and Explore Categories when enabled) */}
         <section>
           <SectionHeading
             eyebrow="Explore Freely"
-            title="Explore Categories"
+            title={
+              EXPLORE_NAV_LINKS.length > 0
+                ? "Explore Categories"
+                : "Explore MOUAU Connect"
+            }
           />
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-            {EXPLORE_NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="surface-card group flex flex-col p-3 sm:p-4"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-brand-400 transition group-hover:border-brand-500/40 group-hover:bg-brand-600/15 group-hover:text-brand-300 sm:h-9 sm:w-9"
-                >
-                  <CategoryIcon iconKey={item.iconKey} className="h-4 w-4" />
-                </span>
-                <h3 className="mt-2.5 text-xs font-semibold text-white transition group-hover:text-brand-300 sm:mt-3.5 sm:text-sm">
-                  {item.label}
-                </h3>
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
-                  {item.description}
-                </p>
-              </Link>
-            ))}
+            {EXPLORE_NAV_LINKS.length > 0
+              ? EXPLORE_NAV_LINKS.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="surface-card group flex flex-col p-3 sm:p-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-brand-400 transition group-hover:border-brand-500/40 group-hover:bg-brand-600/15 group-hover:text-brand-300 sm:h-9 sm:w-9"
+                    >
+                      <CategoryIcon iconKey={item.iconKey} className="h-4 w-4" />
+                    </span>
+                    <h3 className="mt-2.5 text-xs font-semibold text-white transition group-hover:text-brand-300 sm:mt-3.5 sm:text-sm">
+                      {item.label}
+                    </h3>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
+                      {item.description}
+                    </p>
+                  </Link>
+                ))
+              : CORE_LAUNCH_TILES.map(({ href, label, description, Icon, featured }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="surface-card group flex flex-col p-3 sm:p-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg border transition sm:h-9 sm:w-9 ${
+                        featured
+                          ? "border-pink-500/25 bg-pink-500/10 text-pink-400 group-hover:border-pink-400/50 group-hover:bg-pink-500/20"
+                          : "border-white/[0.08] bg-white/[0.03] text-brand-400 group-hover:border-brand-500/40 group-hover:bg-brand-600/15 group-hover:text-brand-300"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 ${featured ? "fill-pink-400 text-pink-400" : ""}`}
+                      />
+                    </span>
+                    <h3
+                      className={`mt-2.5 text-xs font-semibold text-white transition sm:mt-3.5 sm:text-sm ${
+                        featured ? "group-hover:text-pink-300" : "group-hover:text-brand-300"
+                      }`}
+                    >
+                      {label}
+                    </h3>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
+                      {description}
+                    </p>
+                  </Link>
+                ))}
           </div>
         </section>
 
-        {/* 3. Featured Marketplace Products (Horizontal swipe strip on mobile, grid on tablet/desktop) */}
-        {featuredProducts.length > 0 && (
+        {/* 3. Featured Marketplace Products */}
+        {showMarketplace && featuredProducts.length > 0 && (
           <section>
             <SectionHeading
               eyebrow="Campus Commerce"
@@ -194,115 +293,171 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* 4. Latest Job Opportunities */}
-        <section>
-          <SectionHeading
-            eyebrow="Work & Internships"
-            title="Latest Jobs"
-            href="/jobs"
-            linkLabel="See all"
-          />
-          <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
-            {latestJobs.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
-        </section>
+        {/* 4. Campus Accommodation */}
+        {showAccommodation && featuredAccommodations.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Lodges & Roommates"
+              title="Campus Accommodation"
+              href="/accommodation"
+              linkLabel="See all"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {featuredAccommodations.map((item) => (
+                <div
+                  key={item.id}
+                  className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <AccommodationCard item={item} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 5. Upcoming Events */}
-        <section>
-          <SectionHeading
-            eyebrow="Happening Around Campus"
-            title="Upcoming Events"
-            href="/events"
-            linkLabel="See all"
-          />
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
-            {upcomingEvents.map((event) => (
-              <div
-                key={event.id}
-                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-              >
-                <EventCard event={event} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {showEvents && upcomingEvents.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Happening Around Campus"
+              title="Upcoming Events"
+              href="/events"
+              linkLabel="See all"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {upcomingEvents.map((event) => (
+                <div
+                  key={event.id}
+                  className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <EventCard event={event} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-        {/* 6. Popular Services */}
-        <section>
-          <SectionHeading
-            eyebrow="Skills & Local Talent"
-            title="Popular Services"
-            href="/services"
-            linkLabel="Explore"
-          />
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
-            {popularServices.map((service) => (
-              <div
-                key={service.id}
-                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-              >
-                <ServiceCard service={service} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* 6. MOUAU Dating Spotlight */}
+        {showDating && (
+          <section className="surface-panel flex flex-col items-start justify-between gap-4 border-pink-500/20 p-5 sm:flex-row sm:items-center sm:p-6">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-pink-400">
+                <HeartIcon className="h-3.5 w-3.5 fill-pink-400 text-pink-400" />
+                <span>MOUAU Dating</span>
+              </p>
+              <h2 className="mt-1 text-lg font-bold tracking-tight text-white sm:text-xl">
+                Meet &amp; Connect with Students Around Umudike
+              </h2>
+              <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Discover nearby campus profiles, match with people who share your
+                vibe, and chat privately on MOUAU Connect.
+              </p>
+            </div>
+            <Link
+              href="/dating"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-pink-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-pink-500 sm:text-sm"
+            >
+              <HeartIcon className="h-4 w-4 fill-white text-white" />
+              <span>Open Dating</span>
+            </Link>
+          </section>
+        )}
 
-        {/* 7. Latest Blogger Articles */}
-        <section>
-          <SectionHeading
-            eyebrow="Campus Journalism & Guides"
-            title="Latest Articles"
-            href="/bloggers"
-            linkLabel="Read all"
-          />
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
-            {latestArticles.map((article) => (
-              <div
-                key={article.id}
-                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-              >
-                <ArticleCard article={article} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* Paused Phase 2 Sections (auto-restored when toggled true in ENABLED_SECTIONS) */}
+        {showJobs && latestJobs.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Work & Internships"
+              title="Latest Jobs"
+              href="/jobs"
+              linkLabel="See all"
+            />
+            <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
+              {latestJobs.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          </section>
+        )}
 
-        {/* 8. Featured Businesses */}
-        <section>
-          <SectionHeading
-            eyebrow="Dining & Local Brands"
-            title="Food & Businesses"
-            href="/food-and-businesses"
-            linkLabel="Explore"
-          />
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
-            {featuredBusinesses.map((biz) => (
-              <div
-                key={biz.id}
-                className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-              >
-                <BusinessCard business={biz} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {showServices && popularServices.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Skills & Local Talent"
+              title="Popular Services"
+              href="/services"
+              linkLabel="Explore"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {popularServices.map((service) => (
+                <div
+                  key={service.id}
+                  className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <ServiceCard service={service} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-        {/* 9. Community Discovery */}
-        <section>
-          <SectionHeading
-            eyebrow="Interest Hubs"
-            title="Discover Communities"
-            href="/communities"
-            linkLabel="See all"
-          />
-          <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
-            {featuredCommunities.map((community) => (
-              <CommunityCard key={community.id} community={community} />
-            ))}
-          </div>
-        </section>
+        {showBloggers && latestArticles.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Campus Journalism & Guides"
+              title="Latest Articles"
+              href="/bloggers"
+              linkLabel="Read all"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {latestArticles.map((article) => (
+                <div
+                  key={article.id}
+                  className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <ArticleCard article={article} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {showFood && featuredBusinesses.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Dining & Local Brands"
+              title="Food & Businesses"
+              href="/food-and-businesses"
+              linkLabel="Explore"
+            />
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {featuredBusinesses.map((biz) => (
+                <div
+                  key={biz.id}
+                  className="w-[82vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                >
+                  <BusinessCard business={biz} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {showCommunities && featuredCommunities.length > 0 && (
+          <section>
+            <SectionHeading
+              eyebrow="Interest Hubs"
+              title="Discover Communities"
+              href="/communities"
+              linkLabel="See all"
+            />
+            <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
+              {featuredCommunities.map((community) => (
+                <CommunityCard key={community.id} community={community} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </PublicShell>
   );

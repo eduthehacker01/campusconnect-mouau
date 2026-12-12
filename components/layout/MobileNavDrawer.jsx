@@ -110,46 +110,48 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
           })}
         </nav>
 
-        <div className="mt-4 border-t border-white/[0.08] pt-4">
-          <button
-            type="button"
-            onClick={() => setExploreOpen((v) => !v)}
-            aria-expanded={exploreOpen}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"
-          >
-            <span>Explore</span>
-            <ChevronDownIcon
-              className={`h-3.5 w-3.5 transition-transform ${
-                exploreOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          {exploreOpen && (
-            <div className="mt-1 space-y-0.5">
-              {EXPLORE_NAV_LINKS.map((item) => {
-                const active = pathname?.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onClose}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                      active
-                        ? "bg-brand-600/15 text-brand-300"
-                        : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
-                    }`}
-                  >
-                    <CategoryIcon
-                      iconKey={item.iconKey}
-                      className="h-4 w-4 text-slate-400"
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {EXPLORE_NAV_LINKS.length > 0 && (
+          <div className="mt-4 border-t border-white/[0.08] pt-4">
+            <button
+              type="button"
+              onClick={() => setExploreOpen((v) => !v)}
+              aria-expanded={exploreOpen}
+              className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+            >
+              <span>Explore</span>
+              <ChevronDownIcon
+                className={`h-3.5 w-3.5 transition-transform ${
+                  exploreOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {exploreOpen && (
+              <div className="mt-1 space-y-0.5">
+                {EXPLORE_NAV_LINKS.map((item) => {
+                  const active = pathname?.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                        active
+                          ? "bg-brand-600/15 text-brand-300"
+                          : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+                      }`}
+                    >
+                      <CategoryIcon
+                        iconKey={item.iconKey}
+                        className="h-4 w-4 text-slate-400"
+                      />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="mt-auto border-t border-white/[0.08] pt-4">
           {isAuthenticated ? (

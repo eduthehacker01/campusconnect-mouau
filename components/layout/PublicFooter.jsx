@@ -10,7 +10,7 @@ export function PublicFooter() {
     <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 text-slate-400">
       <div className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
         <div className="grid gap-10 md:grid-cols-12">
-          <div className="md:col-span-5">
+          <div className={EXPLORE_NAV_LINKS.length > 0 ? "md:col-span-5" : "md:col-span-7"}>
             <Logo />
             <p className="mt-3.5 max-w-sm text-xs leading-relaxed text-slate-400 sm:text-sm">
               Connecting People. Creating Opportunities. Building Communities.
@@ -19,7 +19,7 @@ export function PublicFooter() {
             </p>
           </div>
 
-          <div className="md:col-span-3">
+          <div className={EXPLORE_NAV_LINKS.length > 0 ? "md:col-span-3" : "md:col-span-5"}>
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
               Platform
             </h3>
@@ -42,23 +42,25 @@ export function PublicFooter() {
             </ul>
           </div>
 
-          <div className="md:col-span-4">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-              Explore
-            </h3>
-            <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
-              {EXPLORE_NAV_LINKS.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="transition hover:text-white"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {EXPLORE_NAV_LINKS.length > 0 && (
+            <div className="md:col-span-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Explore
+              </h3>
+              <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                {EXPLORE_NAV_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className="transition hover:text-white"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-[11px] text-slate-500 sm:flex-row">

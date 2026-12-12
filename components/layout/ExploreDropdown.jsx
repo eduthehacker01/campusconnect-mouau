@@ -43,6 +43,8 @@ export function ExploreDropdown() {
     };
   }, [open]);
 
+  if (EXPLORE_NAV_LINKS.length === 0) return null;
+
   return (
     <div ref={containerRef} className="relative">
       <button

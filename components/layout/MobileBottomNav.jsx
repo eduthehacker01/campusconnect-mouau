@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { isSectionEnabled } from "@/lib/constants/navigation";
 import {
   BriefcaseIcon,
+  BuildingIcon,
   CalendarIcon,
   HeartIcon,
   HomeIcon,
@@ -12,14 +14,19 @@ import {
   ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
-const MOBILE_TABS = [
+const ALL_MOBILE_TABS = [
   { href: "/", label: "Home", Icon: HomeIcon, exact: true },
-  { href: "/marketplace", label: "Market", Icon: ShoppingBagIcon },
-  { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon },
-  { href: "/dating", label: "Dating", Icon: HeartIcon, featured: true },
-  { href: "/events", label: "Events", Icon: CalendarIcon },
+  { href: "/marketplace", label: "Market", Icon: ShoppingBagIcon, sectionKey: "marketplace" },
+  { href: "/accommodation", label: "Lodges", Icon: BuildingIcon, sectionKey: "accommodation" },
+  { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon, sectionKey: "jobs" },
+  { href: "/dating", label: "Dating", Icon: HeartIcon, sectionKey: "dating", featured: true },
+  { href: "/events", label: "Events", Icon: CalendarIcon, sectionKey: "events" },
   { href: "/dashboard/messages", label: "Chat", Icon: MessageSquareIcon, authRequired: true },
 ];
+
+const MOBILE_TABS = ALL_MOBILE_TABS.filter((tab) =>
+  isSectionEnabled(tab.sectionKey)
+);
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -31,7 +38,12 @@ export function MobileBottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-forest-950/95 backdrop-blur-xl md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto grid max-w-md grid-cols-6">
+      <div
+        className="mx-auto grid max-w-md"
+        style={{
+          gridTemplateColumns: `repeat(${MOBILE_TABS.length}, minmax(0, 1fr))`,
+        }}
+      >
         {MOBILE_TABS.map(({ href, label, Icon, exact, authRequired, featured }) => {
           const active = exact
             ? pathname === href

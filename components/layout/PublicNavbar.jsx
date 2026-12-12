@@ -8,7 +8,7 @@ import { ExploreDropdown } from "@/components/layout/ExploreDropdown";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { PRIMARY_NAV_LINKS } from "@/lib/constants/navigation";
+import { PRIMARY_NAV_LINKS, EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   SearchIcon,
@@ -94,7 +94,7 @@ export function PublicNavbar() {
                 </Link>
               );
             })}
-            <ExploreDropdown />
+            {EXPLORE_NAV_LINKS.length > 0 && <ExploreDropdown />}
             <Link
               href="/dashboard/messages"
               onClick={(e) => {
