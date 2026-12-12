@@ -10,7 +10,6 @@ import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { PRIMARY_NAV_LINKS, EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { usePublicMobileNavigation } from "@/components/layout/PublicMobileNavigationContext";
 import {
   SearchIcon,
   MenuIcon,
@@ -22,7 +21,7 @@ export function PublicNavbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, user, profile, signOut, openAuthPrompt } = useAuthGate();
-  const { mobileOpen, setMobileOpen } = usePublicMobileNavigation();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {

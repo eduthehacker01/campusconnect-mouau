@@ -5,7 +5,6 @@ import { PresenceProvider } from "@/components/auth/PresenceProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { CallProvider } from "@/components/calls/CallProvider";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
-import { PublicMobileNavigationProvider } from "@/components/layout/PublicMobileNavigationContext";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -73,17 +72,15 @@ export default function RootLayout({ children }) {
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(29,157,33,0.14),transparent)]"
         />
-        <PublicMobileNavigationProvider>
-          <AuthGateProvider>
-            <PresenceProvider>
-              <CallProvider>
-                {children}
-                <AuthPromptModal />
-                <PwaInstallPrompt />
-              </CallProvider>
-            </PresenceProvider>
-          </AuthGateProvider>
-        </PublicMobileNavigationProvider>
+        <AuthGateProvider>
+          <PresenceProvider>
+            <CallProvider>
+              {children}
+              <AuthPromptModal />
+              <PwaInstallPrompt />
+            </CallProvider>
+          </PresenceProvider>
+        </AuthGateProvider>
       </body>
     </html>
   );
