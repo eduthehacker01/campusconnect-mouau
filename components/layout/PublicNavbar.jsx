@@ -128,7 +128,7 @@ export function PublicNavbar() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search…"
                 aria-label="Search MOUAU Connect"
-                className="w-44 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-60 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-52"
+                className="w-36 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-52 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-48"
               />
             </form>
 
@@ -138,11 +138,11 @@ export function PublicNavbar() {
                 <UserMenuDropdown />
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link href="/login" className="btn-ghost px-3 py-1.5">
+              <div className="flex shrink-0 items-center gap-2">
+                <Link href="/login" className="btn-ghost shrink-0 whitespace-nowrap px-3 py-1.5">
                   Log In
                 </Link>
-                <Link href="/signup" className="btn-primary px-3.5 py-1.5">
+                <Link href="/signup" className="btn-primary shrink-0 whitespace-nowrap px-3.5 py-1.5">
                   Sign Up
                 </Link>
               </div>

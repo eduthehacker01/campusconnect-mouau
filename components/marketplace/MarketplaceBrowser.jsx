@@ -824,7 +824,7 @@ export function MarketplaceBrowser({
             </div>
             <PublishProductTrigger
               label="Sell"
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/15 hover:bg-brand-500 active:scale-95"
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/15 hover:bg-brand-700 active:scale-95"
             />
           </div>
 
@@ -913,7 +913,7 @@ export function MarketplaceBrowser({
               <FilterSlidersIcon className="h-4 w-4" />
               <span>Filter</span>
               {advancedFilterCount > 0 && (
-                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white">
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">
                   {advancedFilterCount}
                 </span>
               )}

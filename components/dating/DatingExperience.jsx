@@ -67,7 +67,7 @@ function DatingTopBar({
   onBack,
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-rose-500/15 bg-[#11080c]/95 backdrop-blur-xl">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
         {showBack && (
           <button
@@ -196,7 +196,7 @@ function DatingBottomDock({
   return (
     <nav
       aria-label="Dating Navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-forest-950/95 backdrop-blur-xl"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-rose-500/15 bg-[#11080c]/95 backdrop-blur-xl"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="mx-auto grid max-w-lg grid-cols-5">
@@ -753,7 +753,7 @@ export function DatingExperience() {
                 </p>
                 <span
                   className={`text-xs font-bold ${
-                    completion.score === 100 ? "text-emerald-300" : "text-rose-300"
+                    completion.score === 100 ? "text-rose-300" : "text-rose-200"
                   }`}
                 >
                   {completion.score}%
@@ -764,7 +764,7 @@ export function DatingExperience() {
                   style={{ width: `${completion.score}%` }}
                   className={`h-full rounded-full transition-all duration-300 ${
                     completion.score === 100
-                      ? "bg-emerald-400"
+                      ? "bg-rose-500"
                       : "bg-gradient-to-r from-rose-500 to-pink-500"
                   }`}
                 />
@@ -784,7 +784,7 @@ export function DatingExperience() {
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-[11px] text-emerald-300">
+                <p className="mt-2 text-[11px] text-rose-200">
                   ✓ Your profile is 100% complete and stands out in Discover.
                 </p>
               )}
@@ -860,7 +860,7 @@ export function DatingExperience() {
                       </span>
                     )}
                     {state.profile.love_language && (
-                      <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                      <span className="rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200">
                         {state.profile.love_language}
                       </span>
                     )}
@@ -951,7 +951,7 @@ export function DatingExperience() {
 
   return (
     <div
-      className={`flex min-h-screen flex-col overflow-x-clip bg-forest-950 ${
+      className={`dating-theme relative flex min-h-screen flex-col overflow-x-clip bg-[#11080c] text-gray-100 ${
         showBottomDock ? "pb-20" : "pb-8"
       }`}
     >

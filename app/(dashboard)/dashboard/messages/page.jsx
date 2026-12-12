@@ -1948,7 +1948,7 @@ function MessagesContent() {
                             </p>
                             )}
                             {conv.unreadCount > 0 && (
-                              <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-white">
+                              <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-brand-600 px-1.5 text-[10px] font-bold text-white">
                                 {conv.unreadCount}
                               </span>
                             )}
@@ -3040,7 +3040,7 @@ function MessagesContent() {
                     type="submit"
                     disabled={sending}
                     aria-label="Send message"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-500 active:scale-95 disabled:opacity-40"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-md shadow-brand-950/40 transition hover:bg-brand-700 active:scale-95 disabled:opacity-40"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -3060,7 +3060,7 @@ function MessagesContent() {
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-md shadow-brand-950/40 transition active:scale-95 disabled:opacity-40 ${
                       recorder.recording
                         ? "animate-pulse bg-rose-600 hover:bg-rose-500"
-                        : "bg-brand-600 hover:bg-brand-500"
+                        : "bg-brand-600 hover:bg-brand-700"
                     }`}
                   >
                     {recorder.recording ? (

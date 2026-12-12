@@ -119,7 +119,7 @@ export default async function EventDetailPage({ params }) {
               <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
                 {event.directions && <div><h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">Directions</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{event.directions}</p></div>}
                 {event.registration_instructions && <div><h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">Registration</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">{event.registration_instructions}</p></div>}
-                {safeExternalUrl(event.registration_url) && <a href={safeExternalUrl(event.registration_url)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-500">Register for this event</a>}
+                {safeExternalUrl(event.registration_url) && <a href={safeExternalUrl(event.registration_url)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Register for this event</a>}
               </div>
             )}
 

@@ -454,7 +454,7 @@ export function DatingAreaMap({
                 className={`relative flex ${sizeClass} items-center justify-center rounded-full border-2 bg-zinc-900 p-[2px] ring-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${
                   lockedPin
                     ? "border-zinc-500/80 opacity-80 ring-zinc-600/20 shadow-lg"
-                    : "border-emerald-400 ring-emerald-500/25 shadow-[0_0_18px_rgba(16,185,129,0.45)]"
+                    : "border-rose-400 ring-rose-500/25 shadow-[0_0_18px_rgba(244,63,94,0.45)]"
                 }`}
               >
                 {person.photo_url ? (
@@ -523,7 +523,7 @@ export function DatingAreaMap({
                   onClick={() => applyPreset(preset)}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                     active
-                      ? "bg-emerald-500 text-zinc-950"
+                      ? "bg-rose-600 text-white"
                       : "text-zinc-300 hover:text-white"
                   }`}
                 >

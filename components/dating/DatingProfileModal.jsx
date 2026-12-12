@@ -359,16 +359,16 @@ export function DatingProfileModal({
           {(compatibility.sharedInterests.length > 0 ||
             compatibility.sameArea ||
             compatibility.sameGoal) && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/[0.08] px-3 py-2.5">
               {compatibility.sharedInterests.length > 0 && (
-                <span className="text-[11px] font-semibold text-emerald-200">
+                <span className="text-[11px] font-semibold text-rose-200">
                   ✨ {compatibility.sharedInterests.length} shared interest
                   {compatibility.sharedInterests.length > 1 ? "s" : ""} (
                   {compatibility.sharedInterests.join(", ")})
                 </span>
               )}
               {compatibility.sameArea && (
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-200">
                   Same campus area
                 </span>
               )}
@@ -394,7 +394,7 @@ export function DatingProfileModal({
                 </div>
               )}
               {p.love_language && (
-                <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 py-2.5">
+                <div className="rounded-xl border border-rose-400/25 bg-rose-500/[0.08] px-3 py-2.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
                     Love Language
                   </p>

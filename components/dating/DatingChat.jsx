@@ -1092,7 +1092,7 @@ export function DatingChat({
                   onClick={handleBlock}
                   className={`block w-full px-3.5 py-2 text-left text-xs ${
                     isBlocked
-                      ? "text-emerald-300 hover:bg-emerald-500/10"
+                      ? "text-rose-300 hover:bg-rose-500/10"
                       : "text-rose-300 hover:bg-rose-500/10"
                   }`}
                 >
@@ -1661,7 +1661,7 @@ export function DatingChat({
           <button
             type="button"
             onClick={handleBlock}
-            className="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-600/20 px-3 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-600/30"
+            className="shrink-0 rounded-xl border border-rose-500/40 bg-rose-600/20 px-3 py-1.5 font-semibold text-rose-200 transition hover:bg-rose-600/30"
           >
             Unblock
           </button>

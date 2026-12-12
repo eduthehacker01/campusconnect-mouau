@@ -172,7 +172,7 @@ export default async function HomePage() {
                 Building Communities.
               </h1>
 
-              <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3.5 sm:text-[15px]">
+              <p className="mt-2 max-w-xl text-xs leading-relaxed text-gray-200 sm:mt-3.5 sm:text-[15px]">
                 Buy and sell on Marketplace, find verified Accommodation &amp;
                 roommates, discover campus Events, and connect on Dating around
                 Michael Okpara University of Agriculture, Umudike (MOUAU).
@@ -233,7 +233,7 @@ export default async function HomePage() {
                     <h3 className="mt-2.5 text-xs font-semibold text-white transition group-hover:text-brand-300 sm:mt-3.5 sm:text-sm">
                       {item.label}
                     </h3>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-gray-200 sm:mt-1 sm:text-xs sm:leading-relaxed">
                       {item.description}
                     </p>
                   </Link>
@@ -263,7 +263,7 @@ export default async function HomePage() {
                     >
                       {label}
                     </h3>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400 sm:mt-1 sm:text-xs sm:leading-relaxed">
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-gray-200 sm:mt-1 sm:text-xs sm:leading-relaxed">
                       {description}
                     </p>
                   </Link>
@@ -348,14 +348,14 @@ export default async function HomePage() {
               <h2 className="mt-1 text-lg font-bold tracking-tight text-white sm:text-xl">
                 Meet &amp; Connect with Students Around Umudike
               </h2>
-              <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+              <p className="mt-1 max-w-xl text-xs leading-relaxed text-gray-200 sm:text-sm">
                 Discover nearby campus profiles, match with people who share your
                 vibe, and chat privately on MOUAU Connect.
               </p>
             </div>
             <Link
               href="/dating"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-pink-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-pink-500 sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-500 sm:text-sm"
             >
               <HeartIcon className="h-4 w-4 fill-white text-white" />
               <span>Open Dating</span>

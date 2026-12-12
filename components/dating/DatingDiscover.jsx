@@ -667,7 +667,7 @@ export function DatingDiscover({
             {likeOpacity > 0.05 && (
               <div
                 style={{ opacity: likeOpacity }}
-                className="pointer-events-none absolute left-4 top-12 -rotate-12 rounded-xl border-2 border-emerald-400 bg-emerald-600/85 px-3.5 py-1 text-sm font-extrabold tracking-wider text-white shadow-lg"
+                className="pointer-events-none absolute left-4 top-12 -rotate-12 rounded-xl border-2 border-rose-400 bg-rose-600/90 px-3.5 py-1 text-sm font-extrabold tracking-wider text-white shadow-lg"
               >
                 LIKE ❤️
               </div>
@@ -729,7 +729,7 @@ export function DatingDiscover({
               current.love_language) && (
               <div className="flex flex-wrap gap-1.5">
                 {compatibility.sharedInterests.length > 0 && (
-                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                  <span className="rounded-full border border-rose-400/35 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
                     ✨ {compatibility.sharedInterests.length} in common
                   </span>
                 )}
@@ -759,7 +759,7 @@ export function DatingDiscover({
                       key={t}
                       className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         isShared
-                          ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/35"
+                          ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/35"
                           : "bg-rose-500/15 text-rose-200"
                       }`}
                     >

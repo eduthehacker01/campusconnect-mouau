@@ -69,7 +69,7 @@ export default async function OpportunityDetailPage({ params }) {
             href={item.official_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-500"
+            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-700"
           >
             Visit Official Application Portal ↗
           </a>

@@ -180,7 +180,7 @@ function VoiceNotePlayer({ src, initialDuration, isMe }) {
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
           isMe
             ? "bg-white/20 text-white hover:bg-white/30"
-            : "bg-brand-600 text-white hover:bg-brand-500"
+            : "bg-brand-600 text-white hover:bg-brand-700"
         }`}
       >
         {playing ? (

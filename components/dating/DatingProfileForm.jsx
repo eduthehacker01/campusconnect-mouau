@@ -536,7 +536,7 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
                 onClick={() => set("love_language", active ? "" : lang)}
                 className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                   active
-                    ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-inset ring-emerald-400/50"
+                    ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/50"
                     : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.09]"
                 }`}
               >

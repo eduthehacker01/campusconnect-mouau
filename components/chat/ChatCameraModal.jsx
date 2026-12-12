@@ -372,7 +372,7 @@ export function ChatCameraModal({ onClose, onSendItems }) {
               onClick={handleConfirmSend}
               disabled={sending}
               aria-label="Send media"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg transition hover:bg-brand-500 active:scale-95 disabled:opacity-50"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg transition hover:bg-brand-700 active:scale-95 disabled:opacity-50"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5 translate-x-[1px]" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />

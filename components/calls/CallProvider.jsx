@@ -762,7 +762,7 @@ function CallOverlay({
               type="button"
               onClick={onAccept}
               aria-label="Accept call"
-              className="flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-brand-500 text-white shadow-lg transition active:scale-95"
+              className="flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-brand-600 text-white shadow-lg transition hover:bg-brand-700 active:scale-95"
             >
               {withVideo ? <VideoSvg /> : <PhoneSvg />}
             </button>

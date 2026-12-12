@@ -7,12 +7,12 @@ import {
 
 export function PublicFooter() {
   return (
-    <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 text-slate-400">
+    <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 text-gray-200">
       <div className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
         <div className="grid gap-10 md:grid-cols-12">
           <div className={EXPLORE_NAV_LINKS.length > 0 ? "md:col-span-5" : "md:col-span-7"}>
             <Logo />
-            <p className="mt-3.5 max-w-sm text-xs leading-relaxed text-slate-400 sm:text-sm">
+            <p className="mt-3.5 max-w-sm text-xs leading-relaxed text-gray-200 sm:text-sm">
               Connecting People. Creating Opportunities. Building Communities.
               An independent community platform for students, graduates, local
               businesses, and residents around MOUAU and Umudike.
@@ -63,7 +63,7 @@ export function PublicFooter() {
           )}
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-[11px] text-slate-500 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-[11px] text-gray-300 sm:flex-row">
           <p>© {new Date().getFullYear()} MOUAU Connect. All rights reserved.</p>
           <p>
             Public browsing enabled — explore freely, create an account when
