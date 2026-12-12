@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
@@ -143,11 +144,13 @@ export function NotificationBell() {
       {open && (
         <>
           {/* Subtle mobile dark overlay behind the panel to separate from page content */}
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="fixed inset-x-0 top-[61px] z-40 h-[calc(100dvh-61px)] bg-black/60 sm:hidden"
-          />
+          {typeof document !== "undefined" && createPortal(
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-x-0 top-[61px] z-[30] h-[calc(100dvh-61px)] bg-black/60 sm:hidden"
+            />,
+            document.body
+          )}
 
           <div
             role="menu"
