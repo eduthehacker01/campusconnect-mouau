@@ -5,6 +5,8 @@ import { useRouter, usePathname } from "next/navigation";
 import { LOCATIONS } from "@/lib/constants/locations";
 import { INPUT_CLASS } from "@/lib/utils/format";
 
+const EMPTY_FILTERS = [];
+
 export function UrlFilterBar({
   initialQ = "",
   initialLocation = "All Locations",
@@ -15,10 +17,10 @@ export function UrlFilterBar({
   initialMinStars = "",
   initialSort = "",
   categoryParamName = "category",
-  categories = [],
-  conditionOptions = [],
-  sortOptions = [],
-  extraFilters = [],
+  categories = EMPTY_FILTERS,
+  conditionOptions = EMPTY_FILTERS,
+  sortOptions = EMPTY_FILTERS,
+  extraFilters = EMPTY_FILTERS,
   showLocation = true,
   showPriceRange = false,
   showRatingFilter = false,
@@ -86,9 +88,27 @@ export function UrlFilterBar({
     setSort(initialSort);
   }, [initialSort]);
 
+  const extraFiltersKey = JSON.stringify(
+    extraFilters.map((filter) => [filter.param, filter.value ?? "All"])
+  );
+
   useEffect(() => {
-    setExtraValues(Object.fromEntries(extraFilters.map((filter) => [filter.param, filter.value ?? "All"])));
-  }, [extraFilters]);
+    const next = Object.fromEntries(
+      extraFilters.map((filter) => [filter.param, filter.value ?? "All"])
+    );
+    setExtraValues((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(next);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === next[k])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extraFiltersKey]);
 
   const pushParams = (overrides = {}) => {
     const params = new URLSearchParams();

@@ -18,7 +18,7 @@ import {
   UsersIcon,
 } from "@/components/ui/Icons";
 
-export function NotificationBell() {
+export function NotificationBell({ channelSuffix = "default" } = {}) {
   const pathname = usePathname();
   const { user, isAuthenticated } = useAuthGate();
   const [open, setOpen] = useState(false);
@@ -49,7 +49,7 @@ export function NotificationBell() {
     try {
       if (supabase) {
         channel = supabase
-          .channel(`notif:${user.id}`)
+          .channel(`notif:${user.id}:${channelSuffix}`)
           .on(
             "postgres_changes",
             {

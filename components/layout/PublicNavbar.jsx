@@ -134,7 +134,7 @@ export function PublicNavbar() {
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                <NotificationBell />
+                <NotificationBell channelSuffix="desktop" />
                 <UserMenuDropdown />
               </div>
             ) : (
@@ -150,7 +150,7 @@ export function PublicNavbar() {
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
-            {isAuthenticated && <NotificationBell />}
+            {isAuthenticated && <NotificationBell channelSuffix="mobile" />}
             <Link
               href="/search"
               aria-label="Search"
