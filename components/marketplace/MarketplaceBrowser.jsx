@@ -947,33 +947,6 @@ export function MarketplaceBrowser({
             })}
           </div>
 
-          {/* Quick Campus Pickup Spot Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-            <span className="shrink-0 text-[11px] font-medium text-slate-400">
-              Pickup:
-            </span>
-            {["All Locations", "Main Gate", "Library", "Hostel", "Umudike"].map((spot) => {
-              const active = initialLocation === spot;
-              return (
-                <button
-                  key={spot}
-                  type="button"
-                  onClick={() => {
-                    setLocation(spot);
-                    applyFilters({ location: spot });
-                  }}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? "bg-brand-600/25 text-brand-300 ring-1 ring-inset ring-brand-500/40"
-                      : "border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:bg-white/[0.08] hover:text-white"
-                  }`}
-                >
-                  {spot === "All Locations" ? "Any Spot" : spot}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Mobile Filter Bottom Sheet Drawer */}
           {mobileFiltersOpen && (
             <div

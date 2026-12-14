@@ -118,11 +118,7 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
           </h3>
 
           <div className="mt-1 flex items-center justify-between gap-1.5 text-[11px] text-slate-400 sm:text-xs">
-            <span className="truncate">
-              {item.pickup_spot
-                ? `Pickup: ${item.pickup_spot}`
-                : item.campus_location}
-            </span>
+            <span className="truncate">{item.campus_location}</span>
 
             <span className="inline-flex shrink-0 items-center gap-1">
               {sellerStars > 0 && (

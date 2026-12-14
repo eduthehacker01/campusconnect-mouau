@@ -74,7 +74,6 @@ function ProductsManagerContent() {
   const [editingListing, setEditingListing] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [previewMode, setPreviewMode] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -86,7 +85,6 @@ function ProductsManagerContent() {
     isNegotiable: false,
     campusLocation: USER_LOCATIONS[0],
     customLocation: "",
-    pickupSpot: "Main Gate",
     description: "",
   });
   const [photoItems, setPhotoItems] = useState([]);
@@ -107,7 +105,6 @@ function ProductsManagerContent() {
       isNegotiable: false,
       campusLocation: USER_LOCATIONS[0],
       customLocation: "",
-      pickupSpot: "Main Gate",
       description: "",
     });
     setEditingListing(null);
@@ -122,7 +119,6 @@ function ProductsManagerContent() {
     setPhotoItems([]);
     setVideoItem(null);
     setIsDirty(false);
-    setPreviewMode(false);
     setUploadProgress("");
     setError("");
   };
@@ -159,7 +155,6 @@ function ProductsManagerContent() {
       isNegotiable: Boolean(item.is_negotiable),
       campusLocation: hasLoc ? item.campus_location : item.campus_location ? "Other" : USER_LOCATIONS[0],
       customLocation: hasLoc ? "" : item.campus_location || "",
-      pickupSpot: item.pickup_spot || "Main Gate",
       description: item.description || "",
     });
     const { images, videoUrl } = extractProductMedia(item);
@@ -177,7 +172,6 @@ function ProductsManagerContent() {
         : null
     );
     setIsDirty(false);
-    setPreviewMode(false);
     setUploadProgress("");
     setError("");
     setShowForm(true);
@@ -438,7 +432,7 @@ function ProductsManagerContent() {
           priceNgn: form.priceNgn,
           isNegotiable: Boolean(form.isNegotiable),
           campusLocation: resolvedLocation,
-          pickupSpot: form.pickupSpot,
+          pickupSpot: "",
           description: form.description,
           imageFiles: newImageFiles,
           existingImageUrls: retainedExistingUrls,
@@ -483,7 +477,7 @@ function ProductsManagerContent() {
         priceNgn: form.priceNgn,
         isNegotiable: Boolean(form.isNegotiable),
         campusLocation: resolvedLocation,
-        pickupSpot: form.pickupSpot,
+        pickupSpot: "",
         description: form.description,
         imageFiles: newImageFiles,
         videoFile: videoItem && !videoItem.isExisting ? videoItem.file : null,
@@ -662,11 +656,7 @@ function ProductsManagerContent() {
             </h2>
             {editingListing ? (
               <Badge variant="gold">Editing · No extra fee</Badge>
-            ) : quota.freeRemaining > 0 ? (
-              <Badge variant="verified">
-                Free Listing ({quota.freeLimit - quota.freeRemaining + 1} of {quota.freeLimit})
-              </Badge>
-            ) : quota.creditsRemaining > 0 ? (
+            ) : quota.freeRemaining > 0 ? null : quota.creditsRemaining > 0 ? (
               <Badge variant="brand">
                 {quota.creditsRemaining} paid {quota.creditsRemaining === 1 ? "credit" : "credits"} available
               </Badge>
@@ -844,30 +834,6 @@ function ProductsManagerContent() {
                 />
               )}
             </div>
-
-            <div>
-              <label
-                htmlFor="prod-pickup"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Campus Pickup Spot
-              </label>
-              <select
-                id="prod-pickup"
-                value={form.pickupSpot}
-                onChange={(e) => {
-                  setForm((p) => ({ ...p, pickupSpot: e.target.value }));
-                  setIsDirty(true);
-                }}
-                className={INPUT_CLASS}
-              >
-                <option value="Main Gate">Main Gate</option>
-                <option value="Library">Library</option>
-                <option value="Hostel">Hostel</option>
-                <option value="Umudike">Umudike</option>
-                <option value="Any Public Campus Spot">Any Public Campus Spot</option>
-              </select>
-            </div>
           </div>
 
           <div>
@@ -1034,54 +1000,6 @@ function ProductsManagerContent() {
             </div>
           )}
 
-          {previewMode && (
-            <div className="space-y-3 rounded-xl border border-brand-500/30 bg-forest-950/90 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-                  Listing Preview
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode(false)}
-                  className="text-xs font-medium text-slate-300 hover:text-white"
-                >
-                  Edit details
-                </button>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-12">
-                <div className="sm:col-span-5">
-                  {photoItems[0]?.previewUrl ? (
-                    <img
-                      src={photoItems[0].previewUrl}
-                      alt={form.title || "Listing cover preview"}
-                      className="aspect-square w-full rounded-xl border border-white/10 object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-square items-center justify-center rounded-xl border border-white/10 bg-forest-900 text-xs text-slate-400">
-                      No cover photo selected
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-2 sm:col-span-7">
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="brand">{resolvedCategory}</Badge>
-                    <Badge variant="subtle">{resolvedCondition || "Condition"}</Badge>
-                    <Badge variant="subtle">{resolvedLocation || "Location"}</Badge>
-                  </div>
-                  <h3 className="text-lg font-bold text-white">
-                    {form.title.trim() || "Untitled Product"}
-                  </h3>
-                  <p className="text-xl font-bold tabular-nums text-brand-400">
-                    {form.priceNgn !== "" ? formatNaira(Number(form.priceNgn)) : "₦0"}
-                  </p>
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-slate-300">
-                    {form.description.trim() || "Your product description will appear here."}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
           {error && (
             <div
               role="alert"
@@ -1107,14 +1025,6 @@ function ProductsManagerContent() {
               className="btn-secondary mr-auto"
             >
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={publishing}
-              onClick={() => setPreviewMode((v) => !v)}
-              className="btn-secondary"
-            >
-              {previewMode ? "Hide Preview" : "Preview"}
             </button>
             {(!editingListing || editingListing.status === "draft") && (
               <button

@@ -86,7 +86,7 @@ export default async function ProductDetailPage({ params }) {
             {item.status === "sold" && <Badge variant="gold">Sold</Badge>}
             <Badge variant="subtle">
               <MapPinIcon className="h-3 w-3" />
-              {item.pickup_spot ? `Pickup: ${item.pickup_spot}` : item.campus_location}
+              {item.campus_location}
             </Badge>
           </div>
 
