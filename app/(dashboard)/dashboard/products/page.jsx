@@ -9,16 +9,12 @@ import {
   publishProductListing,
   updateProductListing,
   fetchOwnProducts,
-  fetchMarketplaceQuota,
-  startMarketplaceFeeCheckout,
   updateProductStatus,
   deleteProductListing,
 } from "@/lib/data/marketplaceClient";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import {
-  FREE_MARKETPLACE_LISTINGS,
-  MARKETPLACE_LISTING_FEE_NGN,
   MAX_PRODUCT_IMAGES,
   MARKETPLACE_PRODUCT_CATEGORIES,
   extractProductMedia,
@@ -59,13 +55,6 @@ function ProductsManagerContent() {
   const autoOpenedEditRef = useRef("");
 
   const [listings, setListings] = useState([]);
-  const [quota, setQuota] = useState({
-    usedSlots: 0,
-    freeLimit: FREE_MARKETPLACE_LISTINGS,
-    freeRemaining: FREE_MARKETPLACE_LISTINGS,
-    creditsRemaining: 0,
-    requiresPayment: false,
-  });
   const [loading, setLoading] = useState(true);
   const submittingRef = useRef(false);
   const [showForm, setShowForm] = useState(
@@ -186,26 +175,18 @@ function ProductsManagerContent() {
     }
   }, [searchParams]);
 
-  const refreshListingsAndQuota = async (uid) => {
+  const refreshListings = async (uid) => {
     if (!uid) return;
-    const [rows, q] = await Promise.all([
-      fetchOwnProducts(uid),
-      fetchMarketplaceQuota(uid),
-    ]);
+    const rows = await fetchOwnProducts(uid);
     setListings(rows);
-    setQuota(q);
   };
 
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
-    Promise.all([
-      fetchOwnProducts(user.id),
-      fetchMarketplaceQuota(user.id),
-    ]).then(([rows, q]) => {
+    fetchOwnProducts(user.id).then((rows) => {
       if (!mounted) return;
       setListings(rows);
-      setQuota(q);
       setLoading(false);
     });
     return () => {
@@ -372,40 +353,10 @@ function ProductsManagerContent() {
       return;
     }
 
-    const consumesQuota =
-      targetStatus === "published" &&
-      (!editingListing || editingListing.status === "draft");
-
     submittingRef.current = true;
     setPublishing(true);
 
     try {
-      if (consumesQuota) {
-        const latestQuota = await fetchMarketplaceQuota(user.id);
-        setQuota(latestQuota);
-        if (latestQuota.requiresPayment) {
-          setUploadProgress(
-            `Opening Paystack for ₦${MARKETPLACE_LISTING_FEE_NGN} listing fee…`
-          );
-          const payRes = await startMarketplaceFeeCheckout({
-            userId: user.id,
-            email: user.email,
-          });
-          if (!payRes.ok) {
-            setPublishing(false);
-            setUploadProgress("");
-            if (!payRes.cancelled) {
-              setError(
-                payRes.error ||
-                  "Payment could not be verified. Your listing was not published."
-              );
-            }
-            return;
-          }
-          showToast("Payment verified! Publishing your listing…");
-        }
-      }
-
       setUploadProgress("Preparing upload…");
 
       const retainedExistingUrls = photoItems
@@ -445,7 +396,6 @@ function ProductsManagerContent() {
         setUploadProgress("");
 
         if (updErr) {
-          if (paymentRequired) await refreshListingsAndQuota(user.id);
           setError(updErr);
           return;
         }
@@ -453,7 +403,7 @@ function ProductsManagerContent() {
         setListings((prev) =>
           prev.map((l) => (l.id === editingListing.id ? item : l))
         );
-        await refreshListingsAndQuota(user.id);
+        await refreshListings(user.id);
         resetFormState();
         setShowForm(false);
         if (editSlugParam) router.replace("/dashboard/products");
@@ -488,13 +438,12 @@ function ProductsManagerContent() {
       setUploadProgress("");
 
       if (pubErr) {
-        if (paymentRequired) await refreshListingsAndQuota(user.id);
         setError(pubErr);
         return;
       }
 
       setListings((prev) => [item, ...prev]);
-      await refreshListingsAndQuota(user.id);
+      await refreshListings(user.id);
       resetFormState();
       setShowForm(false);
       if (targetStatus === "draft") {
@@ -654,25 +603,8 @@ function ProductsManagerContent() {
                 ? `Edit Listing: ${editingListing.title}`
                 : "Publish a Marketplace Listing"}
             </h2>
-            {editingListing ? (
-              <Badge variant="gold">Editing · No extra fee</Badge>
-            ) : quota.freeRemaining > 0 ? null : quota.creditsRemaining > 0 ? (
-              <Badge variant="brand">
-                {quota.creditsRemaining} paid {quota.creditsRemaining === 1 ? "credit" : "credits"} available
-              </Badge>
-            ) : (
-              <Badge variant="gold">
-                ₦{MARKETPLACE_LISTING_FEE_NGN} listing fee applies
-              </Badge>
-            )}
+            {editingListing && <Badge variant="gold">Editing</Badge>}
           </div>
-
-          {!editingListing && quota.requiresPayment && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
-              You have used your {quota.freeLimit} free Marketplace listings. Publishing an additional listing requires a{" "}
-              <strong>₦{MARKETPLACE_LISTING_FEE_NGN.toLocaleString("en-NG")}</strong> one-time listing fee via Paystack (saving as a draft is free).
-            </div>
-          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
