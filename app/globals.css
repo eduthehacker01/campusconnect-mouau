@@ -166,79 +166,169 @@ html[data-theme="light"] .dating-theme .surface-card:hover {
 
 /* Borders & translucent dark-mode glass fills -> clean light equivalents */
 html[data-theme="light"] [class*="border-white/"] {
-  border-color: rgba(15, 23, 42, 0.11);
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 html[data-theme="light"] [class*="bg-white/["] {
-  background-color: rgba(15, 23, 42, 0.04);
+  background-color: rgba(15, 23, 42, 0.045);
 }
 
 html[data-theme="light"] [class*="hover:bg-white/["]:hover {
-  background-color: rgba(15, 23, 42, 0.08);
+  background-color: rgba(15, 23, 42, 0.09);
 }
 
-/* Text ink adaptation (simple universal selectors + explicit white restoration for colored/dark surfaces) */
+/* Hardcoded dark panel backgrounds -> clean light surfaces */
+html[data-theme="light"] .bg-\[\#060f08\],
+html[data-theme="light"] .bg-\[\#0b140c\],
+html[data-theme="light"] .bg-\[\#0b1622\],
+html[data-theme="light"] .bg-\[\#0d190e\] {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .bg-\[\#11080c\] {
+  background-color: #fff5f7;
+}
+
+html[data-theme="light"] .bg-brand-950\/60,
+html[data-theme="light"] .bg-brand-950\/70 {
+  background-color: #e8f5ea;
+}
+
+/* Primary & secondary text ink adaptation (zero invisible write-ups) */
 html[data-theme="light"] .text-white,
 html[data-theme="light"] .text-slate-100,
-html[data-theme="light"] .text-gray-100 {
+html[data-theme="light"] .text-gray-100,
+html[data-theme="light"] .hover\:text-white:hover {
   color: #0f172a;
 }
 
+html[data-theme="light"] [class*="text-white/"],
 html[data-theme="light"] .text-slate-200,
-html[data-theme="light"] .text-gray-200 {
+html[data-theme="light"] .text-gray-200,
+html[data-theme="light"] .text-zinc-200,
+html[data-theme="light"] .hover\:text-slate-200:hover {
   color: #1e293b;
 }
 
 html[data-theme="light"] .text-slate-300,
-html[data-theme="light"] .text-gray-300 {
+html[data-theme="light"] .text-gray-300,
+html[data-theme="light"] .text-zinc-300 {
   color: #334155;
 }
 
 html[data-theme="light"] .text-slate-400,
-html[data-theme="light"] .text-gray-400 {
+html[data-theme="light"] .text-gray-400,
+html[data-theme="light"] .text-zinc-400,
+html[data-theme="light"] .hover\:text-slate-400:hover {
   color: #475569;
 }
 
-html[data-theme="light"] .text-brand-300,
-html[data-theme="light"] .text-brand-400 {
-  color: #15803d;
+html[data-theme="light"] .text-slate-500 {
+  color: #475569;
 }
 
+/* Deeper, richer campus greens for clear contrast on light backgrounds */
+html[data-theme="light"] .text-brand-100,
+html[data-theme="light"] .text-brand-200,
+html[data-theme="light"] .text-brand-300,
+html[data-theme="light"] [class*="text-brand-300/"],
+html[data-theme="light"] .text-brand-400,
+html[data-theme="light"] [class*="text-brand-400/"],
+html[data-theme="light"] .text-brand-500 {
+  color: #116614;
+}
+
+html[data-theme="light"] .hover\:text-brand-200:hover,
+html[data-theme="light"] .hover\:text-brand-300:hover {
+  color: #0b4a0d;
+}
+
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #065f46;
+}
+
+/* Accent & status text colors darkened for light backgrounds */
 html[data-theme="light"] .text-pink-300,
 html[data-theme="light"] .text-pink-400,
-html[data-theme="light"] .text-rose-300 {
+html[data-theme="light"] [class*="text-pink-400/"],
+html[data-theme="light"] .hover\:text-pink-300:hover {
   color: #be185d;
 }
 
-html[data-theme="light"] .text-amber-300,
-html[data-theme="light"] .text-amber-200,
-html[data-theme="light"] .text-gold-200,
-html[data-theme="light"] .text-gold-300 {
-  color: #b45309;
+html[data-theme="light"] .text-rose-100,
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400,
+html[data-theme="light"] .hover\:text-rose-200:hover,
+html[data-theme="light"] .hover\:text-rose-300:hover,
+html[data-theme="light"] .hover\:text-rose-400:hover {
+  color: #be123c;
 }
 
-html[data-theme="light"] .placeholder-slate-400::placeholder,
-html[data-theme="light"] .placeholder-slate-500::placeholder {
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] [class*="text-amber-200/"],
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-400,
+html[data-theme="light"] .text-gold-200,
+html[data-theme="light"] .text-gold-300,
+html[data-theme="light"] .text-gold-400,
+html[data-theme="light"] .hover\:text-amber-200:hover,
+html[data-theme="light"] .hover\:text-gold-100:hover,
+html[data-theme="light"] .hover\:text-gold-200:hover,
+html[data-theme="light"] .hover\:text-gold-300:hover {
+  color: #92400e;
+}
+
+html[data-theme="light"] .text-sky-300 {
+  color: #0369a1;
+}
+
+html[data-theme="light"] .text-indigo-300 {
+  color: #4338ca;
+}
+
+html[data-theme="light"] [class*="placeholder-slate-400"]::placeholder,
+html[data-theme="light"] [class*="placeholder-slate-500"]::placeholder {
   color: #64748b;
 }
 
 /* Restore crisp white text on solid colored buttons, badges, and dark media overlays */
 html[data-theme="light"] .btn-primary,
 html[data-theme="light"] .btn-primary *,
+html[data-theme="light"] .btn-primary:hover,
 html[data-theme="light"] .btn-love,
 html[data-theme="light"] .btn-love *,
+html[data-theme="light"] .btn-love:hover,
 html[data-theme="light"] .bg-brand-600,
 html[data-theme="light"] .bg-brand-600 *,
 html[data-theme="light"] .bg-brand-700,
 html[data-theme="light"] .bg-brand-700 *,
-html[data-theme="light"] .bg-rose-600,
-html[data-theme="light"] .bg-rose-600 *,
-html[data-theme="light"] .bg-pink-600,
-html[data-theme="light"] .bg-pink-600 *,
+html[data-theme="light"] .bg-brand-600\/85,
+html[data-theme="light"] .bg-brand-600\/90,
+html[data-theme="light"] .bg-emerald-500\/90,
 html[data-theme="light"] .bg-emerald-600,
 html[data-theme="light"] .bg-emerald-600 *,
-html[data-theme="light"] [class*="bg-black"] .text-white {
+html[data-theme="light"] .bg-rose-500\/90,
+html[data-theme="light"] .bg-rose-600,
+html[data-theme="light"] .bg-rose-600 *,
+html[data-theme="light"] .bg-rose-600\/90,
+html[data-theme="light"] .bg-pink-600,
+html[data-theme="light"] .bg-pink-600 *,
+html[data-theme="light"] [class*="bg-black"] .text-white,
+html[data-theme="light"] [class*="bg-black"] [class*="text-white/"],
+html[data-theme="light"] [class*="bg-black"] .text-slate-200,
+html[data-theme="light"] [class*="bg-black"] .text-gold-300,
+html[data-theme="light"] [class*="bg-black"] .text-amber-300 {
   color: #ffffff;
+}
+
+html[data-theme="light"] [class*="bg-black"] .text-amber-300,
+html[data-theme="light"] [class*="bg-black"] .text-gold-300 {
+  color: #fcd34d;
 }
 
 html[data-theme="light"] [data-keep-dark="true"] {
@@ -249,12 +339,18 @@ html[data-theme="light"] [data-keep-dark="true"] {
   color: #f8fafc;
 }
 
-html[data-theme="light"] [data-keep-dark="true"] .text-white {
+html[data-theme="light"] [data-keep-dark="true"] .text-white,
+html[data-theme="light"] [data-keep-dark="true"] [class*="text-white/"] {
   color: #ffffff;
 }
 
 html[data-theme="light"] [data-keep-dark="true"] .text-slate-300 {
   color: #cbd5e1;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-brand-300,
+html[data-theme="light"] [data-keep-dark="true"] .text-brand-400 {
+  color: #7dd983;
 }
 
 html[data-theme="light"] [data-keep-dark="true"] [class*="border-white/"] {
