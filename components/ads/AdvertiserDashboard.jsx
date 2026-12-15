@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   AD_STATUS_META,
@@ -20,6 +20,7 @@ import { CampaignCreatorWizard } from "@/components/ads/CampaignCreatorWizard";
 import { SponsoredAdCard } from "@/components/ads/SponsoredAdCard";
 import { formatNaira } from "@/lib/utils/format";
 import {
+  ArrowLeftIcon,
   CloseIcon,
   MegaphoneIcon,
   PlusIcon,
@@ -27,8 +28,17 @@ import {
 } from "@/components/ui/Icons";
 
 export function AdvertiserDashboard() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push("/advertise");
+  };
 
   const [settings, setSettings] = useState(DEFAULT_AD_SETTINGS);
   const [campaigns, setCampaigns] = useState([]);
@@ -96,7 +106,19 @@ export function AdvertiserDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label="Go back"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
+        >
+          <ArrowLeftIcon className="h-4 w-4 shrink-0" />
+          <span>Back</span>
+        </button>
+      </div>
+
       {/* Header */}
       <section className="surface-panel flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
         <div className="min-w-0">
@@ -247,6 +269,11 @@ export function AdvertiserDashboard() {
                           year: "numeric",
                         })}
                       </p>
+                      {effectiveStatus === "pending_review" && (
+                        <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                          Payment verified — awaiting admin approval at <span className="font-semibold">/dashboard/admin/ads</span> before appearing to other users.
+                        </p>
+                      )}
                       {camp.rejection_reason && (
                         <p className="mt-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-200">
                           Rejection reason: {camp.rejection_reason}

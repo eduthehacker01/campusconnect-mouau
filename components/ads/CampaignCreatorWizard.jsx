@@ -101,12 +101,12 @@ export function CampaignCreatorWizard({
   const [startsAtLocal, setStartsAtLocal] = useState(() =>
     toLocalDateInputValue(initialCampaign?.starts_at)
   );
-  const [durationDays, setDurationDays] = useState(
-    Math.max(
-      settings.min_duration_days,
-      Math.min(settings.max_duration_days, Number(initialCampaign?.duration_days || 1))
-    )
+  const initialDays = Math.max(
+    settings.min_duration_days,
+    Math.min(settings.max_duration_days, Number(initialCampaign?.duration_days || 1))
   );
+  const [durationDays, setDurationDays] = useState(initialDays);
+  const [durationInput, setDurationInput] = useState(String(initialDays));
   const [agreedToTerms, setAgreedToTerms] = useState(
     Boolean(initialCampaign?.agreed_to_terms)
   );
@@ -182,7 +182,13 @@ export function CampaignCreatorWizard({
       }
     }
     if (targetStep === 5) {
-      if (durationDays < settings.min_duration_days || durationDays > settings.max_duration_days) {
+      const parsedDays = Number(durationInput);
+      if (
+        !durationInput.trim() ||
+        !Number.isFinite(parsedDays) ||
+        parsedDays < settings.min_duration_days ||
+        parsedDays > settings.max_duration_days
+      ) {
         return `Campaign duration must be between ${settings.min_duration_days} and ${settings.max_duration_days} days.`;
       }
     }
@@ -759,19 +765,33 @@ export function CampaignCreatorWizard({
                 Duration (Days · {settings.min_duration_days}–{settings.max_duration_days} days)
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 disabled={isPaidAlready}
-                min={settings.min_duration_days}
-                max={settings.max_duration_days}
-                value={durationDays}
-                onChange={(e) =>
-                  setDurationDays(
-                    Math.max(
-                      settings.min_duration_days,
-                      Math.min(settings.max_duration_days, Number(e.target.value) || 1)
-                    )
-                  )
-                }
+                value={durationInput}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/[^\d]/g, "");
+                  setDurationInput(digits);
+                  if (digits !== "") {
+                    const parsed = Number(digits);
+                    if (Number.isFinite(parsed) && parsed > 0) {
+                      setDurationDays(
+                        Math.min(settings.max_duration_days, Math.max(settings.min_duration_days, parsed))
+                      );
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number(durationInput);
+                  const clamped = Math.max(
+                    settings.min_duration_days,
+                    Math.min(settings.max_duration_days, Number.isFinite(parsed) && parsed >= 1 ? parsed : settings.min_duration_days)
+                  );
+                  setDurationDays(clamped);
+                  setDurationInput(String(clamped));
+                }}
+                placeholder={String(settings.min_duration_days)}
                 className={INPUT_CLASS}
               />
             </div>

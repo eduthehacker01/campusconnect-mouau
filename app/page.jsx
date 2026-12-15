@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/PublicShell";
 
-export const revalidate = 60;
+export const revalidate = 15;
 
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
@@ -76,6 +76,7 @@ const ALL_HERO_QUICK_LINKS = [
   { href: "/dating", label: "Dating", Icon: HeartIcon, sectionKey: "dating", featured: true },
   { href: "/jobs", label: "Jobs & Internships", Icon: BriefcaseIcon, sectionKey: "jobs" },
   { href: "/opportunities", label: "Scholarships & SIWES", Icon: GraduationCapIcon, sectionKey: "opportunities" },
+  { href: "/advertise", label: "Advertise", Icon: MegaphoneIcon, promoted: true },
 ];
 
 const HERO_QUICK_LINKS = ALL_HERO_QUICK_LINKS.filter((item) =>
@@ -183,17 +184,25 @@ export default async function HomePage() {
               <HomeSearchForm />
 
               <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:mt-4 sm:flex-wrap sm:overflow-visible">
-                {HERO_QUICK_LINKS.map(({ href, label, Icon, featured }) => (
+                {HERO_QUICK_LINKS.map(({ href, label, Icon, featured, promoted }) => (
                   <Link
                     key={href}
                     href={href}
                     className={`btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-                      featured ? "border-pink-500/30 text-pink-300 hover:border-pink-400/50" : ""
+                      featured
+                        ? "border-pink-500/30 text-pink-300 hover:border-pink-400/50"
+                        : promoted
+                        ? "border-gold-500/35 bg-gold-500/10 text-gold-200 hover:border-gold-400/60 hover:bg-gold-500/15"
+                        : ""
                     }`}
                   >
                     <Icon
                       className={`h-3.5 w-3.5 ${
-                        featured ? "fill-pink-400 text-pink-400" : "text-brand-400"
+                        featured
+                          ? "fill-pink-400 text-pink-400"
+                          : promoted
+                          ? "text-gold-300"
+                          : "text-brand-400"
                       }`}
                     />
                     <span>{label}</span>
@@ -272,8 +281,8 @@ export default async function HomePage() {
                 ))}
           </div>
 
-          {/* Mobile Promotional Card under Explore Categories */}
-          <div className="mt-3 lg:hidden">
+          {/* Promotional Card under Explore Categories */}
+          <div className="mt-3 sm:mt-4">
             <Link
               href="/advertise"
               className="group flex flex-col gap-3 rounded-2xl border border-gold-500/30 bg-forest-900 p-4 transition hover:border-gold-400/55 sm:flex-row sm:items-center sm:justify-between sm:p-5"

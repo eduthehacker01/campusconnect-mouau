@@ -13,6 +13,7 @@ import { SponsoredAdCard } from "@/components/ads/SponsoredAdCard";
 import { INPUT_CLASS, formatNaira } from "@/lib/utils/format";
 import {
   AlertIcon,
+  ArrowLeftIcon,
   CheckCircleIcon,
   CloseIcon,
   ShieldIcon,
@@ -160,7 +161,18 @@ export function AdminAdsManager() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href="/dashboard/advertise"
+          aria-label="Back to Advertiser Dashboard"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
+        >
+          <ArrowLeftIcon className="h-4 w-4 shrink-0" />
+          <span>Back</span>
+        </Link>
+      </div>
+
       <section className="surface-panel flex flex-wrap items-center justify-between gap-4 border-gold-500/25 p-5 sm:p-6">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-300">

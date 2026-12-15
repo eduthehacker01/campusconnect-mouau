@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import {
   checkUserIsAdmin,
   requireAuthenticatedUser,
@@ -156,6 +157,22 @@ export async function PATCH(request) {
 
   if (updateErr) {
     return NextResponse.json({ error: updateErr.message }, { status: 500 });
+  }
+
+  for (const path of [
+    "/",
+    "/advertise",
+    "/marketplace",
+    "/food-and-businesses",
+    "/services",
+    "/events",
+    "/communities",
+    "/accommodation",
+    "/people",
+  ]) {
+    try {
+      revalidatePath(path);
+    } catch {}
   }
 
   return NextResponse.json({ ok: true, campaign: updated });
