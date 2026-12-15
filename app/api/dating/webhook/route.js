@@ -6,6 +6,7 @@ import {
   paystackConfigured,
 } from "@/lib/server/datingPayments";
 import { applyMarketplacePayment } from "@/lib/server/marketplacePayments";
+import { applyAdPayment } from "@/lib/server/adPayments";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,8 @@ export async function POST(request) {
     const transaction = await fetchPaystackTransaction(event.data.reference);
     if (transaction?.metadata?.product === "mouau-connect-marketplace-listing") {
       await applyMarketplacePayment(transaction);
+    } else if (transaction?.metadata?.product === "mouau-connect-advertising") {
+      await applyAdPayment(transaction);
     } else {
       await applyDatingPayment(transaction);
     }

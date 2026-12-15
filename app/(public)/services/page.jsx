@@ -3,6 +3,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { ServiceCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getServices } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -71,6 +72,8 @@ export default async function ServicesPage({ searchParams }) {
           ))}
         </div>
       )}
+
+      <SponsoredAdSection placement="services" compact />
     </div>
   );
 }

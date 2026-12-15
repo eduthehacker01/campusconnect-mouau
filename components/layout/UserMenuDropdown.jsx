@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   ClockIcon,
   HomeIcon,
+  MegaphoneIcon,
   ShieldIcon,
   UserIcon,
 } from "@/components/ui/Icons";
@@ -121,6 +122,14 @@ export function UserMenuDropdown() {
             >
               <HomeIcon className="h-3.5 w-3.5 text-brand-400" />
               <span>Dashboard</span>
+            </Link>
+            <Link
+              href="/dashboard/advertise"
+              role="menuitem"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-gold-200 transition hover:bg-gold-500/10 hover:text-gold-100"
+            >
+              <MegaphoneIcon className="h-3.5 w-3.5 text-gold-300" />
+              <span>Advertise</span>
             </Link>
             <Link
               href="/dashboard/profile"

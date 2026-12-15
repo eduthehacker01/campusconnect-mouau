@@ -6,6 +6,7 @@ export const revalidate = 60;
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import {
   EXPLORE_NAV_LINKS,
   isSectionEnabled,
@@ -38,6 +39,7 @@ import {
   CategoryIcon,
   GraduationCapIcon,
   HeartIcon,
+  MegaphoneIcon,
   ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
@@ -269,7 +271,41 @@ export default async function HomePage() {
                   </Link>
                 ))}
           </div>
+
+          {/* Mobile Promotional Card under Explore Categories */}
+          <div className="mt-3 lg:hidden">
+            <Link
+              href="/advertise"
+              className="group flex flex-col gap-3 rounded-2xl border border-gold-500/30 bg-forest-900 p-4 transition hover:border-gold-400/55 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-500/35 bg-gold-500/15 text-gold-300"
+                >
+                  <MegaphoneIcon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <span className="inline-block rounded bg-gold-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-300">
+                    Sponsored Placements
+                  </span>
+                  <h3 className="mt-1 text-sm font-bold text-white">
+                    Advertise with MOUAU Connect
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                    Reach students, young people and local customers around MOUAU.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition group-hover:bg-gold-400 sm:w-auto">
+                <span>Start Advertising</span>
+                <ArrowRightIcon className="h-3.5 w-3.5" />
+              </span>
+            </Link>
+          </div>
         </section>
+
+        <SponsoredAdSection placement="homepage" />
 
         {/* 3. Featured Marketplace Products */}
         {showMarketplace && featuredProducts.length > 0 && (

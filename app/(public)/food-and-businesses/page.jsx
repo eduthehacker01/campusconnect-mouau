@@ -3,6 +3,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { BusinessCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getBusinesses } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -69,6 +70,8 @@ export default async function FoodAndBusinessesPage({ searchParams }) {
           ))}
         </div>
       )}
+
+      <SponsoredAdSection placement="food" compact />
     </div>
   );
 }

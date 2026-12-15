@@ -286,6 +286,8 @@ export function CategoryIcon({ iconKey, className = "h-4 w-4" }) {
       return <UtensilsIcon className={className} />;
     case "dating":
       return <HeartIcon className={className} />;
+    case "advertise":
+      return <MegaphoneIcon className={className} />;
     default:
       return <ShoppingBagIcon className={className} />;
   }
@@ -333,6 +335,16 @@ export function ShareIcon({ className }) {
       <circle cx="6" cy="12" r="2.75" />
       <circle cx="18" cy="19" r="2.75" />
       <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+    </Svg>
+  );
+}
+
+export function MegaphoneIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <path d="m3 11 15-6v14L3 13v-2Z" />
+      <path d="M18 9.5a2.5 2.5 0 0 1 0 5" />
+      <path d="M7 14v4.5a1.5 1.5 0 0 0 3 0V15" />
     </Svg>
   );
 }

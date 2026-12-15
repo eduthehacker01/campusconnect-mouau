@@ -19,6 +19,7 @@ import {
   CheckCircleIcon,
   ClockIcon,
   HomeIcon,
+  MegaphoneIcon,
   MessageSquareIcon,
   PenLineIcon,
   PlusIcon,
@@ -36,6 +37,8 @@ function DashboardNavIcon({ iconKey, className = "h-4 w-4" }) {
       return <UserIcon className={className} />;
     case "publish":
       return <PlusIcon className={className} />;
+    case "advertise":
+      return <MegaphoneIcon className={className} />;
     case "products":
       return <ShoppingBagIcon className={className} />;
     case "saved":
@@ -115,7 +118,7 @@ export function DashboardShell({ children }) {
 
   return (
     <div
-      className={`flex min-h-screen flex-col overflow-x-clip pb-16 md:pb-0 ${
+      className={`flex min-h-screen flex-col overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0 ${
         isMessagesPage ? "h-dvh overflow-hidden" : ""
       }`}
     >
@@ -184,6 +187,19 @@ export function DashboardShell({ children }) {
                 </Link>
               );
             })}
+            {profile?.is_admin && (
+              <Link
+                href="/dashboard/admin/ads"
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                  pathname?.startsWith("/dashboard/admin/ads")
+                    ? "bg-gold-500 text-forest-950"
+                    : "border border-gold-500/25 bg-gold-500/10 text-gold-200"
+                }`}
+              >
+                <ShieldIcon className="h-3.5 w-3.5" />
+                <span>Ad Moderation</span>
+              </Link>
+            )}
           </nav>
         </div>
         </div>
@@ -290,6 +306,19 @@ export function DashboardShell({ children }) {
                     </Link>
                   );
                 })}
+                {profile?.is_admin && (
+                  <Link
+                    href="/dashboard/admin/ads"
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                      pathname?.startsWith("/dashboard/admin/ads")
+                        ? "bg-gold-500/15 text-gold-200 ring-1 ring-inset ring-gold-500/35"
+                        : "text-gold-300 hover:bg-gold-500/10 hover:text-gold-200"
+                    }`}
+                  >
+                    <ShieldIcon className="h-4 w-4 text-gold-300" />
+                    <span>Ad Moderation</span>
+                  </Link>
+                )}
               </div>
 
               {UPCOMING_DASHBOARD_MODULES.length > 0 && (

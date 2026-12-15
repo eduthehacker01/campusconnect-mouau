@@ -25,7 +25,7 @@ export function AuthPromptModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-prompt-title"
@@ -33,7 +33,7 @@ export function AuthPromptModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="pop-in w-full max-w-md rounded-2xl border border-white/[0.1] bg-forest-900 p-6 shadow-2xl shadow-black/70"
+        className="pop-in max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.1] bg-forest-900 p-6 shadow-2xl shadow-black/70"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

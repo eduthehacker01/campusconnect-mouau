@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { PersonCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getPeople } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -61,6 +62,8 @@ export default async function PeoplePage({ searchParams }) {
           ))}
         </div>
       )}
+
+      <SponsoredAdSection placement="explore" compact />
     </div>
   );
 }

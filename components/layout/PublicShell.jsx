@@ -5,7 +5,7 @@ import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 export function PublicShell({ children, showFooter = false }) {
   return (
     <div
-      className={`flex min-h-screen flex-col overflow-x-clip pb-16 ${
+      className={`flex min-h-screen flex-col overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom))] ${
         showFooter ? "md:pb-0" : "md:pb-10"
       }`}
     >

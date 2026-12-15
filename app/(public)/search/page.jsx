@@ -117,9 +117,9 @@ export default async function GlobalSearchPage({ searchParams }) {
       ) : (
         <div className="space-y-10">
           {nonEmptyGroups.map((group) => (
-            <section key={group.key}>
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-bold tracking-tight text-white">
+            <section key={group.key} className="min-w-0">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="min-w-0 text-base font-bold tracking-tight text-white">
                   {group.label}{" "}
                   <span className="text-xs font-semibold text-gold-400">
                     ({group.items.length})
@@ -127,13 +127,13 @@ export default async function GlobalSearchPage({ searchParams }) {
                 </h2>
                 <Link
                   href={group.href}
-                  className="text-xs font-bold text-slate-300 hover:text-brand-300"
+                  className="shrink-0 text-xs font-bold text-slate-300 hover:text-brand-300"
                 >
                   Open {group.label} →
                 </Link>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.slice(0, 6).map((item) => {
                   switch (group.key) {
                     case "marketplace":

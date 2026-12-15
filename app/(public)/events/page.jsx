@@ -4,6 +4,7 @@ import { EventCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getEvents } from "@/lib/data/publicQueries";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
 import { EventPeriodFilters } from "@/components/events/EventPeriodFilters";
 
@@ -126,6 +127,8 @@ export default async function EventsPage({ searchParams }) {
           )}
         </div>
       )}
+
+      <SponsoredAdSection placement="events" compact />
     </div>
   );
 }

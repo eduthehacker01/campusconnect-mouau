@@ -6,11 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   PRIMARY_NAV_LINKS,
   EXPLORE_NAV_LINKS,
+  ADVERTISE_NAV_ITEM,
 } from "@/lib/constants/navigation";
 import {
   CategoryIcon,
   ChevronDownIcon,
   CloseIcon,
+  MegaphoneIcon,
 } from "@/components/ui/Icons";
 
 export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile, onSignOut }) {
@@ -148,6 +150,20 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
                     </Link>
                   );
                 })}
+                <div className="my-1.5 border-t border-white/[0.08] pt-1.5">
+                  <Link
+                    href={ADVERTISE_NAV_ITEM.href}
+                    onClick={onClose}
+                    className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-semibold transition ${
+                      pathname?.startsWith(ADVERTISE_NAV_ITEM.href)
+                        ? "border-gold-500/40 bg-gold-500/15 text-gold-200"
+                        : "border-gold-500/20 bg-gold-500/[0.06] text-gold-300 hover:border-gold-500/40 hover:bg-gold-500/10"
+                    }`}
+                  >
+                    <MegaphoneIcon className="h-4 w-4 shrink-0 text-gold-300" />
+                    <span>{ADVERTISE_NAV_ITEM.label}</span>
+                  </Link>
+                </div>
               </div>
             )}
           </div>

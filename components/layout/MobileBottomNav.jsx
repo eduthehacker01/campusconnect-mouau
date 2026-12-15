@@ -14,8 +14,8 @@ import {
 const MOBILE_TABS = [
   { href: "/", label: "Home", Icon: HomeIcon, exact: true },
   { href: "/marketplace", label: "Market", Icon: ShoppingBagIcon },
-  { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon },
   { href: "/dating", label: "Dating", Icon: HeartIcon, featured: true },
+  { href: "/jobs", label: "Jobs", Icon: BriefcaseIcon },
   { href: "/dashboard/messages", label: "Chat", Icon: MessageSquareIcon, authRequired: true },
 ];
 

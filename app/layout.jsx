@@ -5,6 +5,7 @@ import { PresenceProvider } from "@/components/auth/PresenceProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { CallProvider } from "@/components/calls/CallProvider";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
+import { LaunchAdOverlay } from "@/components/ads/LaunchAdOverlay";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -78,6 +79,7 @@ export default function RootLayout({ children }) {
               {children}
               <AuthPromptModal />
               <PwaInstallPrompt />
+              <LaunchAdOverlay />
             </CallProvider>
           </PresenceProvider>
         </AuthGateProvider>

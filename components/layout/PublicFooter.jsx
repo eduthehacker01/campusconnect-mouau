@@ -3,11 +3,12 @@ import { Logo } from "@/components/ui/Logo";
 import {
   PRIMARY_NAV_LINKS,
   EXPLORE_NAV_LINKS,
+  ADVERTISE_NAV_ITEM,
 } from "@/lib/constants/navigation";
 
 export function PublicFooter() {
   return (
-    <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 text-gray-200">
+    <footer className="mt-20 border-t border-white/[0.08] bg-forest-950/95 pb-20 text-gray-200 md:pb-0">
       <div className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
         <div className="grid gap-10 md:grid-cols-12">
           <div className={EXPLORE_NAV_LINKS.length > 0 ? "md:col-span-5" : "md:col-span-7"}>
@@ -37,6 +38,11 @@ export function PublicFooter() {
               <li>
                 <Link href="/search" className="transition hover:text-white">
                   Global Search
+                </Link>
+              </li>
+              <li>
+                <Link href={ADVERTISE_NAV_ITEM.href} className="font-medium text-gold-300 transition hover:text-gold-200">
+                  {ADVERTISE_NAV_ITEM.label}
                 </Link>
               </li>
             </ul>

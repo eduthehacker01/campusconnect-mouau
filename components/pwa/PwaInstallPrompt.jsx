@@ -64,7 +64,7 @@ export function PwaInstallPrompt() {
   };
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-[60] mx-auto max-w-sm sm:left-auto sm:right-5">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-[60] mx-auto max-w-sm sm:left-auto sm:right-5 md:bottom-5">
       <div className="pop-in flex items-center gap-3 rounded-xl border border-brand-500/35 bg-forest-900/95 p-3.5 shadow-2xl shadow-black/70 backdrop-blur-md">
         <img
           src="/icons/icon-192.png"

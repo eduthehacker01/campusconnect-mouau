@@ -4,6 +4,7 @@ import { AccommodationCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getAccommodations } from "@/lib/data/publicQueries";
 
 export const metadata = {
@@ -95,6 +96,8 @@ export default async function AccommodationPage({ searchParams }) {
           ))}
         </div>
       )}
+
+      <SponsoredAdSection placement="explore" compact />
     </div>
   );
 }

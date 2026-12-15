@@ -20,11 +20,14 @@ export function ReportListingButton({
   targetTitle,
   className = "btn-danger w-full",
   label = "Report Listing",
+  dialogTitle = "Report This Listing",
+  reasons = REPORT_REASONS,
+  iconOnly = false,
 }) {
   const { showToast } = useAuthGate();
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(0);
-  const [reason, setReason] = useState(REPORT_REASONS[0]);
+  const [reason, setReason] = useState(reasons[0] || REPORT_REASONS[0]);
   const [details, setDetails] = useState("");
   const [website, setWebsite] = useState(""); // Honeypot field for spam bots
   const [submitting, setSubmitting] = useState(false);
@@ -43,7 +46,7 @@ export function ReportListingButton({
     setError("");
     setDetails("");
     setWebsite("");
-    setReason(REPORT_REASONS[0]);
+    setReason(reasons[0] || REPORT_REASONS[0]);
     setOpenedAt(Date.now());
     setOpen(true);
   };
@@ -87,14 +90,20 @@ export function ReportListingButton({
 
   return (
     <>
-      <button type="button" onClick={handleOpen} className={className}>
-        <FlagIcon className="h-3.5 w-3.5" />
-        <span>{label}</span>
+      <button
+        type="button"
+        onClick={handleOpen}
+        aria-label={label}
+        title={label}
+        className={className}
+      >
+        <FlagIcon className="h-3.5 w-3.5 shrink-0" />
+        {!iconOnly && <span>{label}</span>}
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-forest-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-forest-950/80 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="report-listing-title"
@@ -102,10 +111,10 @@ export function ReportListingButton({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pop-in w-full max-w-md rounded-2xl border border-white/[0.12] bg-forest-900 p-6 shadow-2xl"
+            className="pop-in max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.12] bg-forest-900 p-5 shadow-2xl sm:p-6"
           >
             <div className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300">
                   Trust &amp; Safety
                 </span>
@@ -113,7 +122,7 @@ export function ReportListingButton({
                   id="report-listing-title"
                   className="mt-2 text-lg font-bold text-white"
                 >
-                  Report This Listing
+                  {dialogTitle}
                 </h2>
                 <p className="mt-1 line-clamp-1 text-xs text-slate-400">
                   {targetTitle}
@@ -157,7 +166,7 @@ export function ReportListingButton({
                   onChange={(e) => setReason(e.target.value)}
                   className={INPUT_CLASS}
                 >
-                  {REPORT_REASONS.map((r) => (
+                  {reasons.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>

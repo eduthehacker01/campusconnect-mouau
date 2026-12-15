@@ -4,6 +4,7 @@ import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { CommunitiesDiscoverGrid } from "@/components/communities/CommunitiesDiscoverGrid";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getCommunities } from "@/lib/data/publicQueries";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,8 @@ export default async function CommunitiesPage({ searchParams }) {
       ) : (
         <CommunitiesDiscoverGrid communities={communities} />
       )}
+
+      <SponsoredAdSection placement="explore" compact />
     </div>
   );
 }

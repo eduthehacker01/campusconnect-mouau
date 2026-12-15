@@ -156,7 +156,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
             role="menu"
             aria-label="Notifications"
             style={{ backgroundColor: "#0b140c" }}
-            className="pop-in fixed inset-x-3 top-[64px] z-50 w-auto rounded-xl border border-white/[0.14] bg-forest-900 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]"
+            className="pop-in fixed inset-x-3 top-[64px] z-50 max-h-[calc(100dvh-5.5rem)] w-auto overflow-y-auto overscroll-contain rounded-xl border border-white/[0.14] bg-forest-900 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-2 pb-2 pt-0.5">
               <span className="text-xs font-semibold text-white">

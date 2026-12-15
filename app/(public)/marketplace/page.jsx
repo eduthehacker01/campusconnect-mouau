@@ -1,4 +1,5 @@
 import { MarketplaceBrowser } from "@/components/marketplace/MarketplaceBrowser";
+import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { MARKETPLACE_BROWSE_CATEGORIES } from "@/lib/constants/marketplace";
 import { getMarketplaceListingsSafe } from "@/lib/data/publicQueries";
 
@@ -45,22 +46,25 @@ export default async function MarketplacePage({ searchParams }) {
   });
 
   return (
-    <MarketplaceBrowser
-      products={products}
-      loadError={error}
-      referenceNowMs={Date.now()}
-      categories={MARKETPLACE_BROWSE_CATEGORIES}
-      conditions={MARKETPLACE_CONDITIONS}
-      sortOptions={MARKETPLACE_SORT_OPTIONS}
-      initialQ={q}
-      initialLocation={location}
-      initialCategory={category}
-      initialCondition={condition}
-      initialMinPrice={minPrice}
-      initialMaxPrice={maxPrice}
-      initialMinStars={minStars}
-      initialVerifiedOnly={verifiedOnly}
-      initialSort={sort}
-    />
+    <div className="space-y-6">
+      <MarketplaceBrowser
+        products={products}
+        loadError={error}
+        referenceNowMs={Date.now()}
+        categories={MARKETPLACE_BROWSE_CATEGORIES}
+        conditions={MARKETPLACE_CONDITIONS}
+        sortOptions={MARKETPLACE_SORT_OPTIONS}
+        initialQ={q}
+        initialLocation={location}
+        initialCategory={category}
+        initialCondition={condition}
+        initialMinPrice={minPrice}
+        initialMaxPrice={maxPrice}
+        initialMinStars={minStars}
+        initialVerifiedOnly={verifiedOnly}
+        initialSort={sort}
+      />
+      <SponsoredAdSection placement="marketplace" compact />
+    </div>
   );
 }

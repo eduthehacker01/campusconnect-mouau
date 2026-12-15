@@ -12,6 +12,13 @@ const ALLOWED_REASONS = new Set([
   "Prohibited product",
   "Inappropriate images",
   "Suspicious seller",
+  "Scam advertisement",
+  "Fake investment promise",
+  "Misleading claim",
+  "Prohibited or illegal product",
+  "Impersonation",
+  "Fraudulent job advert",
+  "Malicious link",
   "Other",
 ]);
 
@@ -25,6 +32,7 @@ const ALLOWED_TARGETS = new Set([
   "business",
   "community_post",
   "community_comment",
+  "advertisement",
 ]);
 
 // Sliding-window rate limit: max 5 reports per 15 minutes per IP

@@ -48,14 +48,14 @@ export function PublicNavbar() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-forest-950/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-3 sm:px-4 lg:gap-3 lg:px-6 xl:gap-4">
           <div className="shrink-0">
             <Logo />
           </div>
 
           <nav
             aria-label="Main Public Navigation"
-            className="hidden items-center gap-1 lg:flex"
+            className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1"
           >
             {PRIMARY_NAV_LINKS.map((item) => {
               const active =
@@ -68,7 +68,7 @@ export function PublicNavbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition xl:px-3 ${
                       active
                         ? "bg-pink-500/15 text-pink-300 ring-1 ring-inset ring-pink-500/30"
                         : "text-pink-400 hover:bg-white/[0.05] hover:text-pink-300"
@@ -84,7 +84,7 @@ export function PublicNavbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition xl:px-3 ${
                     active
                       ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
                       : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
@@ -108,7 +108,7 @@ export function PublicNavbar() {
                   });
                 }
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition xl:px-3 ${
                 pathname?.startsWith("/dashboard/messages")
                   ? "bg-brand-600/15 text-brand-300 ring-1 ring-inset ring-brand-500/30"
                   : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
@@ -119,7 +119,7 @@ export function PublicNavbar() {
             </Link>
           </nav>
 
-          <div className="hidden items-center gap-2.5 lg:flex">
+          <div className="hidden shrink-0 items-center gap-2 lg:flex xl:gap-2.5">
             <form onSubmit={handleSearchSubmit} className="relative">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
@@ -128,7 +128,7 @@ export function PublicNavbar() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search…"
                 aria-label="Search MOUAU Connect"
-                className="w-36 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-52 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-48"
+                className="w-28 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-40 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-44 xl:focus:w-52"
               />
             </form>
 
