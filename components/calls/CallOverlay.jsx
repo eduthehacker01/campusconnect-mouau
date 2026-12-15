@@ -422,6 +422,7 @@ export function CallOverlay({
     <div
       role="dialog"
       aria-label="Call"
+      data-keep-dark="true"
       className="fixed inset-0 z-[100] flex flex-col bg-forest-950"
     >
       {/* Dedicated remote audio element (always mounted so voice & swapped video calls stay audible) */}

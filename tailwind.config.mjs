@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: [
     "./app/**/*.{js,jsx,ts,tsx}",
     "./components/**/*.{js,jsx,ts,tsx}",
@@ -25,10 +26,10 @@ export default {
           950: "#072909",
         },
         forest: {
-          700: "#1b301d",
-          800: "#122114",
-          900: "#0b140c",
-          950: "#060c07",
+          700: "rgb(var(--forest-700) / <alpha-value>)",
+          800: "rgb(var(--forest-800) / <alpha-value>)",
+          900: "rgb(var(--forest-900) / <alpha-value>)",
+          950: "rgb(var(--forest-950) / <alpha-value>)",
         },
         gold: {
           300: "#fcd34d",

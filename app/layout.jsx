@@ -6,6 +6,7 @@ import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { CallProvider } from "@/components/calls/CallProvider";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { LaunchAdOverlay } from "@/components/ads/LaunchAdOverlay";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -67,22 +68,31 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`bg-forest-950 ${jakarta.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`bg-forest-950 ${jakarta.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('mouau_theme');if(t!=='light'&&t!=='dark'){t='dark';}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('light',t==='light');r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-screen bg-forest-950 font-sans text-slate-100 antialiased selection:bg-brand-600/30 selection:text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(29,157,33,0.14),transparent)]"
         />
-        <AuthGateProvider>
-          <PresenceProvider>
-            <CallProvider>
-              {children}
-              <AuthPromptModal />
-              <PwaInstallPrompt />
-              <LaunchAdOverlay />
-            </CallProvider>
-          </PresenceProvider>
-        </AuthGateProvider>
+        <ThemeProvider>
+          <AuthGateProvider>
+            <PresenceProvider>
+              <CallProvider>
+                {children}
+                <AuthPromptModal />
+                <PwaInstallPrompt />
+                <LaunchAdOverlay />
+              </CallProvider>
+            </PresenceProvider>
+          </AuthGateProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

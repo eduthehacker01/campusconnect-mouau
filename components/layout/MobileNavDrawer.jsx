@@ -14,6 +14,7 @@ import {
   CloseIcon,
   MegaphoneIcon,
 } from "@/components/ui/Icons";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile, onSignOut }) {
   const pathname = usePathname();
@@ -169,7 +170,8 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
           </div>
         )}
 
-        <div className="mt-auto border-t border-white/[0.08] pt-4">
+        <div className="mt-auto space-y-3 border-t border-white/[0.08] pt-4">
+          <ThemeToggle variant="row" />
           {isAuthenticated ? (
             <div className="space-y-2">
               <div className="rounded-lg border border-white/[0.06] bg-forest-900/70 px-3 py-2">
