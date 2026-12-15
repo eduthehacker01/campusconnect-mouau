@@ -312,8 +312,8 @@ export function EventCard({ event }) {
       </div>
 
       <div className="mt-auto">
-        <div className="flex gap-2 px-5 pb-4">
-          <Link href={`/events/${event.slug}`} className="btn-primary flex-1">
+        <div className="flex items-center gap-2 px-5 pb-4">
+          <Link href={`/events/${event.slug}`} className="btn-primary flex-1 py-2 text-xs">
             Event Details
           </Link>
           {!event.is_past && !event.is_cancelled && <EventRsvpButton event={event} />}
@@ -366,14 +366,23 @@ export function ServiceCard({ service }) {
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Link href={`/services/${service.slug}`} className="btn-primary flex-1">
+        <Link href={`/services/${service.slug}`} className="btn-primary flex-1 py-2 text-xs">
           View Service
         </Link>
         <ProtectedActionButton
-          href={`/services/${service.slug}`}
+          href={(() => {
+            const params = new URLSearchParams();
+            if (service.provider_username) params.set("to", service.provider_username);
+            if (service.provider_id) params.set("sellerId", service.provider_id);
+            if (service.provider_name) params.set("name", service.provider_name);
+            if (service.title) params.set("itemTitle", service.title);
+            if (service.slug) params.set("itemUrl", `/services/${service.slug}`);
+            const qs = params.toString();
+            return qs ? `/dashboard/messages?${qs}` : "/dashboard/messages";
+          })()}
           promptTitle="Contact Service Provider"
-          promptMessage="Join MOUAU Connect to message service providers, request quotes, and book appointments."
-          className="btn-secondary px-3.5"
+          promptMessage="Join MOUAU Connect to message service providers directly and book appointments."
+          className="btn-secondary px-3.5 py-2 text-xs"
         >
           Contact
         </ProtectedActionButton>
@@ -745,8 +754,22 @@ export function OpportunityCard({ item }) {
 
 export function LostFoundCard({ item }) {
   return (
-    <article className="surface-card flex flex-col justify-between p-5">
+    <article className="surface-card flex flex-col justify-between overflow-hidden p-5">
       <div>
+        {item.image_url && (
+          <Link
+            href={`/lost-and-found/${item.slug}`}
+            className="mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950"
+          >
+            <img
+              src={item.image_url}
+              alt={item.title}
+              loading="lazy"
+              decoding="async"
+              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
+            />
+          </Link>
+        )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
             {item.item_status}

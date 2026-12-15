@@ -67,6 +67,7 @@ export function DashboardShell({ children }) {
   const isMessagesPage = pathname?.startsWith("/dashboard/messages");
   const isProductsPage = pathname?.startsWith("/dashboard/products");
   const isSavedPage = pathname?.startsWith("/dashboard/saved");
+  const isPublishPage = pathname?.startsWith("/dashboard/publish");
   const isAdvertisePage =
     pathname?.startsWith("/dashboard/advertise") ||
     pathname?.startsWith("/dashboard/admin/ads");
@@ -128,7 +129,7 @@ export function DashboardShell({ children }) {
       <PublicNavbar />
 
       {/* Compact Mobile Dashboard Strip (hidden on dedicated app screens) */}
-      {!isProductsPage && !isSavedPage && !isMessagesPage && !isAdvertisePage && (
+      {!isProductsPage && !isSavedPage && !isMessagesPage && !isAdvertisePage && !isPublishPage && (
         <div className="sticky top-[57px] z-30 border-b border-white/[0.08] bg-forest-950/95 backdrop-blur-md lg:hidden">
         <div className="mx-auto max-w-7xl px-4 py-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">

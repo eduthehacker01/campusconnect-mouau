@@ -6,6 +6,8 @@ import { ListingDetailActions } from "@/components/listings/ListingDetailActions
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { getLostFoundBySlug } from "@/lib/data/publicQueries";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const item = await getLostFoundBySlug(slug);
@@ -50,6 +52,16 @@ export default async function LostFoundDetailPage({ params }) {
           {item.title}
         </h1>
 
+        {item.image_url && (
+          <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-black/50">
+            <img
+              src={item.image_url}
+              alt={item.title}
+              className="max-h-96 w-full object-contain"
+            />
+          </div>
+        )}
+
         <p className="text-sm font-semibold text-gold-400">
           Location Details: {item.area_detail}
         </p>
@@ -81,6 +93,7 @@ export default async function LostFoundDetailPage({ params }) {
           contactLabel="Contact Owner / Finder"
           contactPromptTitle="Contact Owner or Finder"
           contactPromptMessage="Join MOUAU Connect to message the owner or finder directly and arrange a safe handover."
+          recipientId={item.reporter_id || ""}
           recipientUsername={item.reporter_username || ""}
           recipientName={item.reporter_name || "MOUAU Member"}
           showContact={!item.is_resolved}

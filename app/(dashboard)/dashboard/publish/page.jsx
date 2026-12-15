@@ -11,8 +11,10 @@ import {
   publishAccommodationListing,
   publishLostFoundListing,
   updateEventListing,
+  uploadLostFoundImage,
 } from "@/lib/data/publishingClient";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
+import { LostFoundCameraModal } from "@/components/publish/LostFoundCameraModal";
 import {
   ACCOMMODATION_PUBLISH_FEE_NGN,
   EVENT_PUBLISH_FEE_NGN,
@@ -20,7 +22,7 @@ import {
 } from "@/lib/constants/publishingPlan";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
 import { INPUT_CLASS } from "@/lib/utils/format";
-import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
+import { AlertIcon, ArrowLeftIcon, CheckCircleIcon, CloseIcon, UploadIcon } from "@/components/ui/Icons";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -141,6 +143,8 @@ function PublishHubContent() {
     description: "",
     contactInstructions: "",
   });
+  const [lfPhoto, setLfPhoto] = useState(null); // { file, previewUrl }
+  const [lfCameraOpen, setLfCameraOpen] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("type");
@@ -475,9 +479,20 @@ function PublishHubContent() {
       });
       href = `/accommodation/${result.item?.slug || ""}`;
     } else if (activeTab === "lost-found") {
+      let lfImageUrl = null;
+      if (lfPhoto?.file) {
+        const uploaded = await uploadLostFoundImage(user.id, lfPhoto.file);
+        if (uploaded.error) {
+          setSubmitting(false);
+          setError(uploaded.error);
+          return;
+        }
+        lfImageUrl = uploaded.url;
+      }
       result = await publishLostFoundListing({
         userId: user.id,
         ...lfForm,
+        imageUrl: lfImageUrl,
       });
       href = `/lost-and-found/${result.item?.slug || ""}`;
     }
@@ -513,13 +528,28 @@ function PublishHubContent() {
     } else if (activeTab === "accommodation") {
       setAccomForm((p) => ({ ...p, title: "", priceNgn: "", area: "", description: "" }));
     } else if (activeTab === "lost-found") {
+      if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
+      setLfPhoto(null);
       setLfForm((p) => ({ ...p, title: "", areaDetail: "", description: "", contactInstructions: "" }));
     }
   };
 
   return (
     <div className="space-y-6">
-      {activeTab === "event" && <EventsBackButton href={editingEventId ? "/dashboard/events" : "/events"} label={editingEventId ? "Back to My Events" : "Back to Events"} />}
+      <div className="flex items-center justify-between gap-3">
+        {editingEventId ? (
+          <EventsBackButton href="/dashboard/events" label="Back to My Events" />
+        ) : (
+          <Link
+            href="/"
+            aria-label="Back to Home"
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
+          >
+            <ArrowLeftIcon className="h-4 w-4 shrink-0" />
+            <span>Back</span>
+          </Link>
+        )}
+      </div>
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
           Community Publishing
@@ -1035,7 +1065,73 @@ function PublishHubContent() {
                 className={INPUT_CLASS}
               />
             </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-white">
+                  Item Photo (Optional)
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Upload a picture of the item or snap it directly with your camera so owners can identify it easily (no sensitive ID card numbers).
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <label className="btn-secondary cursor-pointer px-3 py-2 text-xs">
+                  <UploadIcon className="h-3.5 w-3.5" />
+                  <span>{lfPhoto ? "Change Picture" : "Choose Picture"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
+                      setLfPhoto({ file, previewUrl: URL.createObjectURL(file) });
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLfCameraOpen(true)}
+                  className="btn-secondary px-3 py-2 text-xs"
+                >
+                  <span>Snap Item Photo</span>
+                </button>
+              </div>
+              {lfPhoto?.previewUrl && (
+                <div className="relative inline-block overflow-hidden rounded-xl border border-white/10">
+                  <img
+                    src={lfPhoto.previewUrl}
+                    alt="Lost or found item preview"
+                    className="max-h-48 w-full max-w-xs object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(lfPhoto.previewUrl);
+                      setLfPhoto(null);
+                    }}
+                    aria-label="Remove item photo"
+                    className="absolute right-2 top-2 rounded-lg bg-black/75 p-1.5 text-white hover:bg-rose-600"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
           </>
+        )}
+
+        {lfCameraOpen && (
+          <LostFoundCameraModal
+            onClose={() => setLfCameraOpen(false)}
+            onCapture={(file) => {
+              if (!file) return;
+              if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
+              setLfPhoto({ file, previewUrl: URL.createObjectURL(file) });
+            }}
+          />
         )}
 
         {error && (

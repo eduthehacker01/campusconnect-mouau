@@ -25,6 +25,7 @@ export function ListingDetailActions({
   contactLabel = "Contact",
   contactPromptTitle = "Send a Message",
   contactPromptMessage = "Join MOUAU Connect to message members directly and connect safely.",
+  recipientId = "",
   recipientUsername = "",
   recipientName = "",
   saveLabel = "Save Item",
@@ -58,11 +59,13 @@ export function ListingDetailActions({
   const buildContactUrl = () => {
     const params = new URLSearchParams();
     const cleanTo = String(recipientUsername || "").trim();
+    const cleanId = String(recipientId || "").trim();
     const cleanName = String(recipientName || "").trim();
     const cleanTitle = String(itemTitle || "").trim();
     const cleanUrl = String(itemHref || "").trim();
 
     if (cleanTo) params.set("to", cleanTo);
+    if (cleanId) params.set("sellerId", cleanId);
     if (cleanName) params.set("name", cleanName);
     if (cleanTitle) params.set("itemTitle", cleanTitle);
     if (cleanUrl) params.set("itemUrl", cleanUrl);

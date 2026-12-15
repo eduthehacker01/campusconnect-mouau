@@ -7,6 +7,8 @@ import { ListingDetailActions } from "@/components/listings/ListingDetailActions
 import { getServiceBySlug } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const service = await getServiceBySlug(slug);
@@ -103,6 +105,7 @@ export default async function ServiceDetailPage({ params }) {
               contactLabel="Contact Provider"
               contactPromptTitle="Contact Service Provider"
               contactPromptMessage="Join MOUAU Connect to message service providers, discuss requirements, and book services."
+              recipientId={service.provider_id || ""}
               recipientUsername={service.provider_username || ""}
               recipientName={service.provider_name || ""}
               saveLabel="Save Service"
