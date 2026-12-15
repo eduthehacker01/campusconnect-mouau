@@ -165,56 +165,55 @@ html[data-theme="light"] .dating-theme .surface-card:hover {
 }
 
 /* Borders & translucent dark-mode glass fills -> clean light equivalents */
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *)[class*="border-white/"] {
+html[data-theme="light"] [class*="border-white/"] {
   border-color: rgba(15, 23, 42, 0.11);
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *)[class*="bg-white/["] {
+html[data-theme="light"] [class*="bg-white/["] {
   background-color: rgba(15, 23, 42, 0.04);
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *)[class*="hover:bg-white/["]:hover {
+html[data-theme="light"] [class*="hover:bg-white/["]:hover {
   background-color: rgba(15, 23, 42, 0.08);
 }
 
-/* Text ink adaptation (keeps white text intact on solid colored buttons & dark overlays) */
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-white:not(.btn-primary):not(.btn-love):not([class*="bg-brand-600"]):not([class*="bg-brand-700"]):not([class*="bg-rose-600"]):not([class*="bg-pink-600"]):not([class*="bg-emerald-600"]):not([class*="bg-black"]):not(.bg-brand-600 *):not(.bg-brand-700 *):not(.bg-rose-600 *):not(.bg-pink-600 *):not(.btn-primary *):not(.btn-love *):not([class*="bg-black"] *) {
+/* Text ink adaptation (simple universal selectors + explicit white restoration for colored/dark surfaces) */
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-gray-100 {
   color: #0f172a;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-slate-100,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-gray-100 {
-  color: #0f172a;
-}
-
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-slate-200,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-gray-200 {
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-gray-200 {
   color: #1e293b;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-slate-300,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-gray-300 {
+html[data-theme="light"] .text-slate-300,
+html[data-theme="light"] .text-gray-300 {
   color: #334155;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-slate-400,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-gray-400 {
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-gray-400 {
   color: #475569;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-brand-300,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-brand-400 {
+html[data-theme="light"] .text-brand-300,
+html[data-theme="light"] .text-brand-400 {
   color: #15803d;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-pink-300,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-pink-400,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-rose-300 {
+html[data-theme="light"] .text-pink-300,
+html[data-theme="light"] .text-pink-400,
+html[data-theme="light"] .text-rose-300 {
   color: #be185d;
 }
 
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-amber-300,
-html[data-theme="light"] :not([data-keep-dark="true"]):not([data-keep-dark="true"] *).text-amber-200 {
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-gold-200,
+html[data-theme="light"] .text-gold-300 {
   color: #b45309;
 }
 
@@ -223,12 +222,47 @@ html[data-theme="light"] .placeholder-slate-500::placeholder {
   color: #64748b;
 }
 
+/* Restore crisp white text on solid colored buttons, badges, and dark media overlays */
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .btn-primary *,
+html[data-theme="light"] .btn-love,
+html[data-theme="light"] .btn-love *,
+html[data-theme="light"] .bg-brand-600,
+html[data-theme="light"] .bg-brand-600 *,
+html[data-theme="light"] .bg-brand-700,
+html[data-theme="light"] .bg-brand-700 *,
+html[data-theme="light"] .bg-rose-600,
+html[data-theme="light"] .bg-rose-600 *,
+html[data-theme="light"] .bg-pink-600,
+html[data-theme="light"] .bg-pink-600 *,
+html[data-theme="light"] .bg-emerald-600,
+html[data-theme="light"] .bg-emerald-600 *,
+html[data-theme="light"] [class*="bg-black"] .text-white {
+  color: #ffffff;
+}
+
 html[data-theme="light"] [data-keep-dark="true"] {
   --forest-700: 27 48 29;
   --forest-800: 18 33 20;
   --forest-900: 11 20 12;
   --forest-950: 6 12 7;
   color: #f8fafc;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-white {
+  color: #ffffff;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-slate-300 {
+  color: #cbd5e1;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] [class*="border-white/"] {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="light"] [data-keep-dark="true"] [class*="bg-white/"] {
+  background-color: rgba(255, 255, 255, 0.14);
 }
 
 @keyframes slideUp {

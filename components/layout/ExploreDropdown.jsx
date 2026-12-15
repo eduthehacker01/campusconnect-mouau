@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { EXPLORE_NAV_LINKS, ADVERTISE_NAV_ITEM } from "@/lib/constants/navigation";
 import { CategoryIcon, ChevronDownIcon, MegaphoneIcon, ArrowRightIcon } from "@/components/ui/Icons";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function ExploreDropdown() {
   const [open, setOpen] = useState(false);
@@ -138,6 +139,10 @@ export function ExploreDropdown() {
               </div>
               <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 text-gold-300 transition group-hover:translate-x-0.5" />
             </Link>
+          </div>
+
+          <div className="border-t border-white/[0.08] pt-1.5">
+            <ThemeToggle variant="row" />
           </div>
         </div>
       )}

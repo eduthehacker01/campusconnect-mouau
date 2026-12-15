@@ -8,7 +8,6 @@ import { ExploreDropdown } from "@/components/layout/ExploreDropdown";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 import { UserMenuDropdown } from "@/components/layout/UserMenuDropdown";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { PRIMARY_NAV_LINKS, EXPLORE_NAV_LINKS } from "@/lib/constants/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -133,8 +132,6 @@ export function PublicNavbar() {
               />
             </form>
 
-            <ThemeToggle />
-
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
                 <NotificationBell channelSuffix="desktop" />
@@ -153,7 +150,6 @@ export function PublicNavbar() {
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
-            <ThemeToggle className="h-10 w-10" />
             {isAuthenticated && <NotificationBell channelSuffix="mobile" />}
             <Link
               href="/search"
