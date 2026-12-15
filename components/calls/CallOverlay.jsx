@@ -207,7 +207,11 @@ export function CallOverlay({
     };
   }, [phase]);
 
-  const showRemoteVideo = withVideo && remoteStream && phase === "active";
+  const hasRemoteVideoTrack = Boolean(remoteStream?.getVideoTracks?.().length);
+  const showRemoteVideo =
+    withVideo &&
+    remoteStream &&
+    (phase === "active" || (phase === "connecting" && hasRemoteVideoTrack));
   const canSwap = Boolean(showRemoteVideo && localStream);
   const effectiveSwapped = canSwap ? swapped : false;
 
@@ -422,7 +426,11 @@ export function CallOverlay({
         autoPlay
         playsInline
         muted
-        style={mainIsLocal ? { transform: "scaleX(-1)" } : undefined}
+        style={
+          mainIsLocal
+            ? { transform: "scaleX(-1) translateZ(0)" }
+            : { transform: "translateZ(0)" }
+        }
         className={
           showRemoteVideo
             ? `absolute inset-0 h-full w-full object-cover ${

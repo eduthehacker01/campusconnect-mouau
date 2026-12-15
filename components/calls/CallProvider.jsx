@@ -74,26 +74,6 @@ function buildIceServers() {
   return servers;
 }
 
-/**
- * Wait briefly (up to timeoutMs) for ICE gathering to finish so pc.localDescription.sdp
- * already contains all STUN/TURN candidates in a single message (avoids Realtime rate limits).
- */
-function waitForIceGathering(pc, timeoutMs = 2500) {
-  if (pc.iceGatheringState === "complete") return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      pc.removeEventListener("icegatheringstatechange", onState);
-      resolve();
-    };
-    const onState = () => {
-      if (pc.iceGatheringState === "complete") done();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    pc.addEventListener("icegatheringstatechange", onState);
-  });
-}
-
 async function getMedia(video) {
   const audioConstraints = {
     echoCancellation: true,
@@ -111,36 +91,25 @@ async function getMedia(video) {
     });
     return stream;
   };
+  // Use ideal 720p HD without strict `min` constraints so portrait mobile cameras
+  // lock onto crisp 720x1280 immediately instead of failing down to blurry 320x240.
   try {
     const hdStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
       video: {
         facingMode: "user",
-        width: { ideal: 1920, min: 720 },
-        height: { ideal: 1080, min: 480 },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
         frameRate: { ideal: 30, max: 30 },
       },
     });
     return applyDetailHint(hdStream);
   } catch {
-    try {
-      const medStream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
-        video: {
-          facingMode: "user",
-          width: { ideal: 1280, min: 640 },
-          height: { ideal: 720, min: 480 },
-          frameRate: { ideal: 30 },
-        },
-      });
-      return applyDetailHint(medStream);
-    } catch {
-      const fallbackStream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
-        video: { facingMode: "user" },
-      });
-      return applyDetailHint(fallbackStream);
-    }
+    const fallbackStream = await navigator.mediaDevices.getUserMedia({
+      audio: audioConstraints,
+      video: { facingMode: "user" },
+    });
+    return applyDetailHint(fallbackStream);
   }
 }
 
@@ -160,31 +129,43 @@ async function getCameraTrack() {
       audio: false,
       video: {
         facingMode: "user",
-        width: { ideal: 1920, min: 720 },
-        height: { ideal: 1080, min: 480 },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
         frameRate: { ideal: 30, max: 30 },
       },
     });
     return applyDetailHint(s);
   } catch {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: "user",
-          width: { ideal: 1280, min: 640 },
-          height: { ideal: 720, min: 480 },
-        },
-      });
-      return applyDetailHint(s);
-    } catch {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: "user" },
-      });
-      return applyDetailHint(s);
-    }
+    const s = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: "user" },
+    });
+    return applyDetailHint(s);
   }
+}
+
+/** Prefer hardware-accelerated H.264 / VP9 codecs for sharper video on phones */
+function preferClearVideoCodecs(pc) {
+  try {
+    if (typeof RTCRtpReceiver === "undefined" || !RTCRtpReceiver.getCapabilities) return;
+    const caps = RTCRtpReceiver.getCapabilities("video");
+    if (!caps?.codecs?.length) return;
+    const rank = (mime) => {
+      const m = (mime || "").toLowerCase();
+      if (m === "video/h264") return 0;
+      if (m === "video/vp9") return 1;
+      if (m === "video/vp8") return 2;
+      return 3;
+    };
+    const sorted = [...caps.codecs].sort((a, b) => rank(a.mimeType) - rank(b.mimeType));
+    for (const t of pc.getTransceivers?.() || []) {
+      if (t.sender?.track?.kind === "video" || t.receiver?.track?.kind === "video") {
+        if (typeof t.setCodecPreferences === "function") {
+          t.setCodecPreferences(sorted);
+        }
+      }
+    }
+  } catch {}
 }
 
 /** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
@@ -367,6 +348,7 @@ export function CallProvider({ children }) {
   const invitePayloadRef = useRef(null);
   const inviteRetryRef = useRef(null);
   const autoAcceptCallerRef = useRef(null);
+  const remoteReadyPromiseRef = useRef(null);
   const peerRingingRef = useRef(false);
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
@@ -474,6 +456,7 @@ export function CallProvider({ children }) {
       inviteSentRef.current = false;
       invitePayloadRef.current = null;
       autoAcceptCallerRef.current = null;
+      remoteReadyPromiseRef.current = null;
       offerRef.current = null;
       connectedRef.current = false;
       roleRef.current = null;
@@ -568,13 +551,21 @@ export function CallProvider({ children }) {
       pc.ontrack = (e) => {
         if (e.streams?.[0]) {
           remoteMediaRef.current = e.streams[0];
-          setRemoteStream(e.streams[0]);
+          setRemoteStream(new MediaStream(e.streams[0].getTracks()));
         } else if (e.track) {
           if (!remoteMediaRef.current) {
             remoteMediaRef.current = new MediaStream();
           }
           remoteMediaRef.current.addTrack(e.track);
           setRemoteStream(new MediaStream(remoteMediaRef.current.getTracks()));
+        }
+        // Switch UI to active the very instant the first media frame/audio arrives
+        if (e.track) {
+          e.track.onunmute = () => {
+            if (phaseRef.current === "connecting") {
+              markConnected();
+            }
+          };
         }
       };
 
@@ -648,6 +639,9 @@ export function CallProvider({ children }) {
       setPhase("calling");
 
       try {
+        // Pre-warm recipient's Realtime channel in parallel with mic/camera acquisition
+        getChannel(target.id).catch(() => {});
+
         const stream = await getMedia(video);
         if (phaseRef.current !== "calling") {
           stream.getTracks().forEach((t) => t.stop());
@@ -659,19 +653,18 @@ export function CallProvider({ children }) {
         const pc = createPeerConnection(target.id);
         pcRef.current = pc;
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-        if (video) await boostVideoSender(pc);
+        if (video) {
+          preferClearVideoCodecs(pc);
+          await boostVideoSender(pc);
+        }
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        // Bundle all gathered STUN/TURN candidates into the offer SDP
-        await waitForIceGathering(pc, 2500);
         if (phaseRef.current !== "calling") return;
 
-        const bundledOffer = pc.localDescription || offer;
-        // Candidates gathered after this SDP snapshot must be trickled after the
-        // invite is delivered. Otherwise the caller can silently lose them while
-        // waiting for the recipient's Supabase channel to subscribe.
-        const bundledCandidateCount = localIceRef.current.length;
+        // Send offer immediately (0ms wait) and trickle ICE candidates live for sub-second connect
+        const currentOffer = pc.localDescription || offer;
+        const sentCandidateCount = localIceRef.current.length;
         const invitePayload = {
           caller: {
             id: meRef.current.id,
@@ -681,8 +674,8 @@ export function CallProvider({ children }) {
           },
           video,
           offer: {
-            type: bundledOffer.type,
-            sdp: video ? enhanceVideoSdp(bundledOffer.sdp) : bundledOffer.sdp,
+            type: currentOffer.type,
+            sdp: video ? enhanceVideoSdp(currentOffer.sdp) : currentOffer.sdp,
           },
         };
         const ok = await signal(target.id, "invite", invitePayload);
@@ -698,7 +691,7 @@ export function CallProvider({ children }) {
             inviteRetryRef.current = null;
             return;
           }
-          const latestOffer = pc.localDescription || bundledOffer;
+          const latestOffer = pc.localDescription || currentOffer;
           signal(target.id, "invite", {
             ...invitePayload,
             offer: {
@@ -708,9 +701,9 @@ export function CallProvider({ children }) {
           });
         }, 2000);
 
-        const candidatesAfterOffer = localIceRef.current.slice(bundledCandidateCount);
+        const candidatesAfterOffer = localIceRef.current.slice(sentCandidateCount);
         for (const candidate of candidatesAfterOffer) {
-          await signal(target.id, "ice", { candidate });
+          signal(target.id, "ice", { candidate });
         }
 
         // Immediately push incoming call alert to recipient's phone & laptop even when app is closed
@@ -734,7 +727,7 @@ export function CallProvider({ children }) {
         );
       }
     },
-    [createPeerConnection, resetCall, setPhase, showToast, signal]
+    [createPeerConnection, getChannel, resetCall, setPhase, showToast, signal]
   );
 
   /* ---- incoming ---- */
@@ -746,26 +739,40 @@ export function CallProvider({ children }) {
     closeCallNotifications(p.id);
     setPhase("connecting");
     try {
+      // Acquire media immediately; RTCPeerConnection + remote offer were already pre-warmed while ringing
       const stream = await getMedia(videoRef.current);
+      if (phaseRef.current !== "connecting") {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       localRef.current = stream;
       setLocalStream(stream);
 
-      const pc = createPeerConnection(p.id);
-      pcRef.current = pc;
-      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-      if (videoRef.current) await boostVideoSender(pc);
+      let pc = pcRef.current;
+      if (!pc) {
+        pc = createPeerConnection(p.id);
+        pcRef.current = pc;
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        await flushPendingIce();
+      } else if (remoteReadyPromiseRef.current) {
+        await remoteReadyPromiseRef.current;
+      }
+      if (phaseRef.current !== "connecting") return;
 
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
-      await flushPendingIce();
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      if (videoRef.current) {
+        preferClearVideoCodecs(pc);
+        await boostVideoSender(pc);
+      }
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      // Bundle all gathered STUN/TURN candidates into the answer SDP
-      await waitForIceGathering(pc, 2500);
-      const bundledAnswer = pc.localDescription || answer;
+      // Send answer immediately (0ms ICE wait) — trickle ICE connects on first valid pair in <1s
+      const currentAnswer = pc.localDescription || answer;
       await signal(p.id, "answer", {
         answer: {
-          type: bundledAnswer.type,
-          sdp: videoRef.current ? enhanceVideoSdp(bundledAnswer.sdp) : bundledAnswer.sdp,
+          type: currentAnswer.type,
+          sdp: videoRef.current ? enhanceVideoSdp(currentAnswer.sdp) : currentAnswer.sdp,
         },
       });
     } catch (e) {
@@ -833,18 +840,18 @@ export function CallProvider({ children }) {
       setLocalStream(nextLocal);
 
       pc.addTrack(videoTrack, nextLocal);
+      preferClearVideoCodecs(pc);
       await boostVideoSender(pc);
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc, 1500);
 
-      const bundledOffer = pc.localDescription || offer;
+      const currentOffer = pc.localDescription || offer;
       await signal(p.id, "renegotiate", {
         video: true,
         offer: {
-          type: bundledOffer.type,
-          sdp: enhanceVideoSdp(bundledOffer.sdp),
+          type: currentOffer.type,
+          sdp: enhanceVideoSdp(currentOffer.sdp),
         },
       });
 
@@ -876,7 +883,19 @@ export function CallProvider({ children }) {
       setPeer(caller);
       setWithVideo(Boolean(payload.video));
       setPhase("incoming");
+      // Pre-warm caller's Realtime channel AND RTCPeerConnection + remote offer while ringing
+      // so tapping Accept connects in <1 second.
       signal(caller.id, "ringing");
+      try {
+        const pc = createPeerConnection(caller.id);
+        pcRef.current = pc;
+        remoteReadyPromiseRef.current = pc
+          .setRemoteDescription(new RTCSessionDescription(payload.offer))
+          .then(() => flushPendingIce())
+          .catch(() => {});
+      } catch {
+        remoteReadyPromiseRef.current = null;
+      }
       if (autoAcceptCallerRef.current && autoAcceptCallerRef.current === caller.id) {
         autoAcceptCallerRef.current = null;
         setTimeout(() => {
@@ -998,12 +1017,11 @@ export function CallProvider({ children }) {
         }
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await waitForIceGathering(pc, 1500);
-        const bundledAnswer = pc.localDescription || answer;
+        const currentAnswer = pc.localDescription || answer;
         await signal(p.id, "renegotiate-answer", {
           answer: {
-            type: bundledAnswer.type,
-            sdp: payload.video ? enhanceVideoSdp(bundledAnswer.sdp) : bundledAnswer.sdp,
+            type: currentAnswer.type,
+            sdp: payload.video ? enhanceVideoSdp(currentAnswer.sdp) : currentAnswer.sdp,
           },
         });
         if (payload.video) showToast("Switched to video call");
