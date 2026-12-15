@@ -318,16 +318,14 @@ html[data-theme="light"] .bg-rose-600 *,
 html[data-theme="light"] .bg-rose-600\/90,
 html[data-theme="light"] .bg-pink-600,
 html[data-theme="light"] .bg-pink-600 *,
-html[data-theme="light"] [class*="bg-black"] .text-white,
-html[data-theme="light"] [class*="bg-black"] [class*="text-white/"],
-html[data-theme="light"] [class*="bg-black"] .text-slate-200,
-html[data-theme="light"] [class*="bg-black"] .text-gold-300,
-html[data-theme="light"] [class*="bg-black"] .text-amber-300 {
+html[data-theme="light"] [class*="bg-black"].text-white,
+html[data-theme="light"] [class*="bg-black"][class*="text-white/"],
+html[data-theme="light"] [class*="bg-black"].text-slate-200 {
   color: #ffffff;
 }
 
-html[data-theme="light"] [class*="bg-black"] .text-amber-300,
-html[data-theme="light"] [class*="bg-black"] .text-gold-300 {
+html[data-theme="light"] [class*="bg-black"].text-amber-300,
+html[data-theme="light"] [class*="bg-black"].text-gold-300 {
   color: #fcd34d;
 }
 
