@@ -18,6 +18,7 @@ const CallOverlay = dynamic(
 
 import { sendDirectMessage } from "@/lib/data/socialClient";
 import { sendDatingMessage } from "@/lib/data/datingClient";
+import { syncPushSubscriptionIfGranted } from "@/lib/data/pushNotifications";
 
 const RING_TIMEOUT_MS = 45000;
 
@@ -255,6 +256,23 @@ async function sendCallPushNotification({ recipientId, callerName, callerUsernam
   } catch {}
 }
 
+/** Close any lingering incoming-call OS notifications for a caller */
+function closeCallNotifications(callerId) {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    const tag = callerId ? `mouau-call-${callerId}` : undefined;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.getNotifications(tag ? { tag } : undefined))
+      .then((list) => {
+        list.forEach((n) => {
+          if (!callerId && !String(n.tag || "").startsWith("mouau-call-")) return;
+          n.close();
+        });
+      })
+      .catch(() => {});
+  } catch {}
+}
+
 /** Alert user via OS notification when an incoming call arrives while tab is in background */
 function showLocalIncomingCallNotification(caller, video) {
   if (typeof window === "undefined" || typeof Notification === "undefined") return;
@@ -264,9 +282,13 @@ function showLocalIncomingCallNotification(caller, video) {
   const callType = video ? "video call" : "voice call";
   const title = `Incoming ${callType}`;
   const body = `${caller?.name || "MOUAU Member"} is calling you on MOUAU Connect…`;
-  const href = caller?.username
-    ? `/dashboard/messages?to=${encodeURIComponent(caller.username)}&name=${encodeURIComponent(caller.name || "")}`
-    : "/dashboard/messages";
+  const params = new URLSearchParams();
+  if (caller?.username) params.set("to", caller.username);
+  if (caller?.name) params.set("name", caller.name);
+  params.set("call", "incoming");
+  if (caller?.id) params.set("callerId", caller.id);
+  if (video) params.set("video", "1");
+  const href = `/dashboard/messages?${params.toString()}`;
 
   try {
     if (navigator.serviceWorker?.controller) {
@@ -279,8 +301,17 @@ function showLocalIncomingCallNotification(caller, video) {
             tag: `mouau-call-${caller?.id || "incoming"}`,
             renotify: true,
             requireInteraction: true,
-            vibrate: [300, 150, 300, 150, 300],
-            data: { href },
+            vibrate: [400, 150, 400, 150, 400, 150, 400],
+            actions: [
+              { action: "answer", title: "Answer" },
+              { action: "decline", title: "Decline" },
+            ],
+            data: {
+              href,
+              kind: "incoming_call",
+              callerId: caller?.id || null,
+              video: Boolean(video),
+            },
           })
         )
         .catch(() => {});
@@ -333,7 +364,9 @@ export function CallProvider({ children }) {
   const pendingIceRef = useRef([]);
   const localIceRef = useRef([]);
   const inviteSentRef = useRef(false);
+  const invitePayloadRef = useRef(null);
   const inviteRetryRef = useRef(null);
+  const autoAcceptCallerRef = useRef(null);
   const peerRingingRef = useRef(false);
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
@@ -423,11 +456,15 @@ export function CallProvider({ children }) {
       if (pcRef.current) {
         pcRef.current.onicecandidate = null;
         pcRef.current.ontrack = null;
+        pcRef.current.oniceconnectionstatechange = null;
         pcRef.current.onconnectionstatechange = null;
         try {
           pcRef.current.close();
         } catch {}
         pcRef.current = null;
+      }
+      if (peerRef.current?.id) {
+        closeCallNotifications(peerRef.current.id);
       }
       localRef.current?.getTracks().forEach((t) => t.stop());
       localRef.current = null;
@@ -435,6 +472,8 @@ export function CallProvider({ children }) {
       pendingIceRef.current = [];
       localIceRef.current = [];
       inviteSentRef.current = false;
+      invitePayloadRef.current = null;
+      autoAcceptCallerRef.current = null;
       offerRef.current = null;
       connectedRef.current = false;
       roleRef.current = null;
@@ -649,6 +688,7 @@ export function CallProvider({ children }) {
         const ok = await signal(target.id, "invite", invitePayload);
         if (!ok) throw new Error("signal-failed");
         inviteSentRef.current = true;
+        invitePayloadRef.current = invitePayload;
 
         // Re-send invite briefly until callee acknowledges ringing (helps when callee opens app from push)
         clearInterval(inviteRetryRef.current);
@@ -666,7 +706,7 @@ export function CallProvider({ children }) {
               sdp: video ? enhanceVideoSdp(latestOffer.sdp) : latestOffer.sdp,
             },
           });
-        }, 3500);
+        }, 2000);
 
         const candidatesAfterOffer = localIceRef.current.slice(bundledCandidateCount);
         for (const candidate of candidatesAfterOffer) {
@@ -703,6 +743,7 @@ export function CallProvider({ children }) {
     const offer = offerRef.current;
     if (!p || !offer || phaseRef.current !== "incoming") return;
     clearTimeout(ringTimerRef.current);
+    closeCallNotifications(p.id);
     setPhase("connecting");
     try {
       const stream = await getMedia(videoRef.current);
@@ -735,7 +776,10 @@ export function CallProvider({ children }) {
 
   const declineCall = useCallback(() => {
     const p = peerRef.current;
-    if (p?.id) signal(p.id, "decline");
+    if (p?.id) {
+      closeCallNotifications(p.id);
+      signal(p.id, "decline");
+    }
     resetCall();
   }, [resetCall, signal]);
 
@@ -833,7 +877,14 @@ export function CallProvider({ children }) {
       setWithVideo(Boolean(payload.video));
       setPhase("incoming");
       signal(caller.id, "ringing");
-      navigator.vibrate?.([300, 200, 300, 200, 300]);
+      if (autoAcceptCallerRef.current && autoAcceptCallerRef.current === caller.id) {
+        autoAcceptCallerRef.current = null;
+        setTimeout(() => {
+          acceptCall();
+        }, 50);
+        return;
+      }
+      navigator.vibrate?.([400, 150, 400, 150, 400]);
       showLocalIncomingCallNotification(caller, Boolean(payload.video));
       ringTimerRef.current = setTimeout(() => {
         if (phaseRef.current === "incoming") {
@@ -841,6 +892,27 @@ export function CallProvider({ children }) {
           resetCall("Missed call.");
         }
       }, RING_TIMEOUT_MS);
+    },
+    "call-ready": (payload) => {
+      if (
+        roleRef.current !== "caller" ||
+        phaseRef.current !== "calling" ||
+        !payload?.from ||
+        payload.from !== peerRef.current?.id
+      ) {
+        return;
+      }
+      const basePayload = invitePayloadRef.current;
+      const pc = pcRef.current;
+      if (!basePayload) return;
+      const latestOffer = pc?.localDescription || basePayload.offer;
+      signal(payload.from, "invite", {
+        ...basePayload,
+        offer: {
+          type: latestOffer.type,
+          sdp: videoRef.current ? enhanceVideoSdp(latestOffer.sdp) : latestOffer.sdp,
+        },
+      });
     },
     ringing: (payload) => {
       if (
@@ -947,15 +1019,18 @@ export function CallProvider({ children }) {
     },
   };
 
-  /* ---- listen for calls addressed to me, on every page ---- */
+  /* ---- listen for calls addressed to me, on every page (with auto-reconnect on mobile wake) ---- */
   useEffect(() => {
     if (!isAuthenticated || !user?.id) return;
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
-    const channel = supabase.channel(`calls:${user.id}`);
-    [
+    // Keep push subscription synced whenever permission is already granted
+    syncPushSubscriptionIfGranted(user.id);
+
+    const EVENTS = [
       "invite",
+      "call-ready",
       "ringing",
       "answer",
       "ice",
@@ -964,17 +1039,146 @@ export function CallProvider({ children }) {
       "busy",
       "renegotiate",
       "renegotiate-answer",
-    ].forEach((event) => {
-      channel.on("broadcast", { event }, ({ payload }) => {
-        handlersRef.current[event]?.(payload || {});
+    ];
+
+    let disposed = false;
+    let activeChannel = null;
+    let reconnectTimer = null;
+
+    const connectChannel = () => {
+      if (disposed) return;
+      clearTimeout(reconnectTimer);
+      if (activeChannel) {
+        try {
+          supabase.removeChannel(activeChannel);
+        } catch {}
+        activeChannel = null;
+      }
+
+      const channel = supabase.channel(`calls:${user.id}`);
+      EVENTS.forEach((event) => {
+        channel.on("broadcast", { event }, ({ payload }) => {
+          handlersRef.current[event]?.(payload || {});
+        });
       });
-    });
-    channel.subscribe();
+
+      channel.subscribe((status) => {
+        if (disposed) return;
+        if (status === "SUBSCRIBED") {
+          // If the user opened the app from an incoming-call push notification, ask the caller
+          // to immediately re-send the invite so the ringing screen appears right away.
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            const callParam = url.searchParams.get("call");
+            const callerId = url.searchParams.get("callerId");
+            const callAction = url.searchParams.get("callAction");
+            if (callParam === "incoming" && callerId) {
+              url.searchParams.delete("call");
+              url.searchParams.delete("callerId");
+              url.searchParams.delete("callAction");
+              url.searchParams.delete("video");
+              window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+
+              if (callAction === "decline") {
+                signal(callerId, "decline");
+                closeCallNotifications(callerId);
+              } else {
+                if (callAction === "answer") {
+                  autoAcceptCallerRef.current = callerId;
+                }
+                if (phaseRef.current === "idle") {
+                  signal(callerId, "call-ready");
+                  setTimeout(() => {
+                    if (!disposed && phaseRef.current === "idle") {
+                      signal(callerId, "call-ready");
+                    }
+                  }, 1500);
+                }
+              }
+            }
+          }
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            if (!disposed) connectChannel();
+          }, 2000);
+        }
+      });
+
+      activeChannel = channel;
+    };
+
+    connectChannel();
+
+    const ensureConnected = () => {
+      if (disposed) return;
+      if (!activeChannel || activeChannel.state !== "joined") {
+        connectChannel();
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        ensureConnected();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", ensureConnected);
+    window.addEventListener("focus", ensureConnected);
+
+    const onSwMessage = (event) => {
+      const msg = event?.data;
+      if (!msg || msg.type !== "MOUAU_INCOMING_CALL_ACTION") return;
+      const { action, callerId } = msg;
+      ensureConnected();
+      if (action === "decline") {
+        if (phaseRef.current === "incoming" && (!callerId || peerRef.current?.id === callerId)) {
+          declineCall();
+        } else if (callerId) {
+          closeCallNotifications(callerId);
+          signal(callerId, "decline");
+        }
+        return;
+      }
+      if (action === "answer") {
+        if (phaseRef.current === "incoming" && (!callerId || peerRef.current?.id === callerId)) {
+          acceptCall();
+        } else if (callerId) {
+          autoAcceptCallerRef.current = callerId;
+          signal(callerId, "call-ready");
+        }
+        return;
+      }
+      if (phaseRef.current === "idle" && callerId) {
+        signal(callerId, "call-ready");
+      }
+    };
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", onSwMessage);
+    }
 
     return () => {
-      supabase.removeChannel(channel);
+      disposed = true;
+      clearTimeout(reconnectTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", ensureConnected);
+      window.removeEventListener("focus", ensureConnected);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", onSwMessage);
+      }
+      if (activeChannel) {
+        try {
+          supabase.removeChannel(activeChannel);
+        } catch {}
+      }
     };
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, signal, acceptCall, declineCall]);
 
   /* ---- clean up on sign-out, and hang up if the tab is closed mid-call ---- */
   useEffect(() => {

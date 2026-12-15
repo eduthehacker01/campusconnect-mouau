@@ -51,7 +51,12 @@ export async function POST(request) {
   }
 
   const recipientId = String(body.recipientId || "").trim();
-  const kind = body.kind === "missed" ? "missed" : "incoming";
+  const kind =
+    body.kind === "missed"
+      ? "missed"
+      : body.kind === "cancelled"
+      ? "cancelled"
+      : "incoming";
   const video = Boolean(body.video);
   const callerName = String(body.callerName || "MOUAU Member").trim().slice(0, 80);
   const callerUsername = String(body.callerUsername || "").trim().slice(0, 60);
@@ -62,17 +67,24 @@ export async function POST(request) {
 
   const callTypeLabel = video ? "video call" : "voice call";
   const title =
-    kind === "missed"
+    kind === "missed" || kind === "cancelled"
       ? `Missed ${callTypeLabel}`
       : `Incoming ${callTypeLabel}`;
   const notifBody =
-    kind === "missed"
+    kind === "missed" || kind === "cancelled"
       ? `You missed a ${callTypeLabel} from ${callerName}.`
       : `${callerName} is calling you on MOUAU Connect…`;
 
-  const href = callerUsername
-    ? `/dashboard/messages?to=${encodeURIComponent(callerUsername)}&name=${encodeURIComponent(callerName)}`
-    : "/dashboard/messages";
+  const params = new URLSearchParams();
+  if (callerUsername) params.set("to", callerUsername);
+  if (callerName) params.set("name", callerName);
+  if (kind === "incoming") {
+    params.set("call", "incoming");
+    params.set("callerId", caller.id);
+    if (video) params.set("video", "1");
+  }
+  const query = params.toString();
+  const href = query ? `/dashboard/messages?${query}` : "/dashboard/messages";
 
   const { data: subs, error: subsErr } = await supabase
     .from("push_subscriptions")
@@ -91,8 +103,17 @@ export async function POST(request) {
 
   const payload = JSON.stringify({
     id: `call-${caller.id}-${kind}`,
-    kind: kind === "missed" ? "missed_call" : "incoming_call",
+    kind:
+      kind === "missed"
+        ? "missed_call"
+        : kind === "cancelled"
+        ? "cancelled_call"
+        : "incoming_call",
     tag: `mouau-call-${caller.id}`,
+    callerId: caller.id,
+    callerName,
+    callerUsername,
+    video,
     title,
     body: notifBody,
     href,

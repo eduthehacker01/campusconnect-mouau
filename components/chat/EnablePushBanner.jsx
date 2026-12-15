@@ -43,7 +43,7 @@ export function EnablePushBanner() {
     try {
       await enablePushNotifications(user.id);
       setVisible(false);
-      showToast("Message notifications turned on.");
+      showToast("Call & message notifications turned on.");
     } catch (err) {
       showToast(err?.message || "Could not turn on notifications.");
     } finally {
@@ -63,7 +63,7 @@ export function EnablePushBanner() {
       <div className="flex min-w-0 items-center gap-2.5">
         <BellIcon className="h-4 w-4 shrink-0 text-slate-300" />
         <p className="truncate text-xs font-medium text-slate-200">
-          Turn on message notifications
+          Turn on call &amp; message notifications
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

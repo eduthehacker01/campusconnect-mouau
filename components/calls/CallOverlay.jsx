@@ -140,15 +140,19 @@ export function CallOverlay({
     };
 
     const playIncomingPulse = () => {
-      if (!active || !ctx) return;
+      if (!active) return;
+      try {
+        navigator.vibrate?.([350, 150, 350]);
+      } catch {}
+      if (!ctx) return;
       try {
         if (ctx.state === "suspended") ctx.resume().catch(() => {});
         const now = ctx.currentTime;
         [0, 0.28].forEach((offset) => {
           const gain = ctx.createGain();
           gain.gain.setValueAtTime(0.0001, now + offset);
-          gain.gain.exponentialRampToValueAtTime(0.11, now + offset + 0.03);
-          gain.gain.setValueAtTime(0.11, now + offset + 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + offset + 0.03);
+          gain.gain.setValueAtTime(0.14, now + offset + 0.16);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
 
           const osc = ctx.createOscillator();
@@ -162,6 +166,20 @@ export function CallOverlay({
       } catch {}
     };
 
+    const unlockAudio = () => {
+      if (!active || !ctx) return;
+      if (ctx.state === "suspended") {
+        ctx
+          .resume()
+          .then(() => {
+            if (!active) return;
+            if (phase === "incoming") playIncomingPulse();
+            else playOutgoingPulse();
+          })
+          .catch(() => {});
+      }
+    };
+
     try {
       ctx = new AudioCtx();
       if (phase === "calling") {
@@ -171,11 +189,20 @@ export function CallOverlay({
         playIncomingPulse();
         intervalId = setInterval(playIncomingPulse, 2400);
       }
+      window.addEventListener("pointerdown", unlockAudio, { passive: true });
+      window.addEventListener("keydown", unlockAudio);
+      document.addEventListener("visibilitychange", unlockAudio);
     } catch {}
 
     return () => {
       active = false;
       if (intervalId) clearInterval(intervalId);
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+      document.removeEventListener("visibilitychange", unlockAudio);
+      try {
+        navigator.vibrate?.(0);
+      } catch {}
       if (ctx) ctx.close().catch(() => {});
     };
   }, [phase]);
