@@ -84,6 +84,8 @@ export function DatingChatHeader({
         <button
           type="button"
           onClick={onViewPeer}
+          aria-label={`View ${peer.display_name}'s profile`}
+          title={`View ${peer.display_name}'s profile`}
           className="flex min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
         >
           <div className="relative shrink-0">
@@ -113,13 +115,9 @@ export function DatingChatHeader({
               {peer.display_name}
               {peer.age ? `, ${peer.age}` : ""}
             </p>
-            <p className="inline-flex items-center gap-1 text-[11px] text-rose-300">
-              <HeartIcon className="h-3 w-3" />
-              <span>Tap to view profile</span>
-              {isPeerOnline && (
-                <span className="font-semibold text-pink-400">· Online</span>
-              )}
-            </p>
+            {isPeerOnline && (
+              <p className="text-[11px] font-semibold text-pink-400">Online</p>
+            )}
           </div>
         </button>
       </div>

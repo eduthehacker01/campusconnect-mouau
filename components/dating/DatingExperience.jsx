@@ -165,7 +165,7 @@ function DatingTopBar({
             href="/"
             aria-label="Back to MOUAU Connect"
             title="Back to MOUAU Connect"
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11px] font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-white/[0.14] bg-white/[0.04] px-2.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
           >
             <ArrowLeftIcon className="h-3.5 w-3.5" />
             <span>Exit</span>
@@ -222,7 +222,7 @@ function DatingBottomDock({
               type="button"
               onClick={() => onSelect(id)}
               className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium transition active:scale-95 ${
-                active ? "text-rose-300" : "text-slate-400 hover:text-slate-200"
+                active ? "text-rose-400" : "text-slate-300 hover:text-white"
               }`}
             >
               <span
@@ -232,11 +232,11 @@ function DatingBottomDock({
               >
                 <Icon
                   className={`h-5 w-5 ${
-                    active ? "text-rose-400" : "text-slate-400"
+                    active ? "text-rose-400" : "text-slate-300"
                   }`}
                 />
                 {badge > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-forest-950">
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white/25">
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}

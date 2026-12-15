@@ -39,7 +39,7 @@ import {
   MapPinIcon,
 } from "@/components/ui/Icons";
 
-const SWIPE_THRESHOLD = 95;
+const SWIPE_THRESHOLD = 55;
 
 function Photo({ url, name, className }) {
   if (url) {
@@ -94,8 +94,17 @@ export function DatingDiscover({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startXRef = useRef(0);
+  const startTimeRef = useRef(0);
+  const dragXRef = useRef(0);
+  const pointerIdRef = useRef(null);
   const movedRef = useRef(false);
   const viewedSetRef = useRef(new Set());
+  const likingIdsRef = useRef(new Set());
+  const likesLeftRef = useRef(likesLeft);
+
+  useEffect(() => {
+    likesLeftRef.current = likesLeft;
+  }, [likesLeft]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -197,34 +206,44 @@ export function DatingDiscover({
   };
 
   const likeTarget = async (target) => {
-    if (!target || busy) return;
-    if (!isPremium && likesLeft <= 0) {
+    if (!target || likingIdsRef.current.has(target.user_id)) return;
+    if (!isPremium && likesLeftRef.current <= 0) {
+      dragXRef.current = 0;
       setDragX(0);
       setDragging(false);
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
 
-    setBusy(true);
+    likingIdsRef.current.add(target.user_id);
+    if (!isPremium) {
+      likesLeftRef.current = Math.max(0, likesLeftRef.current - 1);
+    }
+
+    removeProfile(target.user_id);
+    onLikeSent?.();
+    showToast(`You liked ${target.display_name} ❤️`);
+
     const { matched, limitReached, error } = await likeDatingProfile(
       userId,
       target.user_id
     );
-    setBusy(false);
+    likingIdsRef.current.delete(target.user_id);
 
     if (limitReached) {
-      setDragX(0);
-      setDragging(false);
+      setAllProfiles((prev) =>
+        prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
+      );
       onOpenUpgrade?.("You've used your 5 free likes for today.");
       return;
     }
     if (error) {
-      setDragX(0);
-      setDragging(false);
-      return showToast(error);
+      setAllProfiles((prev) =>
+        prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
+      );
+      showToast(error);
+      return;
     }
-
-    onLikeSent?.();
 
     if (matched) {
       onMatch?.({
@@ -233,10 +252,7 @@ export function DatingDiscover({
         age: target.age,
         photo_url: target.photo_url,
       });
-    } else {
-      showToast(`You liked ${target.display_name} ❤️`);
     }
-    removeProfile(target.user_id);
   };
 
   const handleSkip = () => {
@@ -269,6 +285,9 @@ export function DatingDiscover({
   const onPointerDown = (e) => {
     if (reporting || busy) return;
     startXRef.current = e.clientX;
+    startTimeRef.current = Date.now();
+    dragXRef.current = 0;
+    pointerIdRef.current = e.pointerId;
     movedRef.current = false;
     setDragging(true);
   };
@@ -276,16 +295,36 @@ export function DatingDiscover({
   const onPointerMove = (e) => {
     if (!dragging) return;
     const dx = e.clientX - startXRef.current;
-    if (Math.abs(dx) > 8) movedRef.current = true;
+    dragXRef.current = dx;
+    if (Math.abs(dx) > 8) {
+      if (!movedRef.current) {
+        movedRef.current = true;
+        try {
+          e.currentTarget?.setPointerCapture?.(e.pointerId);
+        } catch {}
+      }
+    }
     setDragX(dx);
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e) => {
     if (!dragging) return;
     setDragging(false);
-    if (dragX >= SWIPE_THRESHOLD) {
+    try {
+      if (pointerIdRef.current != null) {
+        e?.currentTarget?.releasePointerCapture?.(pointerIdRef.current);
+      }
+    } catch {}
+    pointerIdRef.current = null;
+
+    const dx = dragXRef.current;
+    const dt = Math.max(1, Date.now() - startTimeRef.current);
+    const velocity = dx / dt;
+    dragXRef.current = 0;
+
+    if (dx >= SWIPE_THRESHOLD || (dx >= 34 && velocity >= 0.3)) {
       likeTarget(current);
-    } else if (dragX <= -SWIPE_THRESHOLD) {
+    } else if (dx <= -SWIPE_THRESHOLD || (dx <= -34 && velocity <= -0.3)) {
       handleSkip();
     } else {
       setDragX(0);
@@ -653,7 +692,10 @@ export function DatingDiscover({
               </>
             )}
 
-            <div className="pointer-events-none absolute left-3 top-6 z-20 flex flex-wrap items-center gap-1.5">
+            <div
+              data-keep-dark="true"
+              className="pointer-events-none absolute left-3 top-6 z-20 flex flex-wrap items-center gap-1.5"
+            >
               {current.is_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold text-white shadow">
                   <CheckCircleIcon className="h-3 w-3" />
@@ -687,7 +729,10 @@ export function DatingDiscover({
             )}
 
             {activeMedia?.type !== "video" && (
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/95 via-black/55 to-transparent px-4 pb-3.5 pt-16">
+              <div
+                data-keep-dark="true"
+                className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/95 via-black/55 to-transparent px-4 pb-3.5 pt-16"
+              >
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 text-xl font-bold text-white">
                     <span className="truncate">
@@ -800,7 +845,10 @@ export function DatingDiscover({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-3 border-t border-white/[0.06] pt-2.5">
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                className="flex items-center justify-center gap-3 border-t border-white/[0.06] pt-2.5"
+              >
                 <button
                   type="button"
                   onClick={handleRewind}

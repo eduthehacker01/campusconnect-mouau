@@ -189,6 +189,10 @@ html[data-theme="light"] .bg-\[\#11080c\] {
   background-color: #fff5f7;
 }
 
+html[data-theme="light"] .bg-\[\#11080c\]\/95 {
+  background-color: rgba(255, 245, 247, 0.96);
+}
+
 html[data-theme="light"] .bg-brand-950\/60,
 html[data-theme="light"] .bg-brand-950\/70 {
   background-color: #e8f5ea;
@@ -312,12 +316,16 @@ html[data-theme="light"] .bg-brand-600\/90,
 html[data-theme="light"] .bg-emerald-500\/90,
 html[data-theme="light"] .bg-emerald-600,
 html[data-theme="light"] .bg-emerald-600 *,
+html[data-theme="light"] .bg-rose-500,
+html[data-theme="light"] .bg-rose-500 *,
 html[data-theme="light"] .bg-rose-500\/90,
 html[data-theme="light"] .bg-rose-600,
 html[data-theme="light"] .bg-rose-600 *,
 html[data-theme="light"] .bg-rose-600\/90,
 html[data-theme="light"] .bg-pink-600,
 html[data-theme="light"] .bg-pink-600 *,
+html[data-theme="light"] .from-rose-500.to-pink-600,
+html[data-theme="light"] .from-rose-500.to-pink-600 *,
 html[data-theme="light"] [class*="bg-black"].text-white,
 html[data-theme="light"] [class*="bg-black"][class*="text-white/"],
 html[data-theme="light"] [class*="bg-black"].text-slate-200 {
@@ -342,8 +350,24 @@ html[data-theme="light"] [data-keep-dark="true"] [class*="text-white/"] {
   color: #ffffff;
 }
 
+html[data-theme="light"] [data-keep-dark="true"] .text-slate-200 {
+  color: #e2e8f0;
+}
+
 html[data-theme="light"] [data-keep-dark="true"] .text-slate-300 {
   color: #cbd5e1;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-rose-200 {
+  color: #fecdd3;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-emerald-300 {
+  color: #6ee7b7;
+}
+
+html[data-theme="light"] [data-keep-dark="true"] .text-emerald-400 {
+  color: #34d399;
 }
 
 html[data-theme="light"] [data-keep-dark="true"] .text-brand-300,
