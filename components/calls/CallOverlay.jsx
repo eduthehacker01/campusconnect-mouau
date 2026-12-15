@@ -102,9 +102,9 @@ export function CallOverlay({
     }
   }, [phase]);
 
-  // Play realistic outgoing ringback tone while calling
+  // Play realistic outgoing ringback tone while calling, or gentle incoming ringtone
   useEffect(() => {
-    if (phase !== "calling") return;
+    if (phase !== "calling" && phase !== "incoming") return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
@@ -112,7 +112,7 @@ export function CallOverlay({
     let intervalId = null;
     let active = true;
 
-    const playPulse = () => {
+    const playOutgoingPulse = () => {
       if (!active || !ctx) return;
       try {
         if (ctx.state === "suspended") ctx.resume().catch(() => {});
@@ -139,10 +139,38 @@ export function CallOverlay({
       } catch {}
     };
 
+    const playIncomingPulse = () => {
+      if (!active || !ctx) return;
+      try {
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        const now = ctx.currentTime;
+        [0, 0.28].forEach((offset) => {
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + offset + 0.03);
+          gain.gain.setValueAtTime(0.11, now + offset + 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+
+          const osc = ctx.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(offset === 0 ? 587.33 : 783.99, now + offset);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.23);
+        });
+      } catch {}
+    };
+
     try {
       ctx = new AudioCtx();
-      playPulse();
-      intervalId = setInterval(playPulse, 3800);
+      if (phase === "calling") {
+        playOutgoingPulse();
+        intervalId = setInterval(playOutgoingPulse, 3800);
+      } else {
+        playIncomingPulse();
+        intervalId = setInterval(playIncomingPulse, 2400);
+      }
     } catch {}
 
     return () => {
@@ -354,7 +382,12 @@ export function CallOverlay({
       className="fixed inset-0 z-[100] flex flex-col bg-forest-950"
     >
       {/* Dedicated remote audio element (always mounted so voice & swapped video calls stay audible) */}
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio
+        ref={remoteAudioRef}
+        autoPlay
+        playsInline
+        className="pointer-events-none fixed h-0 w-0 opacity-0"
+      />
 
       {/* Main full-screen video (remote by default, swaps with local when PiP is tapped) */}
       <video

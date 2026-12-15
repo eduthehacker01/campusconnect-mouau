@@ -216,7 +216,12 @@ function enhanceVideoSdp(sdp) {
     if (line.startsWith("m=video ")) inVideo = true;
     else if (line.startsWith("m=")) inVideo = false;
 
-    if (inVideo && line.startsWith("a=fmtp:") && !line.includes("x-google-start-bitrate")) {
+    if (
+      inVideo &&
+      line.startsWith("a=fmtp:") &&
+      !line.includes("apt=") &&
+      !line.includes("x-google-start-bitrate")
+    ) {
       out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=800;x-google-max-bitrate=3000`);
     } else {
       out.push(line);
@@ -328,6 +333,8 @@ export function CallProvider({ children }) {
   const pendingIceRef = useRef([]);
   const localIceRef = useRef([]);
   const inviteSentRef = useRef(false);
+  const inviteRetryRef = useRef(null);
+  const peerRingingRef = useRef(false);
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
   const connectedRef = useRef(false);
@@ -353,7 +360,8 @@ export function CallProvider({ children }) {
     const supabase = getSupabaseBrowserClient();
     const key = `calls:${userId}`;
     const cached = channelsRef.current.get(key);
-    if (cached && cached.channel?.state !== "closed" && cached.channel?.state !== "errored") {
+    const state = cached?.channel?.state;
+    if (cached && (state === "joined" || state === "joining")) {
       return cached.ready;
     }
     if (cached?.channel) {
@@ -407,6 +415,9 @@ export function CallProvider({ children }) {
   const resetCall = useCallback(
     (notice) => {
       clearTimeout(ringTimerRef.current);
+      clearInterval(inviteRetryRef.current);
+      inviteRetryRef.current = null;
+      peerRingingRef.current = false;
       clearInterval(tickRef.current);
       tickRef.current = null;
       if (pcRef.current) {
@@ -622,7 +633,7 @@ export function CallProvider({ children }) {
         // invite is delivered. Otherwise the caller can silently lose them while
         // waiting for the recipient's Supabase channel to subscribe.
         const bundledCandidateCount = localIceRef.current.length;
-        const ok = await signal(target.id, "invite", {
+        const invitePayload = {
           caller: {
             id: meRef.current.id,
             name: meRef.current.name,
@@ -634,9 +645,28 @@ export function CallProvider({ children }) {
             type: bundledOffer.type,
             sdp: video ? enhanceVideoSdp(bundledOffer.sdp) : bundledOffer.sdp,
           },
-        });
+        };
+        const ok = await signal(target.id, "invite", invitePayload);
         if (!ok) throw new Error("signal-failed");
         inviteSentRef.current = true;
+
+        // Re-send invite briefly until callee acknowledges ringing (helps when callee opens app from push)
+        clearInterval(inviteRetryRef.current);
+        inviteRetryRef.current = setInterval(() => {
+          if (phaseRef.current !== "calling" || peerRingingRef.current) {
+            clearInterval(inviteRetryRef.current);
+            inviteRetryRef.current = null;
+            return;
+          }
+          const latestOffer = pc.localDescription || bundledOffer;
+          signal(target.id, "invite", {
+            ...invitePayload,
+            offer: {
+              type: latestOffer.type,
+              sdp: video ? enhanceVideoSdp(latestOffer.sdp) : latestOffer.sdp,
+            },
+          });
+        }, 3500);
 
         const candidatesAfterOffer = localIceRef.current.slice(bundledCandidateCount);
         for (const candidate of candidatesAfterOffer) {
@@ -789,7 +819,9 @@ export function CallProvider({ children }) {
       const caller = payload?.caller;
       if (!caller?.id || !payload?.offer?.sdp || caller.id === meRef.current.id) return;
       if (phaseRef.current !== "idle") {
-        signal(caller.id, "busy");
+        if (caller.id !== peerRef.current?.id) {
+          signal(caller.id, "busy");
+        }
         return;
       }
       roleRef.current = "callee";
@@ -816,6 +848,9 @@ export function CallProvider({ children }) {
         phaseRef.current === "calling" &&
         payload.from === peerRef.current?.id
       ) {
+        peerRingingRef.current = true;
+        clearInterval(inviteRetryRef.current);
+        inviteRetryRef.current = null;
         setPeerRinging(true);
       }
     },
@@ -943,7 +978,18 @@ export function CallProvider({ children }) {
 
   /* ---- clean up on sign-out, and hang up if the tab is closed mid-call ---- */
   useEffect(() => {
-    if (!isAuthenticated && phaseRef.current !== "idle") resetCall();
+    if (!isAuthenticated) {
+      if (phaseRef.current !== "idle") resetCall();
+      const supabase = getSupabaseBrowserClient();
+      if (supabase && channelsRef.current.size > 0) {
+        for (const { channel } of channelsRef.current.values()) {
+          try {
+            supabase.removeChannel(channel);
+          } catch {}
+        }
+        channelsRef.current.clear();
+      }
+    }
   }, [isAuthenticated, resetCall]);
 
   useEffect(() => {
