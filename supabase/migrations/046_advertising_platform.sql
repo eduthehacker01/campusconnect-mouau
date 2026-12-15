@@ -54,13 +54,14 @@ create table if not exists public.ad_settings (
   standard_daily_price_ngn integer not null default 1000 check (standard_daily_price_ngn >= 100),
   fullscreen_daily_price_ngn integer not null default 5000 check (fullscreen_daily_price_ngn >= 500),
   min_duration_days integer not null default 1 check (min_duration_days >= 1),
-  max_duration_days integer not null default 30 check (max_duration_days >= min_duration_days and max_duration_days <= 90),
+  max_duration_days integer not null default 30 check (max_duration_days <= 90),
   launch_frequency_hours integer not null default 24 check (launch_frequency_hours >= 1 and launch_frequency_hours <= 168),
   launch_countdown_seconds integer not null default 5 check (launch_countdown_seconds >= 3 and launch_countdown_seconds <= 15),
   standard_enabled boolean not null default true,
   fullscreen_enabled boolean not null default true,
   updated_by uuid references auth.users(id) on delete set null,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint ad_settings_duration_bounds_chk check (max_duration_days >= min_duration_days)
 );
 
 insert into public.ad_settings (id)
@@ -293,8 +294,7 @@ alter table public.ad_events enable row level security;
 grant all on public.ad_events to service_role;
 
 -- 7. Support reporting advertisements in public.reports
-alter table public.reports
-  drop constraint if exists reports_unique_user_ad_idx;
+drop index if exists public.reports_unique_user_ad_idx;
 
 create unique index if not exists reports_unique_user_ad_idx
   on public.reports (reporter_id, target_type, target_id)
