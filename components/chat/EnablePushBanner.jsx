@@ -11,7 +11,7 @@ import { BellIcon, CloseIcon } from "@/components/ui/Icons";
 
 const DISMISS_KEY = "mouau_push_banner_dismissed";
 
-export function EnablePushBanner() {
+export function EnablePushBanner({ className = "" } = {}) {
   const { user, showToast } = useAuthGate();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function EnablePushBanner() {
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-900/90 px-3.5 py-2.5">
+    <div className={`flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-900/90 px-3.5 py-2.5 ${className}`}>
       <div className="flex min-w-0 items-center gap-2.5">
         <BellIcon className="h-4 w-4 shrink-0 text-slate-300" />
         <p className="truncate text-xs font-medium text-slate-200">

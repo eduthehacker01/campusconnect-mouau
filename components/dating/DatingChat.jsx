@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { usePresence } from "@/components/auth/PresenceProvider";
 import { useCall } from "@/components/calls/CallProvider";
+import { EnablePushBanner } from "@/components/chat/EnablePushBanner";
 import { useVoiceRecorder } from "@/components/chat/useVoiceRecorder";
 import {
   ATTACHMENT_LABELS,
@@ -1116,6 +1117,7 @@ export function DatingChat({
       )}
 
       {/* Messages Thread (only this section scrolls) */}
+      <EnablePushBanner className="mx-3 mt-2 shrink-0 sm:mx-5" />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           onScroll={(e) => {

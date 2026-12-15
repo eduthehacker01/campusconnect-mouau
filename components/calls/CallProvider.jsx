@@ -113,8 +113,8 @@ async function getMedia(video) {
   }
 }
 
-/** Acquire a single HD camera track for upgrading an active voice call to video */
-async function getCameraTrack() {
+/** Acquire a single HD camera track for upgrading to video or flipping front/back camera */
+async function getCameraTrack(facing = "user") {
   const applyDetailHint = (stream) => {
     const track = stream.getVideoTracks()[0] || null;
     if (track) {
@@ -128,7 +128,7 @@ async function getCameraTrack() {
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
-        facingMode: "user",
+        facingMode: { exact: facing },
         width: { ideal: 1280 },
         height: { ideal: 720 },
         frameRate: { ideal: 30, max: 30 },
@@ -136,11 +136,24 @@ async function getCameraTrack() {
     });
     return applyDetailHint(s);
   } catch {
-    const s = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: "user" },
-    });
-    return applyDetailHint(s);
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: facing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30, max: 30 },
+        },
+      });
+      return applyDetailHint(s);
+    } catch {
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: facing },
+      });
+      return applyDetailHint(s);
+    }
   }
 }
 
@@ -213,7 +226,14 @@ function enhanceVideoSdp(sdp) {
 }
 
 /** Send immediate high-priority Web Push to recipient's phones & laptops */
-async function sendCallPushNotification({ recipientId, callerName, callerUsername, video, kind }) {
+async function sendCallPushNotification({
+  recipientId,
+  callerName,
+  callerUsername,
+  video,
+  kind,
+  source = "messages",
+}) {
   try {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !recipientId) return;
@@ -232,6 +252,7 @@ async function sendCallPushNotification({ recipientId, callerName, callerUsernam
         callerUsername,
         video: Boolean(video),
         kind,
+        source,
       }),
     });
   } catch {}
@@ -263,13 +284,16 @@ function showLocalIncomingCallNotification(caller, video) {
   const callType = video ? "video call" : "voice call";
   const title = `Incoming ${callType}`;
   const body = `${caller?.name || "MOUAU Member"} is calling you on MOUAU Connect…`;
+  const isDating = caller?.source === "dating";
   const params = new URLSearchParams();
-  if (caller?.username) params.set("to", caller.username);
-  if (caller?.name) params.set("name", caller.name);
+  if (!isDating && caller?.username) params.set("to", caller.username);
+  if (!isDating && caller?.name) params.set("name", caller.name);
   params.set("call", "incoming");
   if (caller?.id) params.set("callerId", caller.id);
   if (video) params.set("video", "1");
-  const href = `/dashboard/messages?${params.toString()}`;
+  const href = isDating
+    ? `/dating?${params.toString()}`
+    : `/dashboard/messages?${params.toString()}`;
 
   try {
     if (navigator.serviceWorker?.controller) {
@@ -329,6 +353,7 @@ export function CallProvider({ children }) {
   const [withVideo, setWithVideo] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [facingMode, setFacingMode] = useState("user"); // "user" (front) | "environment" (back)
   const [speakerOn, setSpeakerOn] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [localStream, setLocalStream] = useState(null);
@@ -337,6 +362,8 @@ export function CallProvider({ children }) {
   const phaseRef = useRef("idle");
   const peerRef = useRef(null);
   const videoRef = useRef(false);
+  const facingModeRef = useRef("user");
+  const switchingCamRef = useRef(false);
   const roleRef = useRef(null); // caller | callee
   const pcRef = useRef(null);
   const localRef = useRef(null);
@@ -467,6 +494,9 @@ export function CallProvider({ children }) {
       setPeerRinging(false);
       setMuted(false);
       setCamOff(false);
+      facingModeRef.current = "user";
+      switchingCamRef.current = false;
+      setFacingMode("user");
       setSpeakerOn(false);
       setSeconds(0);
       setPhase("idle");
@@ -509,6 +539,7 @@ export function CallProvider({ children }) {
           callerUsername: meRef.current.username,
           video: isVideo,
           kind: "missed",
+          source: p?.source || "messages",
         });
       }
       resetCall(notice);
@@ -671,6 +702,7 @@ export function CallProvider({ children }) {
             name: meRef.current.name,
             username: meRef.current.username,
             avatar_url: meRef.current.avatar_url || null,
+            source: target.source || "messages",
           },
           video,
           offer: {
@@ -713,6 +745,7 @@ export function CallProvider({ children }) {
           callerUsername: meRef.current.username,
           video,
           kind: "incoming",
+          source: target.source || "messages",
         });
 
         ringTimerRef.current = setTimeout(
@@ -809,6 +842,77 @@ export function CallProvider({ children }) {
     localRef.current?.getVideoTracks().forEach((t) => (t.enabled = !next));
     setCamOff(next);
   }, [camOff]);
+
+  const switchCamera = useCallback(async () => {
+    if (!videoRef.current || switchingCamRef.current) return;
+    if (phaseRef.current === "idle" || phaseRef.current === "incoming") return;
+    const prevFacing = facingModeRef.current;
+    const nextFacing = prevFacing === "user" ? "environment" : "user";
+    switchingCamRef.current = true;
+
+    try {
+      const oldStream = localRef.current;
+      const audioTracks = oldStream ? oldStream.getAudioTracks() : [];
+      const oldVideoTracks = oldStream ? oldStream.getVideoTracks() : [];
+
+      // Stop old video track first — mobile browsers lock camera hardware until released
+      oldVideoTracks.forEach((t) => t.stop());
+
+      let newTrack = null;
+      try {
+        newTrack = await getCameraTrack(nextFacing);
+      } catch {
+        // Device likely has only one camera — restore previous camera gracefully
+        newTrack = await getCameraTrack(prevFacing).catch(() => null);
+        if (newTrack) {
+          const restored = new MediaStream([...audioTracks, newTrack]);
+          localRef.current = restored;
+          setLocalStream(restored);
+          const pc = pcRef.current;
+          const videoSender = pc?.getSenders?.().find((s) => s.track?.kind === "video" || !s.track);
+          if (videoSender) {
+            await videoSender.replaceTrack(newTrack).catch(() => {});
+          }
+        }
+        showToast("No back camera found on this device.");
+        return;
+      }
+
+      if (!newTrack) {
+        showToast("Could not switch camera.");
+        return;
+      }
+
+      // If call ended while switching camera, immediately stop the newly acquired track
+      if (phaseRef.current === "idle") {
+        newTrack.stop();
+        return;
+      }
+
+      const nextStream = new MediaStream([...audioTracks, newTrack]);
+      localRef.current = nextStream;
+      setLocalStream(nextStream);
+
+      const pc = pcRef.current;
+      if (pc?.getSenders) {
+        const videoSender =
+          pc.getSenders().find((s) => s.track?.kind === "video") ||
+          pc.getTransceivers?.().find((t) => t.receiver?.track?.kind === "video")?.sender;
+        if (videoSender) {
+          await videoSender.replaceTrack(newTrack);
+          await boostVideoSender(pc);
+        }
+      }
+
+      facingModeRef.current = nextFacing;
+      setFacingMode(nextFacing);
+      setCamOff(false);
+    } catch {
+      showToast("Could not switch camera.");
+    } finally {
+      switchingCamRef.current = false;
+    }
+  }, [showToast]);
 
   const toggleSpeaker = useCallback(() => {
     setSpeakerOn((prev) => {
@@ -1235,6 +1339,7 @@ export function CallProvider({ children }) {
           withVideo={withVideo}
           muted={muted}
           camOff={camOff}
+          facingMode={facingMode}
           speakerOn={speakerOn}
           seconds={seconds}
           localStream={localStream}
@@ -1244,6 +1349,7 @@ export function CallProvider({ children }) {
           onEnd={endCall}
           onToggleMute={toggleMute}
           onToggleCam={toggleCam}
+          onSwitchCamera={switchCamera}
           onUpgradeToVideo={upgradeToVideo}
           onToggleSpeaker={toggleSpeaker}
         />

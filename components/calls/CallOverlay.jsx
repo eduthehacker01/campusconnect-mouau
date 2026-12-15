@@ -55,6 +55,16 @@ const SpeakerSvg = ({ on }) => (
   </svg>
 );
 
+const FlipCameraSvg = () => (
+  <svg {...iconProps}>
+    <path d="M20 7h-3.17l-1.24-1.35A2 2 0 0 0 14.12 5H9.88a2 2 0 0 0-1.47.65L7.17 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z" />
+    <path d="M9.5 13a2.5 2.5 0 0 1 4.2-1.8L15 12.5" />
+    <path d="M15 9.8v2.7h-2.7" />
+    <path d="M14.5 14a2.5 2.5 0 0 1-4.2 1.8L9 14.5" />
+    <path d="M9 17.2v-2.7h2.7" />
+  </svg>
+);
+
 export function CallOverlay({
   phase,
   peer,
@@ -62,6 +72,7 @@ export function CallOverlay({
   withVideo,
   muted,
   camOff,
+  facingMode = "user",
   speakerOn,
   seconds,
   localStream,
@@ -71,6 +82,7 @@ export function CallOverlay({
   onEnd,
   onToggleMute,
   onToggleCam,
+  onSwitchCamera,
   onUpgradeToVideo,
   onToggleSpeaker,
 }) {
@@ -427,7 +439,7 @@ export function CallOverlay({
         playsInline
         muted
         style={
-          mainIsLocal
+          mainIsLocal && facingMode === "user"
             ? { transform: "scaleX(-1) translateZ(0)" }
             : { transform: "translateZ(0)" }
         }
@@ -510,7 +522,11 @@ export function CallOverlay({
             autoPlay
             playsInline
             muted
-            style={pipIsLocal ? { transform: "scaleX(-1)" } : undefined}
+            style={
+              pipIsLocal && facingMode === "user"
+                ? { transform: "scaleX(-1) translateZ(0)" }
+                : { transform: "translateZ(0)" }
+            }
             className={`h-full w-full object-cover ${
               pipIsLocal && camOff ? "opacity-30" : ""
             }`}
@@ -596,6 +612,29 @@ export function CallOverlay({
             >
               <VideoSvg off={!withVideo || camOff} />
             </button>
+            {withVideo && (
+              <button
+                type="button"
+                onClick={onSwitchCamera}
+                aria-label={
+                  facingMode === "user"
+                    ? "Switch to back camera"
+                    : "Switch to front camera"
+                }
+                title={
+                  facingMode === "user"
+                    ? "Switch to back camera"
+                    : "Switch to front camera"
+                }
+                className={`flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95 ${
+                  facingMode === "environment"
+                    ? "bg-white text-forest-950 ring-2 ring-brand-400"
+                    : "bg-white/15 text-white hover:bg-white/25"
+                }`}
+              >
+                <FlipCameraSvg />
+              </button>
+            )}
             <button
               type="button"
               onClick={onEnd}

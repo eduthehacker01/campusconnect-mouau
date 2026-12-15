@@ -58,6 +58,7 @@ export async function POST(request) {
       ? "cancelled"
       : "incoming";
   const video = Boolean(body.video);
+  const source = body.source === "dating" ? "dating" : "messages";
   const callerName = String(body.callerName || "MOUAU Member").trim().slice(0, 80);
   const callerUsername = String(body.callerUsername || "").trim().slice(0, 60);
 
@@ -73,18 +74,23 @@ export async function POST(request) {
   const notifBody =
     kind === "missed" || kind === "cancelled"
       ? `You missed a ${callTypeLabel} from ${callerName}.`
+      : source === "dating"
+      ? `${callerName} is calling you on MOUAU Dating…`
       : `${callerName} is calling you on MOUAU Connect…`;
 
   const params = new URLSearchParams();
-  if (callerUsername) params.set("to", callerUsername);
-  if (callerName) params.set("name", callerName);
+  if (source !== "dating") {
+    if (callerUsername) params.set("to", callerUsername);
+    if (callerName) params.set("name", callerName);
+  }
   if (kind === "incoming") {
     params.set("call", "incoming");
     params.set("callerId", caller.id);
     if (video) params.set("video", "1");
   }
   const query = params.toString();
-  const href = query ? `/dashboard/messages?${query}` : "/dashboard/messages";
+  const basePath = source === "dating" ? "/dating" : "/dashboard/messages";
+  const href = query ? `${basePath}?${query}` : basePath;
 
   const { data: subs, error: subsErr } = await supabase
     .from("push_subscriptions")
