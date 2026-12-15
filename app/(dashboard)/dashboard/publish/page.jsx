@@ -1,11 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   fetchEventBySlugForEdit,
+  publishBusinessListing,
   publishEventListing,
   publishServiceListing,
   publishAccommodationListing,
@@ -30,7 +31,19 @@ const TABS = [
   { key: "event", label: "Event" },
   { key: "service", label: "Service" },
   { key: "accommodation", label: "Accommodation" },
+  { key: "business", label: "Business" },
   { key: "lost-found", label: "Lost & Found" },
+];
+
+const PUBLISH_LOCATIONS = [...new Set([...USER_LOCATIONS, "Other"])];
+const BUSINESS_CATS = [
+  "Restaurant",
+  "Food Vendor",
+  "Cafe & Bakery",
+  "Workspace & Tech",
+  "Beauty & Grooming",
+  "Retail & Gadgets",
+  "Other",
 ];
 
 const EVENT_CATS = [
@@ -84,6 +97,7 @@ function toLagosLocalDateTime(isoValue) {
 }
 
 function PublishHubContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
 
@@ -120,8 +134,23 @@ function PublishHubContent() {
   const [serviceForm, setServiceForm] = useState({
     title: "",
     category: SERVICE_CATS[0],
+    customCategory: "",
     campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
     priceText: "",
+    description: "",
+  });
+
+  const [businessForm, setBusinessForm] = useState({
+    name: "",
+    businessType: BUSINESS_CATS[0],
+    customType: "",
+    campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
+    address: "",
+    openingHours: "",
+    priceRange: "",
+    specialty: "",
     description: "",
   });
 
@@ -131,6 +160,7 @@ function PublishHubContent() {
     priceNgn: "",
     pricePeriod: "per year",
     campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
     area: "",
     description: "",
   });
@@ -139,6 +169,7 @@ function PublishHubContent() {
     itemStatus: "LOST",
     title: "",
     campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
     areaDetail: "",
     description: "",
     contactInstructions: "",
@@ -463,22 +494,75 @@ function PublishHubContent() {
       }
       href = `/events/${result.item?.slug || ""}`;
     } else if (activeTab === "service") {
+      if (serviceForm.category === "Other" && !serviceForm.customCategory.trim()) {
+        setSubmitting(false);
+        return setError("Please type your custom service category.");
+      }
+      if (serviceForm.campusLocation === "Other" && !serviceForm.customLocation.trim()) {
+        setSubmitting(false);
+        return setError("Please type your service location.");
+      }
+      const resolvedServiceCat =
+        serviceForm.category === "Other"
+          ? serviceForm.customCategory.trim()
+          : serviceForm.category;
+      const resolvedServiceLoc =
+        serviceForm.campusLocation === "Other"
+          ? serviceForm.customLocation.trim()
+          : serviceForm.campusLocation;
       result = await publishServiceListing({
         userId: user.id,
         providerName: displayName,
         providerVerified: isVerified,
         ...serviceForm,
+        category: resolvedServiceCat,
+        campusLocation: resolvedServiceLoc,
       });
       href = `/services/${result.item?.slug || ""}`;
+    } else if (activeTab === "business") {
+      if (businessForm.businessType === "Other" && !businessForm.customType.trim()) {
+        setSubmitting(false);
+        return setError("Please type your business category.");
+      }
+      if (businessForm.campusLocation === "Other" && !businessForm.customLocation.trim()) {
+        setSubmitting(false);
+        return setError("Please type your business location.");
+      }
+      result = await publishBusinessListing({
+        userId: user.id,
+        verified: isVerified,
+        ...businessForm,
+        businessType:
+          businessForm.businessType === "Other"
+            ? businessForm.customType.trim()
+            : businessForm.businessType,
+        campusLocation:
+          businessForm.campusLocation === "Other"
+            ? businessForm.customLocation.trim()
+            : businessForm.campusLocation,
+      });
+      href = `/food-and-businesses/${result.item?.slug || ""}`;
     } else if (activeTab === "accommodation") {
+      if (accomForm.campusLocation === "Other" && !accomForm.customLocation.trim()) {
+        setSubmitting(false);
+        return setError("Please type your accommodation location.");
+      }
       result = await publishAccommodationListing({
         userId: user.id,
         listerName: displayName,
         listerVerified: isVerified,
         ...accomForm,
+        campusLocation:
+          accomForm.campusLocation === "Other"
+            ? accomForm.customLocation.trim()
+            : accomForm.campusLocation,
       });
       href = `/accommodation/${result.item?.slug || ""}`;
     } else if (activeTab === "lost-found") {
+      if (lfForm.campusLocation === "Other" && !lfForm.customLocation.trim()) {
+        setSubmitting(false);
+        return setError("Please type your Lost & Found location.");
+      }
       let lfImageUrl = null;
       if (lfPhoto?.file) {
         const uploaded = await uploadLostFoundImage(user.id, lfPhoto.file);
@@ -492,6 +576,10 @@ function PublishHubContent() {
       result = await publishLostFoundListing({
         userId: user.id,
         ...lfForm,
+        campusLocation:
+          lfForm.campusLocation === "Other"
+            ? lfForm.customLocation.trim()
+            : lfForm.campusLocation,
         imageUrl: lfImageUrl,
       });
       href = `/lost-and-found/${result.item?.slug || ""}`;
@@ -503,8 +591,9 @@ function PublishHubContent() {
       return;
     }
 
-    setPublishedLink({ href, title: result.item?.title || "Your listing" });
+    setPublishedLink({ href, title: result.item?.title || result.item?.name || "Your listing" });
     showToast("Published live on MOUAU Connect!");
+    router.refresh();
 
     if (activeTab === "event") {
       eventMedia.forEach((m) => m.previewUrl && URL.revokeObjectURL(m.previewUrl));
@@ -524,13 +613,25 @@ function PublishHubContent() {
         registrationUrl: "",
       }));
     } else if (activeTab === "service") {
-      setServiceForm((p) => ({ ...p, title: "", priceText: "", description: "" }));
+      setServiceForm((p) => ({ ...p, title: "", customCategory: "", customLocation: "", priceText: "", description: "" }));
+    } else if (activeTab === "business") {
+      setBusinessForm((p) => ({
+        ...p,
+        name: "",
+        customType: "",
+        customLocation: "",
+        address: "",
+        openingHours: "",
+        priceRange: "",
+        specialty: "",
+        description: "",
+      }));
     } else if (activeTab === "accommodation") {
-      setAccomForm((p) => ({ ...p, title: "", priceNgn: "", area: "", description: "" }));
+      setAccomForm((p) => ({ ...p, title: "", customLocation: "", priceNgn: "", area: "", description: "" }));
     } else if (activeTab === "lost-found") {
       if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
       setLfPhoto(null);
-      setLfForm((p) => ({ ...p, title: "", areaDetail: "", description: "", contactInstructions: "" }));
+      setLfForm((p) => ({ ...p, title: "", customLocation: "", areaDetail: "", description: "", contactInstructions: "" }));
     }
   };
 
@@ -859,6 +960,14 @@ function PublishHubContent() {
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
+                {serviceForm.category === "Other" && (
+                  <input
+                    value={serviceForm.customCategory}
+                    onChange={(e) => setServiceForm((p) => ({ ...p, customCategory: e.target.value }))}
+                    placeholder="Type your service category *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -882,10 +991,18 @@ function PublishHubContent() {
                   onChange={(e) => setServiceForm((p) => ({ ...p, campusLocation: e.target.value }))}
                   className={INPUT_CLASS}
                 >
-                  {USER_LOCATIONS.map((loc) => (
+                  {PUBLISH_LOCATIONS.map((loc) => (
                     <option key={loc} value={loc}>{loc}</option>
                   ))}
                 </select>
+                {serviceForm.campusLocation === "Other" && (
+                  <input
+                    value={serviceForm.customLocation}
+                    onChange={(e) => setServiceForm((p) => ({ ...p, customLocation: e.target.value }))}
+                    placeholder="Type your location (e.g. Lagos, Owerri) *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
               </div>
             </div>
             <div>
@@ -971,6 +1088,28 @@ function PublishHubContent() {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Location
+              </label>
+              <select
+                value={accomForm.campusLocation}
+                onChange={(e) => setAccomForm((p) => ({ ...p, campusLocation: e.target.value }))}
+                className={INPUT_CLASS}
+              >
+                {PUBLISH_LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc}>{loc}</option>
+                ))}
+              </select>
+              {accomForm.campusLocation === "Other" && (
+                <input
+                  value={accomForm.customLocation}
+                  onChange={(e) => setAccomForm((p) => ({ ...p, customLocation: e.target.value }))}
+                  placeholder="Type your location *"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
                 Description <span className="text-rose-400">*</span>
               </label>
               <textarea
@@ -978,6 +1117,128 @@ function PublishHubContent() {
                 value={accomForm.description}
                 onChange={(e) => setAccomForm((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Water, electricity, distance to campus, security, roommate preferences…"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === "business" && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Name <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={businessForm.name}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g. Chidi Grill & Shawarma Spot"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Category
+                </label>
+                <select
+                  value={businessForm.businessType}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, businessType: e.target.value }))}
+                  className={INPUT_CLASS}
+                >
+                  {BUSINESS_CATS.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                {businessForm.businessType === "Other" && (
+                  <input
+                    value={businessForm.customType}
+                    onChange={(e) => setBusinessForm((p) => ({ ...p, customType: e.target.value }))}
+                    placeholder="Type your business category *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Address / Spot <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={businessForm.address}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, address: e.target.value }))}
+                  placeholder="e.g. Opposite MOUAU Main Gate, Umudike"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Location
+                </label>
+                <select
+                  value={businessForm.campusLocation}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, campusLocation: e.target.value }))}
+                  className={INPUT_CLASS}
+                >
+                  {PUBLISH_LOCATIONS.map((loc) => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+                {businessForm.campusLocation === "Other" && (
+                  <input
+                    value={businessForm.customLocation}
+                    onChange={(e) => setBusinessForm((p) => ({ ...p, customLocation: e.target.value }))}
+                    placeholder="Type your location *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Opening Hours
+                </label>
+                <input
+                  value={businessForm.openingHours}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, openingHours: e.target.value }))}
+                  placeholder="e.g. Mon–Sat · 8am – 9pm"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Price Range
+                </label>
+                <input
+                  value={businessForm.priceRange}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, priceRange: e.target.value }))}
+                  placeholder="e.g. ₦1,500 – ₦8,000"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Highlights / Specialty
+                </label>
+                <input
+                  value={businessForm.specialty}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, specialty: e.target.value }))}
+                  placeholder="e.g. Jollof, Shawarma, Delivery"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Business Description <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={businessForm.description}
+                onChange={(e) => setBusinessForm((p) => ({ ...p, description: e.target.value }))}
+                placeholder="Tell customers about your food, products, services, and how to order…"
                 className={INPUT_CLASS}
               />
             </div>
@@ -1033,10 +1294,18 @@ function PublishHubContent() {
                   onChange={(e) => setLfForm((p) => ({ ...p, campusLocation: e.target.value }))}
                   className={INPUT_CLASS}
                 >
-                  {USER_LOCATIONS.map((loc) => (
+                  {PUBLISH_LOCATIONS.map((loc) => (
                     <option key={loc} value={loc}>{loc}</option>
                   ))}
                 </select>
+                {lfForm.campusLocation === "Other" && (
+                  <input
+                    value={lfForm.customLocation}
+                    onChange={(e) => setLfForm((p) => ({ ...p, customLocation: e.target.value }))}
+                    placeholder="Type location area *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
               </div>
             </div>
             <div>

@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { BusinessCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getBusinesses } from "@/lib/data/publicQueries";
 
@@ -37,13 +37,12 @@ export default async function FoodAndBusinessesPage({ searchParams }) {
         title="Food & Businesses"
         description="Discover restaurants, food vendors, co-working hubs, and local businesses. View opening hours, profiles, menus, and services publicly."
         action={
-          <ProtectedActionButton
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=business"
+            label="List Your Business"
             promptTitle="Promote Your Business"
             promptMessage="Create a free MOUAU Connect account to list your restaurant or business and reach students and residents around MOUAU and Umudike."
-            className="btn-primary"
-          >
-            + List Your Business
-          </ProtectedActionButton>
+          />
         }
       />
 

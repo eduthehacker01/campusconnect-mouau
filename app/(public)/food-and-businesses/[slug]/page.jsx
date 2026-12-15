@@ -6,6 +6,8 @@ import { ListingDetailActions } from "@/components/listings/ListingDetailActions
 import { getBusinessBySlug } from "@/lib/data/publicQueries";
 import { formatNaira } from "@/lib/utils/format";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
@@ -107,6 +109,7 @@ export default async function BusinessDetailPage({ params }) {
               contactLabel="Contact Business"
               contactPromptTitle={`Message ${business.name}`}
               contactPromptMessage="Join MOUAU Connect to message local businesses, place inquiries, and save your favourite spots."
+              recipientId={business.owner_id || ""}
               recipientUsername={business.owner_username || ""}
               recipientName={business.name || ""}
               saveLabel="Save Business"

@@ -49,12 +49,12 @@ export function MobileNavDrawer({ open, onClose, isAuthenticated, user, profile,
 
   return (
     <div
-      className="fixed inset-0 z-[65] touch-none bg-black/70 backdrop-blur-sm lg:hidden"
+      className="fixed inset-0 z-[65] flex justify-end touch-none bg-black/70 backdrop-blur-sm lg:hidden"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[100dvh] w-80 max-w-[85vw] touch-pan-y flex-col overflow-y-auto overscroll-contain border-r border-white/[0.08] bg-forest-950 p-5 shadow-2xl"
+        className="flex h-[100dvh] w-80 max-w-[85vw] touch-pan-y flex-col overflow-y-auto overscroll-contain border-l border-white/[0.08] bg-forest-950 p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
           <span className="text-sm font-semibold text-white">
