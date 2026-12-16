@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   fetchActiveAdsForClient,
@@ -10,9 +10,14 @@ import {
   recordLaunchAdShown,
   trackAdMetric,
 } from "@/lib/data/adsClient";
-import { AD_REPORT_REASONS, sanitizeDestinationUrl } from "@/lib/constants/advertising";
+import {
+  AD_REPORT_REASONS,
+  resolveAdChatHref,
+  resolveAdContactHref,
+  sanitizeDestinationUrl,
+} from "@/lib/constants/advertising";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
-import { ArrowRightIcon, CloseIcon, MapPinIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon, CloseIcon, MapPinIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
 const EXCLUDED_PATH_PREFIXES = [
   "/login",
@@ -49,8 +54,9 @@ function isUserBusyInFlow() {
 }
 
 export function LaunchAdOverlay() {
+  const router = useRouter();
   const pathname = usePathname();
-  const { user, sessionChecked } = useAuthGate();
+  const { user, sessionChecked, requireAuth } = useAuthGate();
   const [ad, setAd] = useState(null);
   const [countdown, setCountdown] = useState(5);
   const [open, setOpen] = useState(false);
@@ -129,12 +135,28 @@ export function LaunchAdOverlay() {
 
   const canSkip = countdown <= 0;
   const href = sanitizeDestinationUrl(ad.destination_url);
-  const isInternal = href && href.startsWith("/");
-  const isExternalHttp = href && /^https?:\/\//i.test(href);
+  const contactHref = resolveAdContactHref(ad.contact_info);
+  const chatHref = resolveAdChatHref(ad);
+  const primaryHref = href || contactHref;
+  const isInternal = primaryHref && primaryHref.startsWith("/");
+  const isExternalHttp = primaryHref && /^https?:\/\//i.test(primaryHref);
 
   const handleCta = () => {
     trackAdMetric(ad.id, "click", "launch");
     setOpen(false);
+  };
+
+  const handleMessageAdvertiser = () => {
+    if (!chatHref) return;
+    trackAdMetric(ad.id, "click", "launch");
+    requireAuth({
+      actionLabel: `contact ${ad.advertiser_name || "this advertiser"}`,
+      nextUrl: chatHref,
+      onAuthed: () => {
+        setOpen(false);
+        router.push(chatHref);
+      },
+    });
   };
 
   return (
@@ -224,42 +246,78 @@ export function LaunchAdOverlay() {
 
           {ad.contact_info && (
             <p className="truncate text-xs text-slate-400">
-              Contact: <span className="text-slate-200">{ad.contact_info}</span>
+              Contact:{" "}
+              {contactHref ? (
+                <a
+                  href={contactHref}
+                  onClick={handleCta}
+                  target={/^https?:\/\//i.test(contactHref) ? "_blank" : undefined}
+                  rel={/^https?:\/\//i.test(contactHref) ? "noopener noreferrer nofollow" : undefined}
+                  className="font-medium text-brand-400 underline underline-offset-2 hover:text-brand-300"
+                >
+                  {ad.contact_info}
+                </a>
+              ) : (
+                <span className="text-slate-200">{ad.contact_info}</span>
+              )}
             </p>
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {href ? (
+            {chatHref && (
+              <button
+                type="button"
+                onClick={handleMessageAdvertiser}
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-gold-400 sm:text-sm"
+              >
+                <MessageSquareIcon className="h-4 w-4 shrink-0" />
+                <span className="truncate">Message Advertiser</span>
+              </button>
+            )}
+
+            {primaryHref ? (
               isInternal ? (
                 <Link
-                  href={href}
+                  href={primaryHref}
                   onClick={handleCta}
-                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-gold-400 sm:text-sm"
+                  className={
+                    chatHref
+                      ? "btn-secondary shrink-0 px-3.5 py-2.5 text-xs font-semibold"
+                      : "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-gold-400 sm:text-sm"
+                  }
                 >
                   <span className="truncate">{ad.cta_label || "Learn More"}</span>
                   <ArrowRightIcon className="h-4 w-4 shrink-0" />
                 </Link>
               ) : (
                 <a
-                  href={href}
+                  href={primaryHref}
                   onClick={handleCta}
                   target={isExternalHttp ? "_blank" : undefined}
                   rel={isExternalHttp ? "noopener noreferrer nofollow" : undefined}
-                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-gold-400 sm:text-sm"
+                  className={
+                    chatHref
+                      ? "btn-secondary shrink-0 px-3.5 py-2.5 text-xs font-semibold"
+                      : "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-gold-400 sm:text-sm"
+                  }
                 >
-                  <span className="truncate">{ad.cta_label || "Learn More"}</span>
+                  <span className="truncate">
+                    {href ? ad.cta_label || "Learn More" : "Contact Directly"}
+                  </span>
                   <ArrowRightIcon className="h-4 w-4 shrink-0" />
                 </a>
               )
             ) : (
-              <button
-                type="button"
-                disabled={!canSkip}
-                onClick={() => setOpen(false)}
-                className="btn-secondary flex-1"
-              >
-                {canSkip ? "Continue to MOUAU Connect" : `Wait ${countdown}s…`}
-              </button>
+              !chatHref && (
+                <button
+                  type="button"
+                  disabled={!canSkip}
+                  onClick={() => setOpen(false)}
+                  className="btn-secondary flex-1"
+                >
+                  {canSkip ? "Continue to MOUAU Connect" : `Wait ${countdown}s…`}
+                </button>
+              )
             )}
 
             <ReportListingButton

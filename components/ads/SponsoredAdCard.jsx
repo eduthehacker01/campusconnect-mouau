@@ -2,26 +2,25 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { trackAdMetric } from "@/lib/data/adsClient";
-import { AD_REPORT_REASONS, sanitizeDestinationUrl } from "@/lib/constants/advertising";
+import {
+  AD_REPORT_REASONS,
+  resolveAdChatHref,
+  resolveAdContactHref,
+  sanitizeDestinationUrl,
+} from "@/lib/constants/advertising";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
-import { ArrowRightIcon, MapPinIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon, MapPinIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
 function resolveAdHref(ad) {
-  const safeUrl = sanitizeDestinationUrl(ad?.destination_url);
-  if (safeUrl) return safeUrl;
-  const contact = String(ad?.contact_info || "").trim();
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
-    return `mailto:${contact}`;
-  }
-  const digits = contact.replace(/[^\d+]/g, "");
-  if (digits.length >= 7) {
-    return `tel:${digits}`;
-  }
-  return null;
+  return sanitizeDestinationUrl(ad?.destination_url) || resolveAdContactHref(ad?.contact_info);
 }
 
 export function SponsoredAdCard({ ad, placement = "homepage", preview = false }) {
+  const router = useRouter();
+  const { requireAuth } = useAuthGate();
   const cardRef = useRef(null);
   const trackedRef = useRef(false);
 
@@ -47,6 +46,7 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
   if (!ad) return null;
 
   const href = resolveAdHref(ad);
+  const chatHref = !preview ? resolveAdChatHref(ad) : null;
   const isInternal = href && href.startsWith("/");
   const isExternalHttp = href && /^https?:\/\//i.test(href);
 
@@ -54,6 +54,16 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
     if (!preview && ad.id) {
       trackAdMetric(ad.id, "click", placement);
     }
+  };
+
+  const handleMessageClick = () => {
+    if (!chatHref) return;
+    trackAdMetric(ad.id, "click", placement);
+    requireAuth({
+      actionLabel: `contact ${ad.advertiser_name || "this advertiser"}`,
+      nextUrl: chatHref,
+      onAuthed: () => router.push(chatHref),
+    });
   };
 
   return (
@@ -126,13 +136,28 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-3 sm:px-5">
+        {chatHref && (
+          <button
+            type="button"
+            onClick={handleMessageClick}
+            className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-bold text-forest-950 transition hover:bg-gold-400"
+          >
+            <MessageSquareIcon className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Message</span>
+          </button>
+        )}
+
         {href ? (
           isInternal ? (
             <Link
               href={href}
               onClick={handleCtaClick}
-              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-bold text-forest-950 transition hover:bg-gold-400"
+              className={
+                chatHref
+                  ? "btn-secondary shrink-0 px-3 py-2 text-xs font-semibold"
+                  : "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-bold text-forest-950 transition hover:bg-gold-400"
+              }
             >
               <span className="truncate">{ad.cta_label || "Learn More"}</span>
               <ArrowRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -143,16 +168,22 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
               onClick={handleCtaClick}
               target={isExternalHttp ? "_blank" : undefined}
               rel={isExternalHttp ? "noopener noreferrer nofollow" : undefined}
-              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-bold text-forest-950 transition hover:bg-gold-400"
+              className={
+                chatHref
+                  ? "btn-secondary shrink-0 px-3 py-2 text-xs font-semibold"
+                  : "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-bold text-forest-950 transition hover:bg-gold-400"
+              }
             >
               <span className="truncate">{ad.cta_label || "Learn More"}</span>
               <ArrowRightIcon className="h-3.5 w-3.5 shrink-0" />
             </a>
           )
         ) : (
-          <span className="inline-flex min-w-0 flex-1 items-center justify-center rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-xs font-semibold text-gold-200">
-            <span className="truncate">{ad.contact_info || "Sponsored"}</span>
-          </span>
+          !chatHref && (
+            <span className="inline-flex min-w-0 flex-1 items-center justify-center rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-xs font-semibold text-gold-200">
+              <span className="truncate">{ad.contact_info || "Sponsored"}</span>
+            </span>
+          )
         )}
 
         {!preview && (
