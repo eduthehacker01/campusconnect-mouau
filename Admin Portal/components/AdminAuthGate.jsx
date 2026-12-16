@@ -13,6 +13,40 @@ export function useAdminPortal() {
   return useContext(AdminPortalContext);
 }
 
+const ADMIN_SESSION_CACHE_KEY = "mouau_admin_session_cache_v1";
+const ADMIN_SESSION_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function readCachedAdminSession() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(ADMIN_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.authorized || !parsed?.accessToken || !parsed?.cachedAt) return null;
+    if (Date.now() - Number(parsed.cachedAt) > ADMIN_SESSION_CACHE_TTL_MS) {
+      window.sessionStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAdminSession(state) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!state?.authorized || !state?.accessToken) {
+      window.sessionStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      ADMIN_SESSION_CACHE_KEY,
+      JSON.stringify({ ...state, cachedAt: Date.now() })
+    );
+  } catch {}
+}
+
 export function AdminAuthGate({ children }) {
   const [checking, setChecking] = useState(true);
   const [sessionState, setSessionState] = useState({
@@ -26,7 +60,7 @@ export function AdminAuthGate({ children }) {
     error: "",
   });
 
-  const verifyAdminSession = useCallback(async (explicitSession = null) => {
+  const verifyAdminSession = useCallback(async (explicitSession = undefined, { silent = false } = {}) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setSessionState((prev) => ({
@@ -39,11 +73,14 @@ export function AdminAuthGate({ children }) {
       return;
     }
 
-    setChecking(true);
+    if (!silent) setChecking(true);
     const current =
-      explicitSession || (await supabase.auth.getSession()).data?.session || null;
+      explicitSession !== undefined
+        ? explicitSession
+        : (await supabase.auth.getSession()).data?.session || null;
 
     if (!current?.access_token) {
+      writeCachedAdminSession(null);
       setSessionState({
         authenticated: false,
         authorized: false,
@@ -66,7 +103,7 @@ export function AdminAuthGate({ children }) {
       const json = await res.json().catch(() => ({}));
 
       if (res.ok && json?.authorized) {
-        setSessionState({
+        const nextState = {
           authenticated: true,
           authorized: true,
           role: json.role,
@@ -75,8 +112,11 @@ export function AdminAuthGate({ children }) {
           admin: json.admin || null,
           accessToken: current.access_token,
           error: "",
-        });
+        };
+        writeCachedAdminSession(nextState);
+        setSessionState(nextState);
       } else {
+        writeCachedAdminSession(null);
         setSessionState({
           authenticated: res.status !== 401,
           authorized: false,
@@ -92,12 +132,14 @@ export function AdminAuthGate({ children }) {
         });
       }
     } catch {
-      setSessionState((prev) => ({
-        ...prev,
-        authenticated: true,
-        authorized: false,
-        error: "Unable to verify administrator session. Check your connection.",
-      }));
+      if (!silent) {
+        setSessionState((prev) => ({
+          ...prev,
+          authenticated: true,
+          authorized: false,
+          error: "Unable to verify administrator session. Check your connection.",
+        }));
+      }
     } finally {
       setChecking(false);
     }
@@ -105,17 +147,26 @@ export function AdminAuthGate({ children }) {
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    verifyAdminSession();
+    const cached = readCachedAdminSession();
+    if (cached) {
+      setSessionState(cached);
+      setChecking(false);
+      verifyAdminSession(undefined, { silent: true });
+    } else {
+      verifyAdminSession();
+    }
     if (!supabase) return;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      verifyAdminSession(nextSession);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "INITIAL_SESSION") return;
+      verifyAdminSession(nextSession, { silent: Boolean(readCachedAdminSession()) });
     });
     return () => subscription?.unsubscribe();
   }, [verifyAdminSession]);
 
   const handleSignOut = async () => {
+    writeCachedAdminSession(null);
     const supabase = getSupabaseBrowserClient();
     await supabase?.auth.signOut();
     await verifyAdminSession(null);
