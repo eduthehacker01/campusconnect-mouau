@@ -30,18 +30,14 @@ export async function GET(request) {
   const accountType = (searchParams.get("accountType") || "all").trim().toLowerCase();
   const search = (searchParams.get("search") || "").trim().slice(0, 120);
 
-  await autoRestoreExpiredSuspensions(service, userId || null);
-
-  const settings = await getPlatformSettings(service);
-  const reportMap = await computeQualifyingReportMap(service);
-
   // Detailed single-user inspection
   if (userId) {
-    let profileRes = await service
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .maybeSingle();
+    await autoRestoreExpiredSuspensions(service, userId);
+    const [settings, reportMap, profileRes] = await Promise.all([
+      getPlatformSettings(service),
+      computeQualifyingReportMap(service),
+      service.from("profiles").select("*").eq("id", userId).maybeSingle(),
+    ]);
 
     if (profileRes.error || !profileRes.data) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
@@ -125,7 +121,7 @@ export async function GET(request) {
       "id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, admin_role, account_status, suspended_until, suspension_reason, banned_at, ban_reason, created_at",
       { count: "exact" }
     )
-    .limit(200);
+    .limit(1000);
 
   query = applySort(applyAccountType(query));
 
@@ -141,7 +137,14 @@ export async function GET(request) {
     }
   }
 
-  let { data: rows, count: totalCount, error } = await query;
+  // Run suspension cleanup non-blocking and fetch settings, reports, and profiles in parallel
+  autoRestoreExpiredSuspensions(service, null).catch(() => {});
+  const [settings, reportMap, listRes] = await Promise.all([
+    getPlatformSettings(service),
+    computeQualifyingReportMap(service),
+    query,
+  ]);
+  let { data: rows, count: totalCount, error } = listRes;
 
   // Fallback if migration 052 columns do not yet exist in production DB
   if (error) {
@@ -151,7 +154,7 @@ export async function GET(request) {
         "id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, created_at",
         { count: "exact" }
       )
-      .limit(200);
+      .limit(1000);
     fallback = applySort(applyAccountType(fallback));
     if (search) {
       const safe = search.replace(/[%_,]/g, "");

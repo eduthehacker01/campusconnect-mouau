@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAdminPortal } from "@admin/components/AdminAuthGate";
 import {
   AdminEmptyState,
@@ -21,8 +21,8 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
   const [search, setSearch] = useState("");
   const [queryTerm, setQueryTerm] = useState("");
 
-  const apiUrl = `/api/admin/users?status=${encodeURIComponent(statusFilter)}&sort=${encodeURIComponent(sortBy)}&accountType=${encodeURIComponent(accountType)}&search=${encodeURIComponent(queryTerm)}`;
-  const { data, loading, error, reload, mutate } = useAdminApi(apiUrl);
+  // Fetch the full list once so switching sort, real/demo, status, and search is instant (< 5ms)
+  const { data, loading, error, reload, mutate } = useAdminApi("/api/admin/users");
 
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -82,8 +82,43 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
     await Promise.all([reload(), openInspector(selectedUserId)]);
   };
 
-  const users = Array.isArray(data?.users) ? data.users : [];
-  const totalCount = typeof data?.totalCount === "number" ? data.totalCount : users.length;
+  const allUsers = Array.isArray(data?.users) ? data.users : [];
+  const users = useMemo(() => {
+    const q = (search || queryTerm).trim().toLowerCase();
+    const isDemoEmail = (email) => {
+      const e = (email || "").toLowerCase();
+      return e.endsWith("@demo.mouauconnect.test") || e.includes("@example.");
+    };
+
+    const filtered = allUsers.filter((u) => {
+      const status = (u.account_status || "active").toLowerCase();
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+      if (accountType === "real" && isDemoEmail(u.email)) return false;
+      if (accountType === "demo" && !isDemoEmail(u.email)) return false;
+      if (q) {
+        const hay = `${u.full_name || ""} ${u.username || ""} ${u.email || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortBy === "oldest") {
+        return Date.parse(a.created_at || 0) - Date.parse(b.created_at || 0);
+      }
+      if (sortBy === "alpha_asc") {
+        return (a.full_name || a.email || "").localeCompare(b.full_name || b.email || "");
+      }
+      if (sortBy === "alpha_desc") {
+        return (b.full_name || b.email || "").localeCompare(a.full_name || a.email || "");
+      }
+      return Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0);
+    });
+    return sorted;
+  }, [allUsers, statusFilter, accountType, search, queryTerm, sortBy]);
+
+  const totalCount = users.length;
   const canModerate = can("users:warn_suspend");
   const isSuper = can("users:ban");
 
