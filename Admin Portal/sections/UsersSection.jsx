@@ -16,10 +16,12 @@ import { SearchIcon } from "@/components/ui/Icons";
 export function UsersSection({ defaultStatusFilter = "all" }) {
   const { accessToken, can } = useAdminPortal();
   const [statusFilter, setStatusFilter] = useState(defaultStatusFilter);
+  const [sortBy, setSortBy] = useState("newest");
+  const [accountType, setAccountType] = useState("all");
   const [search, setSearch] = useState("");
   const [queryTerm, setQueryTerm] = useState("");
 
-  const apiUrl = `/api/admin/users?status=${encodeURIComponent(statusFilter)}&search=${encodeURIComponent(queryTerm)}`;
+  const apiUrl = `/api/admin/users?status=${encodeURIComponent(statusFilter)}&sort=${encodeURIComponent(sortBy)}&accountType=${encodeURIComponent(accountType)}&search=${encodeURIComponent(queryTerm)}`;
   const { data, loading, error, reload, mutate } = useAdminApi(apiUrl);
 
   const [selectedUserId, setSelectedUserId] = useState(null);
@@ -81,6 +83,7 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
   };
 
   const users = Array.isArray(data?.users) ? data.users : [];
+  const totalCount = typeof data?.totalCount === "number" ? data.totalCount : users.length;
   const canModerate = can("users:warn_suspend");
   const isSuper = can("users:ban");
 
@@ -101,52 +104,91 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
       />
 
       {/* Search & Filter Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQueryTerm(search.trim());
-          }}
-          className="flex flex-1 flex-wrap items-center gap-2 min-w-[240px]"
-        >
-          <div className="relative flex-1 min-w-[200px]">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, @username, or email…"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-[#1D9D21] focus:bg-white"
-            />
-          </div>
-          <button
-            type="submit"
-            className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setQueryTerm(search.trim());
+            }}
+            className="flex flex-1 flex-wrap items-center gap-2 min-w-[240px]"
           >
-            Search
-          </button>
-        </form>
-
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { k: "all", l: "All" },
-            { k: "active", l: "Active" },
-            { k: "suspended", l: "Suspended" },
-            { k: "banned", l: "Banned" },
-          ].map((t) => (
+            <div className="relative flex-1 min-w-[200px]">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, @username, or email…"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-[#1D9D21] focus:bg-white"
+              />
+            </div>
             <button
-              key={t.k}
-              type="button"
-              onClick={() => setStatusFilter(t.k)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                statusFilter === t.k
-                  ? "bg-[#1D9D21] text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+              type="submit"
+              className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
             >
-              {t.l}
+              Search
             </button>
-          ))}
+          </form>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { k: "all", l: "All" },
+              { k: "active", l: "Active" },
+              { k: "suspended", l: "Suspended" },
+              { k: "banned", l: "Banned" },
+            ].map((t) => (
+              <button
+                key={t.k}
+                type="button"
+                onClick={() => setStatusFilter(t.k)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                  statusFilter === t.k
+                    ? "bg-[#1D9D21] text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {t.l}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="admin-users-sort" className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Sort
+            </label>
+            <select
+              id="admin-users-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#1D9D21] focus:bg-white"
+            >
+              <option value="newest">Account Created: Newest First</option>
+              <option value="oldest">Account Created: Oldest First</option>
+              <option value="alpha_asc">Alphabetical: A → Z</option>
+              <option value="alpha_desc">Alphabetical: Z → A</option>
+            </select>
+
+            <label htmlFor="admin-users-type" className="ml-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Accounts
+            </label>
+            <select
+              id="admin-users-type"
+              value={accountType}
+              onChange={(e) => setAccountType(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#1D9D21] focus:bg-white"
+            >
+              <option value="all">All Accounts</option>
+              <option value="real">Real Users Only</option>
+              <option value="demo">Demo / Bot Accounts</option>
+            </select>
+          </div>
+
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#1D9D21] ring-1 ring-inset ring-emerald-200">
+            {loading ? "Counting…" : `${totalCount} matching ${totalCount === 1 ? "person" : "people"}`}
+          </span>
         </div>
       </div>
 

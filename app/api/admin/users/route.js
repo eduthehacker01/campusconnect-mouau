@@ -26,6 +26,8 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId")?.trim() || "";
   const statusFilter = (searchParams.get("status") || "all").trim().toLowerCase();
+  const sort = (searchParams.get("sort") || "newest").trim().toLowerCase();
+  const accountType = (searchParams.get("accountType") || "all").trim().toLowerCase();
   const search = (searchParams.get("search") || "").trim().slice(0, 120);
 
   await autoRestoreExpiredSuspensions(service, userId || null);
@@ -98,13 +100,34 @@ export async function GET(request) {
   }
 
   // User list view
+  const applySort = (q) => {
+    if (sort === "oldest") return q.order("created_at", { ascending: true });
+    if (sort === "alpha_asc") return q.order("full_name", { ascending: true, nullsFirst: false });
+    if (sort === "alpha_desc") return q.order("full_name", { ascending: false, nullsFirst: false });
+    return q.order("created_at", { ascending: false });
+  };
+
+  const applyAccountType = (q) => {
+    if (accountType === "real") {
+      return q
+        .not("email", "ilike", "%@demo.mouauconnect.test")
+        .not("email", "ilike", "%@example.%");
+    }
+    if (accountType === "demo") {
+      return q.or("email.ilike.%@demo.mouauconnect.test,email.ilike.%@example.%");
+    }
+    return q;
+  };
+
   let query = service
     .from("profiles")
     .select(
-      "id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, admin_role, account_status, suspended_until, suspension_reason, banned_at, ban_reason, created_at"
+      "id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, admin_role, account_status, suspended_until, suspension_reason, banned_at, ban_reason, created_at",
+      { count: "exact" }
     )
-    .order("created_at", { ascending: false })
     .limit(200);
+
+  query = applySort(applyAccountType(query));
 
   if (["active", "suspended", "banned", "deleted"].includes(statusFilter)) {
     query = query.eq("account_status", statusFilter);
@@ -118,15 +141,18 @@ export async function GET(request) {
     }
   }
 
-  let { data: rows, error } = await query;
+  let { data: rows, count: totalCount, error } = await query;
 
   // Fallback if migration 052 columns do not yet exist in production DB
   if (error) {
     let fallback = service
       .from("profiles")
-      .select("id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, created_at")
-      .order("created_at", { ascending: false })
+      .select(
+        "id, full_name, username, email, avatar_url, role, account_category, campus_location, kyc_status, is_admin, created_at",
+        { count: "exact" }
+      )
       .limit(200);
+    fallback = applySort(applyAccountType(fallback));
     if (search) {
       const safe = search.replace(/[%_,]/g, "");
       if (safe) {
@@ -135,6 +161,7 @@ export async function GET(request) {
     }
     const fbRes = await fallback;
     rows = fbRes.data || [];
+    totalCount = fbRes.count ?? rows.length;
   }
 
   const users = (rows || []).map((u) => {
@@ -152,6 +179,7 @@ export async function GET(request) {
   return NextResponse.json({
     ok: true,
     users,
+    totalCount: typeof totalCount === "number" ? totalCount : users.length,
     defaultSuspensionHours: settings.default_suspension_hours,
   });
 }
