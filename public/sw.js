@@ -1,8 +1,10 @@
-const CACHE_NAME = "mouau-connect-v4";
+const CACHE_NAME = "mouau-connect-v5";
 const STATIC_ASSETS = [
+  "/icons/Mouau%20Connect.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
+  "/favicon.ico",
   "/mouau-admin-block.jpg",
 ];
 
