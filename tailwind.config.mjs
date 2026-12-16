@@ -5,6 +5,7 @@ export default {
     "./app/**/*.{js,jsx,ts,tsx}",
     "./components/**/*.{js,jsx,ts,tsx}",
     "./lib/**/*.{js,jsx,ts,tsx}",
+    "./Admin Portal/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
     extend: {

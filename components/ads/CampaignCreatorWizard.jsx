@@ -79,11 +79,13 @@ export function CampaignCreatorWizard({
   );
   const [uploadingField, setUploadingField] = useState("");
 
-  const [format] = useState("standard");
+  const [format, setFormat] = useState(
+    initialCampaign?.format === "fullscreen" ? "fullscreen" : "standard"
+  );
   const [placements, setPlacements] = useState(
     Array.isArray(initialCampaign?.placements) && initialCampaign.placements.length > 0
       ? initialCampaign.placements
-      : ["homepage", "marketplace", "food", "services", "events", "explore", "launch"]
+      : ["homepage", "marketplace", "food", "services", "events", "explore"]
   );
 
   const [targetAudience, setTargetAudience] = useState(
@@ -175,8 +177,8 @@ export function CampaignCreatorWizard({
       if (!imageUrl) return "Upload a main advertisement image before continuing.";
     }
     if (targetStep === 3) {
-      if (placements.length === 0) {
-        return "Select at least one placement for your advert.";
+      if (format === "standard" && placements.length === 0) {
+        return "Select at least one placement for your sponsored advert.";
       }
     }
     if (targetStep === 5) {
@@ -208,8 +210,8 @@ export function CampaignCreatorWizard({
     advertiser_name: advertiserName.trim() || "Your Business",
     description: description.trim() || "Campaign description preview.",
     category,
-    format: "standard",
-    placements,
+    format,
+    placements: format === "fullscreen" ? ["launch"] : placements,
     target_locations: targetLocations,
     target_audience: targetAudience,
     cta_label: ctaLabel,
@@ -618,59 +620,74 @@ export function CampaignCreatorWizard({
       {/* STEP 3: Advertising Placement */}
       {step === 3 && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-brand-500/35 bg-brand-600/10 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white sm:text-sm">
-                {AD_FORMATS[0].label}
-              </span>
-              <span className="shrink-0 text-xs font-extrabold text-gold-300">
-                {formatNaira(dailyRate)} / 24h
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-              {AD_FORMATS[0].summary}
-            </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {AD_FORMATS.map((fmt) => {
+              const rate = getAdDailyRateNgn(fmt.value, settings);
+              const selected = format === fmt.value;
+              return (
+                <button
+                  key={fmt.value}
+                  type="button"
+                  disabled={isPaidAlready}
+                  onClick={() => setFormat(fmt.value)}
+                  className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
+                    selected
+                      ? "border-gold-500 bg-gold-500/10"
+                      : "border-white/[0.1] bg-forest-950/60 hover:border-white/25"
+                  } ${isPaidAlready ? "cursor-not-allowed opacity-75" : ""}`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white sm:text-sm">
+                        {fmt.label}
+                      </span>
+                      <span className="shrink-0 text-xs font-extrabold text-gold-300">
+                        {formatNaira(rate)}/24h
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                      {fmt.summary}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
-            <p className="text-xs font-semibold text-white">
-              Choose where your {formatNaira(dailyRate)}/24h advert should appear
-            </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {AD_PLACEMENTS.map((p) => {
-                const checked = placements.includes(p.key);
-                return (
-                  <label
-                    key={p.key}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
-                      checked
-                        ? "border-brand-500/45 bg-brand-600/15"
-                        : "border-white/[0.08] bg-white/[0.02]"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={isPaidAlready}
-                      onChange={() => togglePlacement(p.key)}
-                      className="mt-0.5 accent-brand-500"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
+          {format === "standard" && (
+            <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
+              <p className="text-xs font-semibold text-white">
+                Where should your Standard Sponsored advert appear?
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {AD_PLACEMENTS.map((p) => {
+                  const checked = placements.includes(p.key);
+                  return (
+                    <label
+                      key={p.key}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
+                        checked
+                          ? "border-brand-500/45 bg-brand-600/15"
+                          : "border-white/[0.08] bg-white/[0.02]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={isPaidAlready}
+                        onChange={() => togglePlacement(p.key)}
+                        className="mt-0.5 accent-brand-500"
+                      />
+                      <div className="min-w-0">
                         <p className="text-xs font-semibold text-white">{p.label}</p>
-                        {p.key === "launch" && (
-                          <span className="rounded bg-gold-500/15 px-1.5 py-0.5 text-[10px] font-bold text-gold-300">
-                            Included
-                          </span>
-                        )}
+                        <p className="text-[11px] text-slate-400">{p.description}</p>
                       </div>
-                      <p className="text-[11px] text-slate-400">{p.description}</p>
-                    </div>
-                  </label>
-                );
-              })}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -813,7 +830,7 @@ export function CampaignCreatorWizard({
         <div className="space-y-5">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-brand-400">
-              Live User Preview ({placements.includes("launch") ? "Sponsored Feeds + Full-Screen Launch" : "Sponsored Feeds"})
+              Live User Preview ({format === "fullscreen" ? "Full-Screen Launch" : "Standard Sponsored"})
             </p>
             <div className="mx-auto max-w-md">
               <SponsoredAdCard ad={previewAd} preview />
@@ -838,7 +855,7 @@ export function CampaignCreatorWizard({
                 className="mt-0.5 accent-brand-500"
               />
               <span className="text-xs font-medium text-white">
-                I confirm this advertisement complies with all MOUAU Connect safety rules and understand it enters Pending Review after payment.
+                I confirm this advertisement complies with all MOUAU Connect safety rules and understand violations may be removed without refund.
               </span>
             </label>
           </div>
@@ -866,7 +883,7 @@ export function CampaignCreatorWizard({
                   ? "Processing…"
                   : isPaidAlready
                   ? "Save Campaign Updates"
-                  : `Pay ${formatNaira(totalCostNgn)} & Submit for Review`}
+                  : `Pay ${formatNaira(totalCostNgn)} & Launch Advert`}
               </span>
               <ArrowRightIcon className="h-4 w-4 shrink-0" />
             </button>

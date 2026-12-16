@@ -276,9 +276,9 @@ export function CallOverlay({
     }
     const videoRatio = videoEl.videoWidth / videoEl.videoHeight;
     const screenRatio = window.innerWidth / Math.max(1, window.innerHeight);
-    // Avoid 3x+ zoom blur when viewing a landscape stream on a portrait phone (or portrait on laptop)
+    // Avoid zooming/blurring a stream across mismatched phone vs desktop aspect ratios
     const mismatch = Math.max(videoRatio / screenRatio, screenRatio / videoRatio);
-    setMainCoverFit(mismatch <= 1.75);
+    setMainCoverFit(mismatch <= 1.45);
   };
 
   useEffect(() => {
@@ -410,7 +410,9 @@ export function CallOverlay({
         autoPlay
         playsInline
         muted
+        disablePictureInPicture
         onLoadedMetadata={updateMainAspectFit}
+        onPlaying={updateMainAspectFit}
         onResize={updateMainAspectFit}
         style={
           mainIsLocal && facingMode === "user"

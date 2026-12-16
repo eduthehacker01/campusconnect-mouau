@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { fetchPaystackTransaction, paystackConfigured } from "@/lib/server/datingPayments";
 import { applyAdPayment } from "@/lib/server/adPayments";
@@ -36,6 +37,12 @@ export async function POST(request) {
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 402 });
+  }
+
+  for (const path of ["/", "/marketplace", "/food-and-businesses", "/services", "/events"]) {
+    try {
+      revalidatePath(path);
+    } catch {}
   }
 
   return NextResponse.json({

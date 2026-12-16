@@ -52,10 +52,15 @@ function buildIceServers() {
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
     });
   } else {
-    // Public OpenRelay TURN fallback for symmetric NAT / mobile carriers
+    // Public OpenRelay TURN fallback for symmetric NAT / mobile carriers (UDP first, TCP fallback)
     servers.push(
       {
         urls: "turn:openrelay.metered.ca:80",
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      },
+      {
+        urls: "turn:openrelay.metered.ca:80?transport=udp",
         username: "openrelayproject",
         credential: "openrelayproject",
       },
@@ -74,6 +79,24 @@ function buildIceServers() {
   return servers;
 }
 
+function isMobileClient() {
+  if (typeof window === "undefined") return false;
+  return (
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches)
+  );
+}
+
+function applyMotionContentHint(stream) {
+  stream?.getVideoTracks?.().forEach((track) => {
+    try {
+      // "motion" preserves smooth motion & clean skin/face encoding without static-screenshare lag/blocking
+      if ("contentHint" in track) track.contentHint = "motion";
+    } catch {}
+  });
+  return stream;
+}
+
 async function getMedia(video) {
   const audioConstraints = {
     echoCancellation: true,
@@ -85,110 +108,187 @@ async function getMedia(video) {
   if (!video) {
     return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
   }
-  const applyDetailHint = (stream) => {
-    stream.getVideoTracks().forEach((track) => {
-      try {
-        if ("contentHint" in track) track.contentHint = "detail";
-      } catch {}
-    });
-    return stream;
-  };
-  // Use crisp 720p HD @ 24fps without strict `min` constraints so mobile & desktop
-  // cameras stay razor-sharp without overwhelming mobile upload bandwidth.
+
+  const mobile = isMobileClient();
+  // Desktop gets full 720p @ 30fps; mobile uses crisp 540p @ 24-30fps so phones encode smoothly
+  // without CPU overuse downscaling down to blurry 180p or thermal lag.
+  const primaryVideo = mobile
+    ? {
+        facingMode: "user",
+        width: { ideal: 960, max: 1280 },
+        height: { ideal: 540, max: 720 },
+        frameRate: { ideal: 24, max: 30 },
+      }
+    : {
+        facingMode: "user",
+        width: { ideal: 1280, max: 1280 },
+        height: { ideal: 720, max: 720 },
+        frameRate: { ideal: 30, max: 30 },
+      };
+
   try {
     const hdStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 24, max: 24 },
-      },
+      video: primaryVideo,
     });
-    return applyDetailHint(hdStream);
+    return applyMotionContentHint(hdStream);
   } catch {
-    const fallbackStream = await navigator.mediaDevices.getUserMedia({
-      audio: audioConstraints,
-      video: { facingMode: "user" },
-    });
-    return applyDetailHint(fallbackStream);
+    try {
+      const mediumStream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: {
+          facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 24, max: 30 },
+        },
+      });
+      return applyMotionContentHint(mediumStream);
+    } catch {
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: { facingMode: "user" },
+      });
+      return applyMotionContentHint(fallbackStream);
+    }
   }
 }
 
-/** Acquire a single HD camera track for upgrading to video or flipping front/back camera */
+/** Acquire a single crisp camera track for upgrading to video or flipping front/back camera */
 async function getCameraTrack(facing = "user") {
-  const applyDetailHint = (stream) => {
-    const track = stream.getVideoTracks()[0] || null;
-    if (track) {
-      try {
-        if ("contentHint" in track) track.contentHint = "detail";
-      } catch {}
-    }
-    return track;
+  const mobile = isMobileClient();
+  const targetW = mobile ? 960 : 1280;
+  const targetH = mobile ? 540 : 720;
+  const targetFps = mobile ? 24 : 30;
+
+  const extractTrack = (stream) => {
+    applyMotionContentHint(stream);
+    return stream.getVideoTracks()[0] || null;
   };
   try {
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
         facingMode: { exact: facing },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 24, max: 24 },
+        width: { ideal: targetW, max: 1280 },
+        height: { ideal: targetH, max: 720 },
+        frameRate: { ideal: targetFps, max: 30 },
       },
     });
-    return applyDetailHint(s);
+    return extractTrack(s);
   } catch {
     try {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
           facingMode: { ideal: facing },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 24, max: 24 },
+          width: { ideal: targetW, max: 1280 },
+          height: { ideal: targetH, max: 720 },
+          frameRate: { ideal: targetFps, max: 30 },
         },
       });
-      return applyDetailHint(s);
+      return extractTrack(s);
     } catch {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: facing },
       });
-      return applyDetailHint(s);
+      return extractTrack(s);
     }
   }
 }
 
-/** Keep WebRTC's native codec + paired RTX recovery intact (never orphan video/rtx) */
-function preferClearVideoCodecs() {
-  // Intentionally preserve native codec/RTX order so packet retransmission stays fast and sharp.
+/** Prefer hardware-friendly H.264 then VP9 before VP8 while keeping all paired RTX/RED/FEC codecs intact */
+function preferClearVideoCodecs(pc) {
+  if (!pc?.getTransceivers) return;
+  try {
+    const caps =
+      RTCRtpReceiver.getCapabilities?.("video")?.codecs ||
+      RTCRtpSender.getCapabilities?.("video")?.codecs;
+    if (!Array.isArray(caps) || caps.length === 0) return;
+
+    const h264 = [];
+    const vp9 = [];
+    const others = [];
+    const recovery = [];
+
+    for (const codec of caps) {
+      const mime = String(codec.mimeType || "").toLowerCase();
+      if (mime === "video/rtx" || mime === "video/red" || mime === "video/ulpfec" || mime === "video/flexfec-03") {
+        recovery.push(codec);
+      } else if (mime === "video/h264") {
+        h264.push(codec);
+      } else if (mime === "video/vp9") {
+        vp9.push(codec);
+      } else {
+        others.push(codec);
+      }
+    }
+
+    if (h264.length === 0 && vp9.length === 0) return;
+
+    // Prioritize high/constrained-baseline H.264 profiles commonly hardware-accelerated on phones & laptops
+    h264.sort((a, b) => {
+      const fa = String(a.sdpFmtpLine || "").toLowerCase();
+      const fb = String(b.sdpFmtpLine || "").toLowerCase();
+      const score = (f) =>
+        f.includes("profile-level-id=42e01f")
+          ? 3
+          : f.includes("profile-level-id=42001f")
+          ? 2
+          : f.includes("profile-level-id=640")
+          ? 1
+          : 0;
+      return score(fb) - score(fa);
+    });
+
+    const ordered = [...h264, ...vp9, ...others, ...recovery];
+    for (const transceiver of pc.getTransceivers()) {
+      const kind =
+        transceiver.sender?.track?.kind || transceiver.receiver?.track?.kind;
+      if (kind === "video" && typeof transceiver.setCodecPreferences === "function") {
+        try {
+          transceiver.setCodecPreferences(ordered);
+        } catch {}
+      }
+    }
+  } catch {}
 }
 
-/** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
-async function boostVideoSender(pc) {
+/** Tune outgoing WebRTC video bitrate & balanced adaptation without bufferbloat lag */
+async function boostVideoSender(
+  pc,
+  {
+    maxBitrate = isMobileClient() ? 1_400_000 : 2_000_000,
+    maxFramerate = isMobileClient() ? 24 : 30,
+    scaleResolutionDownBy = 1.0,
+  } = {}
+) {
   if (!pc?.getSenders) return;
   for (const sender of pc.getSenders()) {
     if (sender.track?.kind !== "video") continue;
     try {
-      if ("contentHint" in sender.track) sender.track.contentHint = "detail";
+      if ("contentHint" in sender.track) sender.track.contentHint = "motion";
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) {
         params.encodings = [{}];
       }
-      params.encodings[0].scaleResolutionDownBy = 1.0;
-      params.encodings[0].maxBitrate = 2_500_000;
-      params.encodings[0].maxFramerate = 24;
+      params.encodings[0].scaleResolutionDownBy = scaleResolutionDownBy;
+      params.encodings[0].maxBitrate = maxBitrate;
+      params.encodings[0].maxFramerate = maxFramerate;
       if ("networkPriority" in params.encodings[0]) params.encodings[0].networkPriority = "high";
       if ("priority" in params.encodings[0]) params.encodings[0].priority = "high";
-      params.degradationPreference = "maintain-resolution";
+      // "balanced" keeps both faces clear and motion fluid without keyframe stalls or macroblock collapse
+      params.degradationPreference = "balanced";
       await sender.setParameters(params);
     } catch {}
   }
 }
 
-/** Tune SDP for crisp HD video (b=AS + start/min bitrate) and clean crackle-free Opus audio */
+/** Tune SDP with safe adaptive video bitrate envelope (avoids startup bufferbloat) and FEC Opus audio */
 function enhanceVideoSdp(sdp, withVideo = true) {
   if (!sdp || typeof sdp !== "string") return sdp;
+  const maxKbps = isMobileClient() ? 1400 : 1800;
   const lines = sdp.split("\r\n");
   let section = "";
   let addedVideoBw = false;
@@ -205,6 +305,8 @@ function enhanceVideoSdp(sdp, withVideo = true) {
 
     if (withVideo && section === "video" && line.startsWith("b=AS:")) {
       addedVideoBw = true;
+      out.push(`b=AS:${maxKbps}`);
+      continue;
     }
 
     if (
@@ -214,22 +316,37 @@ function enhanceVideoSdp(sdp, withVideo = true) {
       !line.includes("apt=") &&
       !line.includes("x-google-start-bitrate")
     ) {
-      out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=500;x-google-max-bitrate=2500`);
+      out.push(
+        `${line};x-google-start-bitrate=700;x-google-min-bitrate=200;x-google-max-bitrate=${maxKbps}`
+      );
     } else if (section === "audio" && line.startsWith("a=fmtp:") && line.includes("minptime=")) {
       let tuned = line;
       if (!tuned.includes("useinbandfec=")) tuned += ";useinbandfec=1";
-      if (!tuned.includes("maxaveragebitrate=")) tuned += ";maxaveragebitrate=48000";
+      if (!tuned.includes("usedtx=")) tuned += ";usedtx=1";
+      if (!tuned.includes("maxaveragebitrate=")) tuned += ";maxaveragebitrate=40000";
       out.push(tuned);
     } else {
       out.push(line);
     }
 
     if (withVideo && section === "video" && !addedVideoBw && line.startsWith("c=IN ")) {
-      out.push("b=AS:2500");
+      out.push(`b=AS:${maxKbps}`);
       addedVideoBw = true;
     }
   }
   return out.join("\r\n");
+}
+
+async function applySafeLocalDescription(pc, description, withVideo) {
+  if (!pc || !description?.sdp) return description;
+  const tunedSdp = enhanceVideoSdp(description.sdp, withVideo);
+  try {
+    await pc.setLocalDescription({ type: description.type, sdp: tunedSdp });
+    return pc.localDescription || { type: description.type, sdp: tunedSdp };
+  } catch {
+    await pc.setLocalDescription(description);
+    return pc.localDescription || description;
+  }
 }
 
 /** Send immediate high-priority Web Push to recipient's phones & laptops */
@@ -386,6 +503,7 @@ export function CallProvider({ children }) {
   const peerRingingRef = useRef(false);
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
+  const adaptiveTimerRef = useRef(null);
   const connectedRef = useRef(false);
   const ctrlChannelRef = useRef(null);
   const disconnectTimerRef = useRef(null);
@@ -473,6 +591,8 @@ export function CallProvider({ children }) {
       peerRingingRef.current = false;
       clearInterval(tickRef.current);
       tickRef.current = null;
+      clearInterval(adaptiveTimerRef.current);
+      adaptiveTimerRef.current = null;
       const oldPc = pcRef.current;
       const oldDc = ctrlChannelRef.current;
       ctrlChannelRef.current = null;
@@ -618,11 +738,56 @@ export function CallProvider({ children }) {
     (peerId) => {
       const pc = new RTCPeerConnection({
         iceServers: buildIceServers(),
-        iceCandidatePoolSize: 10,
+        iceCandidatePoolSize: 6,
       });
 
       pc.ondatachannel = (e) => {
         if (e.channel) attachCtrlChannel(e.channel);
+      };
+
+      const runAdaptiveQualityCheck = async () => {
+        if (pcRef.current !== pc || !videoRef.current || phaseRef.current !== "active") return;
+        try {
+          const stats = await pc.getStats();
+          let limitReason = "none";
+          let availOut = 0;
+          stats.forEach((report) => {
+            if (report.type === "outbound-rtp" && report.kind === "video") {
+              if (report.qualityLimitationReason) {
+                limitReason = report.qualityLimitationReason;
+              }
+            }
+            if (
+              report.type === "candidate-pair" &&
+              (report.nominated || report.state === "succeeded") &&
+              typeof report.availableOutgoingBitrate === "number"
+            ) {
+              availOut = report.availableOutgoingBitrate;
+            }
+          });
+
+          const mobile = isMobileClient();
+          const baseMax = mobile ? 1_400_000 : 2_000_000;
+          const baseFps = mobile ? 24 : 30;
+          let nextBitrate = baseMax;
+          let nextFps = baseFps;
+
+          if (availOut > 0) {
+            nextBitrate = Math.max(380_000, Math.min(baseMax, Math.round(availOut * 0.85)));
+            if (availOut < 550_000) {
+              nextFps = 20;
+            }
+          }
+          if (limitReason === "cpu") {
+            nextFps = Math.min(nextFps, 20);
+            nextBitrate = Math.min(nextBitrate, 950_000);
+          }
+          await boostVideoSender(pc, {
+            maxBitrate: nextBitrate,
+            maxFramerate: nextFps,
+            scaleResolutionDownBy: 1.0,
+          });
+        } catch {}
       };
 
       const markConnected = () => {
@@ -633,13 +798,13 @@ export function CallProvider({ children }) {
         clearTimeout(ringTimerRef.current);
         setPhase("active");
         if (videoRef.current) {
+          preferClearVideoCodecs(pc);
           boostVideoSender(pc);
           setTimeout(() => {
             if (pcRef.current === pc && videoRef.current) boostVideoSender(pc);
-          }, 1000);
-          setTimeout(() => {
-            if (pcRef.current === pc && videoRef.current) boostVideoSender(pc);
-          }, 3000);
+          }, 1200);
+          clearInterval(adaptiveTimerRef.current);
+          adaptiveTimerRef.current = setInterval(runAdaptiveQualityCheck, 3000);
         }
         if (!tickRef.current) {
           tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -659,7 +824,7 @@ export function CallProvider({ children }) {
       pc.ontrack = (e) => {
         try {
           if (e.receiver && "playoutDelayHint" in e.receiver) {
-            e.receiver.playoutDelayHint = 0.05;
+            e.receiver.playoutDelayHint = e.track?.kind === "video" ? 0.12 : 0.08;
           }
         } catch {}
         if (e.streams?.[0]) {
@@ -812,11 +977,10 @@ export function CallProvider({ children }) {
         }
 
         const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
+        const currentOffer = await applySafeLocalDescription(pc, offer, video);
         if (phaseRef.current !== "calling") return;
 
         // Send offer immediately (0ms wait) and trickle ICE candidates live for sub-second connect
-        const currentOffer = pc.localDescription || offer;
         const sentCandidateCount = localIceRef.current.length;
         const invitePayload = {
           caller: {
@@ -829,7 +993,7 @@ export function CallProvider({ children }) {
           video,
           offer: {
             type: currentOffer.type,
-            sdp: enhanceVideoSdp(currentOffer.sdp, video),
+            sdp: currentOffer.sdp,
           },
         };
         const ok = await signal(target.id, "invite", invitePayload);
@@ -921,13 +1085,12 @@ export function CallProvider({ children }) {
       }
 
       const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
+      const currentAnswer = await applySafeLocalDescription(pc, answer, videoRef.current);
       // Send answer immediately (0ms ICE wait) — trickle ICE connects on first valid pair in <1s
-      const currentAnswer = pc.localDescription || answer;
       await signal(p.id, "answer", {
         answer: {
           type: currentAnswer.type,
-          sdp: enhanceVideoSdp(currentAnswer.sdp, videoRef.current),
+          sdp: currentAnswer.sdp,
         },
       });
     } catch (e) {
@@ -1070,14 +1233,12 @@ export function CallProvider({ children }) {
       await boostVideoSender(pc);
 
       const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      const currentOffer = pc.localDescription || offer;
+      const currentOffer = await applySafeLocalDescription(pc, offer, true);
       await signal(p.id, "renegotiate", {
         video: true,
         offer: {
           type: currentOffer.type,
-          sdp: enhanceVideoSdp(currentOffer.sdp),
+          sdp: currentOffer.sdp,
         },
       });
 
@@ -1242,12 +1403,11 @@ export function CallProvider({ children }) {
           setCamOff(!gotCam);
         }
         const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        const currentAnswer = pc.localDescription || answer;
+        const currentAnswer = await applySafeLocalDescription(pc, answer, Boolean(payload.video));
         await signal(p.id, "renegotiate-answer", {
           answer: {
             type: currentAnswer.type,
-            sdp: payload.video ? enhanceVideoSdp(currentAnswer.sdp) : currentAnswer.sdp,
+            sdp: currentAnswer.sdp,
           },
         });
         if (payload.video) showToast("Switched to video call");

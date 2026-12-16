@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
-  checkUserIsAdmin,
+  ADMIN_ROLES,
+  requireAdminRole,
+  resolveAdminContext,
   requireAuthenticatedUser,
-  requirePlatformAdmin,
 } from "@/lib/server/adminAuth";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +15,16 @@ export async function GET(request) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const isAdmin = await checkUserIsAdmin(auth.user);
-  if (!isAdmin) {
-    return NextResponse.json({ isAdmin: false, campaigns: [] }, { status: 200 });
+  const ctx = await resolveAdminContext(auth.user);
+  if (!ctx.isAdmin) {
+    return NextResponse.json({ isAdmin: false, role: null, campaigns: [] }, { status: 200 });
   }
 
-  const admin = await requirePlatformAdmin(request);
+  const admin = await requireAdminRole(request, [
+    ADMIN_ROLES.SUPER_ADMIN,
+    ADMIN_ROLES.MODERATOR,
+    ADMIN_ROLES.SUPPORT_ADMIN,
+  ]);
   if (admin.error) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -36,12 +41,16 @@ export async function GET(request) {
 
   return NextResponse.json({
     isAdmin: true,
+    role: admin.role,
     campaigns: Array.isArray(campaigns) ? campaigns : [],
   });
 }
 
 export async function PATCH(request) {
-  const admin = await requirePlatformAdmin(request);
+  const admin = await requireAdminRole(request, [
+    ADMIN_ROLES.SUPER_ADMIN,
+    ADMIN_ROLES.MODERATOR,
+  ]);
   if (admin.error) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

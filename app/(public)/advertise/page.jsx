@@ -81,66 +81,86 @@ export default async function AdvertisePage() {
         action={<AdvertiseLandingCta variant="gold" label="Create Your Advert" />}
       />
 
-      {/* Unified Placement & Pricing */}
+      {/* Available Formats & Centralized Pricing */}
       <section className="space-y-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
-            All-In-One Advertising Package
+            Formats &amp; Transparent Pricing
           </p>
           <h2 className="mt-1 text-xl font-bold text-white sm:text-2xl">
-            Complete Sponsored Advertising — One Simple Price
+            Two Clear Advertising Placements
           </h2>
         </div>
 
-        <div className="surface-panel flex flex-col justify-between gap-5 border-brand-500/25 p-5 sm:p-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-md border border-brand-500/35 bg-brand-600/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-brand-300">
-                All Placements Included
-              </span>
-              <span className="text-xl font-extrabold tabular-nums text-white sm:text-2xl">
-                {formatNaira(settings.standard_daily_price_ngn)}
-                <span className="text-xs font-normal text-slate-400"> / 24 hours</span>
-              </span>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="surface-panel flex flex-col justify-between gap-4 border-brand-500/25 p-5 sm:p-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-md border border-brand-500/35 bg-brand-600/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-brand-300">
+                  Standard Sponsored
+                </span>
+                <span className="text-lg font-extrabold tabular-nums text-white">
+                  {formatNaira(settings.standard_daily_price_ngn)}
+                  <span className="text-xs font-normal text-slate-400"> / 24 hours</span>
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-white sm:text-lg">
+                Standard Sponsored Advertisements
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Displayed naturally within relevant sections — Homepage, Marketplace, Food &amp;
+                Businesses, Services, Events, and Explore feeds — with a clear Sponsored label and
+                direct call-to-action button. Never disguised as ordinary posts.
+              </p>
             </div>
-            <h3 className="text-base font-bold text-white sm:text-lg">
-              Sponsored Feeds + Full-Screen Launch Advertisements
-            </h3>
-            <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Every campaign gets access to all MOUAU Connect sections — Homepage, Marketplace,
-              Food &amp; Businesses, Services, Events, and Explore feeds — plus high-visibility
-              Full-Screen Launch placement after the app loads, all at{" "}
-              {formatNaira(settings.standard_daily_price_ngn)} per 24 hours.
-            </p>
-          </div>
-
-          <div className="grid gap-3 border-t border-white/[0.06] pt-4 text-xs text-slate-300 sm:grid-cols-2">
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
-                <span>Starts at {formatNaira(settings.standard_daily_price_ngn)} per 24-hour campaign day (1–{settings.max_duration_days} days)</span>
+            <ul className="space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-slate-300">
+              <li className="flex items-center gap-2">
+                <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                <span>Starts at {formatNaira(settings.standard_daily_price_ngn)} per 24-hour campaign day</span>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
-                <span>Appears in Homepage, Marketplace, Food &amp; Businesses, Services, Events &amp; Explore feeds</span>
+              <li className="flex items-center gap-2">
+                <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                <span>Select 1 to {settings.max_duration_days} days with exact total cost before payment</span>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
-                <span>Main image, optional brand logo, supporting images, location targeting &amp; live metrics</span>
+              <li className="flex items-center gap-2">
+                <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                <span>Main image, optional brand logo, location targeting &amp; live metrics</span>
               </li>
             </ul>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
-                <span>Includes Full-Screen Launch screen with brand logo, headline, image &amp; direct CTA</span>
+          </div>
+
+          <div className="surface-panel flex flex-col justify-between gap-4 border-gold-500/30 p-5 sm:p-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-md border border-gold-500/40 bg-gold-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold-300">
+                  Full-Screen Launch
+                </span>
+                <span className="text-lg font-extrabold tabular-nums text-white">
+                  {formatNaira(settings.fullscreen_daily_price_ngn)}
+                  <span className="text-xs font-normal text-slate-400"> / 24 hours</span>
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-white sm:text-lg">
+                Full-Screen Launch Advertisements
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                High-visibility launch placement shown cleanly after MOUAU Connect loads. Includes
+                your brand logo, headline, image, and CTA — with a {settings.launch_countdown_seconds}-second
+                countdown before Skip Ad, zero auto-redirects, and zero audio autoplay.
+              </p>
+            </div>
+            <ul className="space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-slate-300">
+              <li className="flex items-center gap-2">
+                <ClockIcon className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+                <span>Shown at most once every {settings.launch_frequency_hours} hours per user</span>
               </li>
-              <li className="flex items-start gap-2">
-                <ClockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-300" />
-                <span>Launch ad shown at most once every {settings.launch_frequency_hours} hours per user, dismissible via Skip Ad after {settings.launch_countdown_seconds}s countdown</span>
+              <li className="flex items-center gap-2">
+                <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+                <span>Never interrupts login, sign up, messaging, or active payments</span>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-400" />
-                <span>Zero auto-redirects, zero audio autoplay, and never interrupts login, messaging, or payments</span>
+              <li className="flex items-center gap-2">
+                <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+                <span>Dismissible via Skip Ad after {settings.launch_countdown_seconds}s countdown</span>
               </li>
             </ul>
           </div>
@@ -202,10 +222,10 @@ export default async function AdvertisePage() {
             </p>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
-            <span className="text-xs font-bold text-brand-400">04 · Admin Review</span>
-            <p className="mt-1.5 text-sm font-semibold text-white">Moderation Before Going Live</p>
+            <span className="text-xs font-bold text-brand-400">04 · Instant Go-Live</span>
+            <p className="mt-1.5 text-sm font-semibold text-white">Approved Automatically</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Paid campaigns enter Pending Review. Only approved adverts go Active until their expiry date.
+              Once payment is verified on the server, your advert is approved automatically and runs until its expiry date.
             </p>
           </div>
         </div>

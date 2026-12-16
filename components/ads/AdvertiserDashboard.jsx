@@ -73,7 +73,7 @@ export function AdvertiserDashboard() {
     });
     setBusyId("");
     if (res.ok) {
-      showToast("Payment verified! Your campaign is now Pending Review.");
+      showToast("Payment verified! Your advert is now live.");
       await loadData();
     } else if (!res.cancelled) {
       showToast(res.error || "Payment verification failed.");
@@ -129,8 +129,7 @@ export function AdvertiserDashboard() {
             Your Advertising Campaigns
           </h1>
           <p className="mt-1 text-xs text-slate-300">
-            Sponsored Feeds + Full-Screen Launch included from{" "}
-            {formatNaira(settings.standard_daily_price_ngn)}/24h.
+            Standard Sponsored from {formatNaira(settings.standard_daily_price_ngn)}/24h · Full-Screen Launch from {formatNaira(settings.fullscreen_daily_price_ngn)}/24h.
           </p>
         </div>
 
@@ -170,7 +169,7 @@ export function AdvertiserDashboard() {
           }}
           onSaved={async (_campaign, opts) => {
             if (opts?.paid) {
-              showToast("Payment verified! Campaign submitted for admin review.");
+              showToast("Payment verified! Your advert is now approved and live.");
             }
             if (!opts?.keepOpen) {
               setWizardOpen(false);
@@ -193,7 +192,7 @@ export function AdvertiserDashboard() {
           </div>
           <h2 className="text-base font-bold text-white">No campaigns created yet</h2>
           <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-400">
-            Create your first sponsored promotion for as low as {formatNaira(settings.standard_daily_price_ngn)} per 24 hours, preview it live, and reach the MOUAU community after approval.
+            Create your first sponsored promotion for as low as {formatNaira(settings.standard_daily_price_ngn)} per 24 hours, preview it live, and reach the MOUAU community right after payment.
           </p>
           {!wizardOpen && (
             <button
@@ -239,11 +238,7 @@ export function AdvertiserDashboard() {
                           {meta.label}
                         </span>
                         <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                          {camp.format === "fullscreen"
-                            ? "Full-Screen Launch"
-                            : Array.isArray(camp.placements) && camp.placements.includes("launch")
-                            ? "Feeds + Launch"
-                            : "Sponsored Feeds"}
+                          {camp.format === "fullscreen" ? "Full-Screen Launch" : "Standard Sponsored"}
                         </span>
                         <span className="text-[11px] font-semibold text-gold-300">
                           {formatNaira(camp.amount_ngn || 0)} · {camp.duration_days}d
@@ -274,9 +269,9 @@ export function AdvertiserDashboard() {
                           year: "numeric",
                         })}
                       </p>
-                      {effectiveStatus === "pending_review" && (
-                        <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-                          Payment verified — awaiting admin approval at <span className="font-semibold">/dashboard/admin/ads</span> before appearing to other users.
+                      {effectiveStatus === "approved" && (
+                        <p className="mt-2 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2.5 py-1.5 text-[11px] text-brand-200">
+                          Approved — scheduled to start automatically at the selected date and time.
                         </p>
                       )}
                       {camp.rejection_reason && (
