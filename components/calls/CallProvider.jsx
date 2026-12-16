@@ -79,6 +79,8 @@ async function getMedia(video) {
     echoCancellation: true,
     noiseSuppression: true,
     autoGainControl: true,
+    channelCount: 1,
+    sampleRate: 48000,
   };
   if (!video) {
     return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
@@ -91,15 +93,15 @@ async function getMedia(video) {
     });
     return stream;
   };
-  // Use ideal 540p @ 24fps so mobile & campus Wi-Fi stay crisp and smooth
-  // without bandwidth congestion dropping resolution to blurry 160px blocks.
+  // Use crisp 720p HD @ 24fps without strict `min` constraints so mobile & desktop
+  // cameras stay razor-sharp without overwhelming mobile upload bandwidth.
   try {
     const hdStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
       video: {
         facingMode: "user",
-        width: { ideal: 960 },
-        height: { ideal: 540 },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
         frameRate: { ideal: 24, max: 24 },
       },
     });
@@ -113,7 +115,7 @@ async function getMedia(video) {
   }
 }
 
-/** Acquire a single crisp camera track for upgrading to video or flipping front/back camera */
+/** Acquire a single HD camera track for upgrading to video or flipping front/back camera */
 async function getCameraTrack(facing = "user") {
   const applyDetailHint = (stream) => {
     const track = stream.getVideoTracks()[0] || null;
@@ -129,8 +131,8 @@ async function getCameraTrack(facing = "user") {
       audio: false,
       video: {
         facingMode: { exact: facing },
-        width: { ideal: 960 },
-        height: { ideal: 540 },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
         frameRate: { ideal: 24, max: 24 },
       },
     });
@@ -141,8 +143,8 @@ async function getCameraTrack(facing = "user") {
         audio: false,
         video: {
           facingMode: { ideal: facing },
-          width: { ideal: 960 },
-          height: { ideal: 540 },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
           frameRate: { ideal: 24, max: 24 },
         },
       });
@@ -157,28 +159,9 @@ async function getCameraTrack(facing = "user") {
   }
 }
 
-/** Prefer hardware-accelerated H.264 / VP9 codecs for sharper video on phones */
-function preferClearVideoCodecs(pc) {
-  try {
-    if (typeof RTCRtpReceiver === "undefined" || !RTCRtpReceiver.getCapabilities) return;
-    const caps = RTCRtpReceiver.getCapabilities("video");
-    if (!caps?.codecs?.length) return;
-    const rank = (mime) => {
-      const m = (mime || "").toLowerCase();
-      if (m === "video/h264") return 0;
-      if (m === "video/vp9") return 1;
-      if (m === "video/vp8") return 2;
-      return 3;
-    };
-    const sorted = [...caps.codecs].sort((a, b) => rank(a.mimeType) - rank(b.mimeType));
-    for (const t of pc.getTransceivers?.() || []) {
-      if (t.sender?.track?.kind === "video" || t.receiver?.track?.kind === "video") {
-        if (typeof t.setCodecPreferences === "function") {
-          t.setCodecPreferences(sorted);
-        }
-      }
-    }
-  } catch {}
+/** Keep WebRTC's native codec + paired RTX recovery intact (never orphan video/rtx) */
+function preferClearVideoCodecs() {
+  // Intentionally preserve native codec/RTX order so packet retransmission stays fast and sharp.
 }
 
 /** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
@@ -193,7 +176,7 @@ async function boostVideoSender(pc) {
         params.encodings = [{}];
       }
       params.encodings[0].scaleResolutionDownBy = 1.0;
-      params.encodings[0].maxBitrate = 2_000_000;
+      params.encodings[0].maxBitrate = 2_500_000;
       params.encodings[0].maxFramerate = 24;
       if ("networkPriority" in params.encodings[0]) params.encodings[0].networkPriority = "high";
       if ("priority" in params.encodings[0]) params.encodings[0].priority = "high";
@@ -203,25 +186,47 @@ async function boostVideoSender(pc) {
   }
 }
 
-/** Hint higher initial & balanced minimum video bitrate in SDP so calls start clear immediately without queue lag */
-function enhanceVideoSdp(sdp) {
+/** Tune SDP for crisp HD video (b=AS + start/min bitrate) and clean crackle-free Opus audio */
+function enhanceVideoSdp(sdp, withVideo = true) {
   if (!sdp || typeof sdp !== "string") return sdp;
   const lines = sdp.split("\r\n");
-  let inVideo = false;
+  let section = "";
+  let addedVideoBw = false;
   const out = [];
   for (const line of lines) {
-    if (line.startsWith("m=video ")) inVideo = true;
-    else if (line.startsWith("m=")) inVideo = false;
+    if (line.startsWith("m=video ")) {
+      section = "video";
+      addedVideoBw = false;
+    } else if (line.startsWith("m=audio ")) {
+      section = "audio";
+    } else if (line.startsWith("m=")) {
+      section = "";
+    }
+
+    if (withVideo && section === "video" && line.startsWith("b=AS:")) {
+      addedVideoBw = true;
+    }
 
     if (
-      inVideo &&
+      withVideo &&
+      section === "video" &&
       line.startsWith("a=fmtp:") &&
       !line.includes("apt=") &&
       !line.includes("x-google-start-bitrate")
     ) {
-      out.push(`${line};x-google-start-bitrate=1200;x-google-min-bitrate=350;x-google-max-bitrate=2500`);
+      out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=500;x-google-max-bitrate=2500`);
+    } else if (section === "audio" && line.startsWith("a=fmtp:") && line.includes("minptime=")) {
+      let tuned = line;
+      if (!tuned.includes("useinbandfec=")) tuned += ";useinbandfec=1";
+      if (!tuned.includes("maxaveragebitrate=")) tuned += ";maxaveragebitrate=48000";
+      out.push(tuned);
     } else {
       out.push(line);
+    }
+
+    if (withVideo && section === "video" && !addedVideoBw && line.startsWith("c=IN ")) {
+      out.push("b=AS:2500");
+      addedVideoBw = true;
     }
   }
   return out.join("\r\n");
@@ -575,7 +580,7 @@ export function CallProvider({ children }) {
           source: p?.source || "messages",
         });
       }
-      resetCall(notice, { closeDelayMs: sentViaDc ? 90 : 0 });
+      resetCall(notice, { closeDelayMs: sentViaDc ? 180 : 0 });
     },
     [resetCall, signal]
   );
@@ -600,6 +605,13 @@ export function CallProvider({ children }) {
         }
       } catch {}
     };
+    dc.onclose = () => {
+      if (ctrlChannelRef.current === dc && phaseRef.current !== "idle") {
+        finishRef.current(connectedRef.current ? "Call ended." : "Call cancelled.", {
+          notify: false,
+        });
+      }
+    };
   }, []);
 
   const createPeerConnection = useCallback(
@@ -623,10 +635,11 @@ export function CallProvider({ children }) {
         if (videoRef.current) {
           boostVideoSender(pc);
           setTimeout(() => {
-            if (pcRef.current === pc && videoRef.current) {
-              boostVideoSender(pc);
-            }
-          }, 1200);
+            if (pcRef.current === pc && videoRef.current) boostVideoSender(pc);
+          }, 1000);
+          setTimeout(() => {
+            if (pcRef.current === pc && videoRef.current) boostVideoSender(pc);
+          }, 3000);
         }
         if (!tickRef.current) {
           tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -644,6 +657,11 @@ export function CallProvider({ children }) {
       };
 
       pc.ontrack = (e) => {
+        try {
+          if (e.receiver && "playoutDelayHint" in e.receiver) {
+            e.receiver.playoutDelayHint = 0.05;
+          }
+        } catch {}
         if (e.streams?.[0]) {
           remoteMediaRef.current = e.streams[0];
           setRemoteStream(new MediaStream(e.streams[0].getTracks()));
@@ -688,7 +706,7 @@ export function CallProvider({ children }) {
               { notify: false }
             );
           }
-        }, 1200);
+        }, 600);
       };
 
       pc.oniceconnectionstatechange = () => {
@@ -811,7 +829,7 @@ export function CallProvider({ children }) {
           video,
           offer: {
             type: currentOffer.type,
-            sdp: video ? enhanceVideoSdp(currentOffer.sdp) : currentOffer.sdp,
+            sdp: enhanceVideoSdp(currentOffer.sdp, video),
           },
         };
         const ok = await signal(target.id, "invite", invitePayload);
@@ -909,7 +927,7 @@ export function CallProvider({ children }) {
       await signal(p.id, "answer", {
         answer: {
           type: currentAnswer.type,
-          sdp: videoRef.current ? enhanceVideoSdp(currentAnswer.sdp) : currentAnswer.sdp,
+          sdp: enhanceVideoSdp(currentAnswer.sdp, videoRef.current),
         },
       });
     } catch (e) {

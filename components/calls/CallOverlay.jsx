@@ -95,6 +95,7 @@ export function CallOverlay({
 
   // Tap-to-swap between main screen and small PiP screen
   const [swapped, setSwapped] = useState(false);
+  const [mainCoverFit, setMainCoverFit] = useState(true);
   // Free draggable PiP coordinates { x, y } in px (null = default top-right corner)
   const [pipPos, setPipPos] = useState(null);
   const dragRef = useRef({
@@ -236,7 +237,10 @@ export function CallOverlay({
   useEffect(() => {
     const audioEl = remoteAudioRef.current;
     if (audioEl) {
-      audioEl.srcObject = remoteStream || null;
+      if (audioEl.srcObject !== (remoteStream || null)) {
+        audioEl.srcObject = remoteStream || null;
+      }
+      audioEl.muted = false;
       audioEl.volume = 1;
       audioEl.play?.().catch(() => {});
     }
@@ -244,99 +248,66 @@ export function CallOverlay({
 
   // Bind main video stream (muted — audio plays through dedicated remoteAudioRef)
   useEffect(() => {
-    if (mainVideoRef.current) {
-      mainVideoRef.current.srcObject = mainStream || null;
-      mainVideoRef.current.play?.().catch(() => {});
+    const videoEl = mainVideoRef.current;
+    if (videoEl) {
+      if (videoEl.srcObject !== (mainStream || null)) {
+        videoEl.srcObject = mainStream || null;
+      }
+      videoEl.play?.().catch(() => {});
     }
   }, [mainStream, showRemoteVideo, phase]);
 
   // Bind PiP small video stream (muted)
   useEffect(() => {
-    if (pipVideoRef.current) {
-      pipVideoRef.current.srcObject = pipStream || null;
-      pipVideoRef.current.play?.().catch(() => {});
+    const pipEl = pipVideoRef.current;
+    if (pipEl) {
+      if (pipEl.srcObject !== (pipStream || null)) {
+        pipEl.srcObject = pipStream || null;
+      }
+      pipEl.play?.().catch(() => {});
     }
   }, [pipStream, withVideo, phase, effectiveSwapped]);
 
-  // Apply Speaker boost (Web Audio GainNode + DynamicsCompressor + sink routing where supported)
+  const updateMainAspectFit = () => {
+    const videoEl = mainVideoRef.current;
+    if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight || typeof window === "undefined") {
+      setMainCoverFit(true);
+      return;
+    }
+    const videoRatio = videoEl.videoWidth / videoEl.videoHeight;
+    const screenRatio = window.innerWidth / Math.max(1, window.innerHeight);
+    // Avoid 3x+ zoom blur when viewing a landscape stream on a portrait phone (or portrait on laptop)
+    const mismatch = Math.max(videoRatio / screenRatio, screenRatio / videoRatio);
+    setMainCoverFit(mismatch <= 1.75);
+  };
+
+  useEffect(() => {
+    window.addEventListener("resize", updateMainAspectFit);
+    return () => window.removeEventListener("resize", updateMainAspectFit);
+  }, []);
+
+  // Route speaker cleanly using native hardware audio output without clipping GainNode distortion
   useEffect(() => {
     const audioEl = remoteAudioRef.current;
     if (!audioEl || !remoteStream) return;
 
-    const cleanupBoost = () => {
-      if (audioCtxRef.current) {
-        audioCtxRef.current.close().catch(() => {});
-        audioCtxRef.current = null;
-        gainNodeRef.current = null;
-      }
-      if (audioEl) {
-        audioEl.muted = false;
-        audioEl.volume = 1;
-      }
-    };
+    audioEl.muted = false;
+    audioEl.volume = 1;
 
-    if (!speakerOn) {
-      if (gainNodeRef.current && audioCtxRef.current) {
-        gainNodeRef.current.gain.value = 1.0;
-      }
-      cleanupBoost();
-      return;
-    }
-
-    // Attempt to route to speaker output device when browser supports setSinkId
     if (typeof audioEl.setSinkId === "function" && navigator.mediaDevices?.enumerateDevices) {
       navigator.mediaDevices
         .enumerateDevices()
         .then((devices) => {
           const outputs = devices.filter((d) => d.kind === "audiooutput");
-          const speakerDev = outputs.find((d) =>
-            /speaker|communications|default/i.test(d.label || "")
-          );
-          if (speakerDev?.deviceId) {
-            audioEl.setSinkId(speakerDev.deviceId).catch(() => {});
+          const targetDev = speakerOn
+            ? outputs.find((d) => /speaker|communications|default/i.test(d.label || ""))
+            : outputs.find((d) => /earpiece|headset|communications|default/i.test(d.label || ""));
+          if (targetDev?.deviceId) {
+            audioEl.setSinkId(targetDev.deviceId).catch(() => {});
           }
         })
         .catch(() => {});
     }
-
-    // Boost remote voice clarity & loudness with Web Audio API
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx || remoteStream.getAudioTracks().length === 0) return;
-
-    try {
-      const ctx = new AudioCtx();
-      const source = ctx.createMediaStreamSource(remoteStream);
-      const gain = ctx.createGain();
-      gain.gain.value = 2.2;
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -14;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 6;
-      compressor.attack.value = 0.005;
-      compressor.release.value = 0.15;
-
-      source.connect(gain);
-      gain.connect(compressor);
-      compressor.connect(ctx.destination);
-
-      audioCtxRef.current = ctx;
-      gainNodeRef.current = gain;
-
-      ctx
-        .resume()
-        .then(() => {
-          if (ctx.state === "running" && audioEl) {
-            audioEl.muted = true;
-          }
-        })
-        .catch(() => {
-          cleanupBoost();
-        });
-    } catch {
-      cleanupBoost();
-    }
-
-    return cleanupBoost;
   }, [speakerOn, remoteStream]);
 
   // Keep dragged PiP inside viewport if window resizes
@@ -439,6 +410,8 @@ export function CallOverlay({
         autoPlay
         playsInline
         muted
+        onLoadedMetadata={updateMainAspectFit}
+        onResize={updateMainAspectFit}
         style={
           mainIsLocal && facingMode === "user"
             ? { transform: "scaleX(-1) translateZ(0)" }
@@ -446,14 +419,14 @@ export function CallOverlay({
         }
         className={
           showRemoteVideo
-            ? `absolute inset-0 h-full w-full object-cover ${
-                mainIsLocal && camOff ? "opacity-30" : ""
-              }`
+            ? `absolute inset-0 h-full w-full bg-black ${
+                mainCoverFit ? "object-cover" : "object-contain"
+              } ${mainIsLocal && camOff ? "opacity-30" : ""}`
             : "pointer-events-none absolute h-0 w-0 opacity-0"
         }
       />
       {showRemoteVideo && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/65 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/45 to-transparent" />
       )}
 
       {/* Header / identity (moved to top-left during active video so it doesn't cover faces) */}
