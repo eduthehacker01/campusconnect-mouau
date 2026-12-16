@@ -20,8 +20,8 @@ import {
 } from "@/lib/data/publicQueries";
 import { formatNaira, initials } from "@/lib/utils/format";
 import {
-  CheckCircleIcon,
   MapPinIcon,
+  VerifiedBadgeIcon,
 } from "@/components/ui/Icons";
 
 export const dynamic = "force-dynamic";
@@ -137,8 +137,8 @@ export default async function ProductDetailPage({ params }) {
                 <p className="flex items-center gap-1.5 font-semibold text-white">
                   <span className="truncate">{item.seller_name}</span>
                   {item.seller_verified && (
-                    <CheckCircleIcon
-                      className="h-4 w-4 shrink-0 text-brand-400"
+                    <VerifiedBadgeIcon
+                      className="h-4 w-4 shrink-0"
                       title="Verified Seller"
                     />
                   )}

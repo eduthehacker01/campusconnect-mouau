@@ -34,6 +34,7 @@ import {
   CloseIcon,
   EyeIcon,
   FlagIcon,
+  VerifiedBadgeIcon,
   HeartIcon,
   LockIcon,
   MapPinIcon,
@@ -698,7 +699,7 @@ export function DatingDiscover({
             >
               {current.is_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                  <CheckCircleIcon className="h-3 w-3" />
+                  <VerifiedBadgeIcon className="h-3.5 w-3.5" title="Verified" />
                   <span>Verified</span>
                 </span>
               )}
@@ -739,7 +740,7 @@ export function DatingDiscover({
                       {current.display_name}, {current.age}
                     </span>
                     {current.is_verified && (
-                      <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <VerifiedBadgeIcon className="h-4 w-4 shrink-0" title="Verified Member" />
                     )}
                   </p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-200">

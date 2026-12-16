@@ -146,6 +146,31 @@ export function CheckCircleIcon({ className }) {
   );
 }
 
+/** Solid green Facebook/TikTok-style scalloped seal verified badge with white tick */
+export function VerifiedBadgeIcon({ className = "h-4 w-4", title = "Verified" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-label={title}
+      className={`inline-block shrink-0 ${className}`}
+    >
+      {title ? <title>{title}</title> : null}
+      <path
+        d="M12 1.75l2.12 1.67 2.68-.33 1.08 2.48 2.48 1.08-.33 2.68L22.25 12l-1.67 2.12.33 2.68-2.48 1.08-1.08 2.48-2.68-.33L12 22.25l-2.12-1.67-2.68.33-1.08-2.48-2.48-1.08.33-2.68L1.75 12l1.67-2.12-.33-2.68 2.48-1.08 1.08-2.48 2.68.33L12 1.75z"
+        fill="#1D9D21"
+      />
+      <path
+        d="M8.7 12.2l2.15 2.15 4.55-4.7"
+        stroke="#FFFFFF"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ShieldIcon({ className }) {
   return (
     <Svg className={className}>

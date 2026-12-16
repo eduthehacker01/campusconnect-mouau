@@ -3,9 +3,9 @@ import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import { formatNaira } from "@/lib/utils/format";
 import {
-  CheckCircleIcon,
   ShoppingBagIcon,
   StarIcon,
+  VerifiedBadgeIcon,
 } from "@/components/ui/Icons";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -131,8 +131,8 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
                 </span>
               )}
               {item.seller_verified && (
-                <CheckCircleIcon
-                  className="h-3.5 w-3.5 text-brand-400"
+                <VerifiedBadgeIcon
+                  className="h-4 w-4"
                   title="Verified Seller"
                 />
               )}

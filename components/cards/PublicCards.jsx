@@ -15,11 +15,11 @@ import {
   BookmarkIcon,
   BuildingIcon,
   CalendarIcon,
-  CheckCircleIcon,
   ClockIcon,
   MapPinIcon,
   PlusIcon,
   ShoppingBagIcon,
+  VerifiedBadgeIcon,
   StarIcon,
   UserIcon,
   UsersIcon,
@@ -111,8 +111,8 @@ export function ProductCard({ item }) {
                 <span className="text-slate-300">{item.seller_name}</span>
               )}
               {item.seller_verified && (
-                <CheckCircleIcon
-                  className="h-3.5 w-3.5 text-brand-400"
+                <VerifiedBadgeIcon
+                  className="h-4 w-4"
                   title="Verified Seller"
                 />
               )}
@@ -174,8 +174,8 @@ export function JobCard({ job }) {
           <BuildingIcon className="h-3.5 w-3.5 text-slate-500" />
           <span>{job.employer_name}</span>
           {job.employer_verified && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/30 bg-gold-400/10 px-2 py-0.5 text-[10px] font-semibold text-gold-300">
-              <CheckCircleIcon className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+              <VerifiedBadgeIcon className="h-3.5 w-3.5" title="Verified Employer" />
               Verified Employer
             </span>
           )}
@@ -366,7 +366,7 @@ export function ServiceCard({ service }) {
           <UserIcon className="h-3.5 w-3.5 text-slate-500" />
           <span>{service.provider_name}</span>
           {service.provider_verified && !service.is_sample && (
-            <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
+            <VerifiedBadgeIcon className="h-4 w-4" title="Verified Provider" />
           )}
         </p>
 
@@ -423,7 +423,9 @@ export function ArticleCard({ article }) {
         )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant={article.author_verified ? "verified" : "brand"}>
-            {article.author_verified && <CheckCircleIcon className="h-3 w-3" />}
+            {article.author_verified && (
+              <VerifiedBadgeIcon className="h-3.5 w-3.5" title="Verified Blogger" />
+            )}
             {article.author_verified ? "Verified Blogger" : "Blogger"}
           </Badge>
           {article.is_popular && <Badge variant="goldSubtle">Popular</Badge>}
@@ -624,8 +626,8 @@ export function PersonCard({ person }) {
                 {person.full_name}
               </h3>
               {person.is_verified && (
-                <CheckCircleIcon
-                  className="h-3.5 w-3.5 shrink-0 text-brand-400"
+                <VerifiedBadgeIcon
+                  className="h-4 w-4 shrink-0"
                   title="Verified Member"
                 />
               )}
