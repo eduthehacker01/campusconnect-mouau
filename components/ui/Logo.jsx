@@ -20,10 +20,10 @@ export function Logo({ asLink = true }) {
       className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       aria-label="MOUAU Connect Home"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm ring-1 ring-inset ring-black/10">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/icons/Mouau%20Connect.png"
+          src="/icons/mouau-logo.png"
           alt=""
           aria-hidden="true"
           className="h-full w-full object-contain"
