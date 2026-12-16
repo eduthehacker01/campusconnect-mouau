@@ -158,12 +158,20 @@ select
     (array['Movies', 'Travel', 'Reading', 'Fashion', 'Gaming', 'Art'])[((idx + 2) % 6) + 1],
     (array['Foodie', 'Entrepreneurship', 'Dancing', 'Football', 'Podcasts', 'Volunteering'])[((idx + 4) % 6) + 1]
   ],
-  'https://api.dicebear.com/9.x/notionists/svg?seed=' || name_val || idx::text || '&backgroundColor=' || (array['ffd5dc','c0aede','b6e3f4','ffdfbf','d1d4f9'])[(idx % 5) + 1],
-  array[
-    'https://api.dicebear.com/9.x/notionists/svg?seed=' || name_val || idx::text || '&backgroundColor=' || (array['ffd5dc','c0aede','b6e3f4','ffdfbf','d1d4f9'])[(idx % 5) + 1],
-    'https://api.dicebear.com/9.x/personas/svg?seed=' || name_val || 'B' || idx::text || '&backgroundColor=' || (array['b6e3f4','ffd5dc','d1d4f9','c0aede','ffdfbf'])[(idx % 5) + 1],
-    'https://api.dicebear.com/9.x/avataaars/svg?seed=' || name_val || 'C' || idx::text || '&backgroundColor=' || (array['ffdfbf','d1d4f9','ffd5dc','b6e3f4','c0aede'])[(idx % 5) + 1]
-  ],
+  case
+    when idx <= 50 then '/demo/dating/woman-' || (((idx - 16) % 5) + 1)::text || '.jpg'
+    else '/demo/dating/man-' || (((idx - 51) % 7) + 1)::text || '.jpg'
+  end,
+  case
+    when idx <= 50 then array[
+      '/demo/dating/woman-' || (((idx - 16) % 5) + 1)::text || '.jpg',
+      '/demo/dating/woman-' || (((idx - 15) % 5) + 1)::text || '.jpg'
+    ]
+    else array[
+      '/demo/dating/man-' || (((idx - 51) % 7) + 1)::text || '.jpg',
+      '/demo/dating/man-' || (((idx - 50) % 7) + 1)::text || '.jpg'
+    ]
+  end,
   true,
   true,
   now() - ((idx % 48) || ' hours')::interval
