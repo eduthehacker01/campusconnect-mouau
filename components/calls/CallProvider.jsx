@@ -74,6 +74,14 @@ function buildIceServers() {
   return servers;
 }
 
+function isMobileDevice() {
+  if (typeof window === "undefined") return false;
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+    window.innerWidth < 768
+  );
+}
+
 async function getMedia(video) {
   const audioConstraints = {
     echoCancellation: true,
@@ -85,43 +93,54 @@ async function getMedia(video) {
   if (!video) {
     return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
   }
-  const applyDetailHint = (stream) => {
+  const mobile = isMobileDevice();
+  const applyMotionHint = (stream) => {
     stream.getVideoTracks().forEach((track) => {
       try {
-        if ("contentHint" in track) track.contentHint = "detail";
+        if ("contentHint" in track) track.contentHint = "motion";
       } catch {}
     });
     return stream;
   };
-  // Use crisp 720p HD @ 24fps without strict `min` constraints so mobile & desktop
-  // cameras stay razor-sharp without overwhelming mobile upload bandwidth.
+  // Use 480p @ 24fps on mobile for instant low-latency motion, 720p HD on desktop.
   try {
-    const hdStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 24, max: 24 },
-      },
+      video: mobile
+        ? {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24, max: 24 },
+          }
+        : {
+            facingMode: "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30, max: 30 },
+          },
     });
-    return applyDetailHint(hdStream);
+    return applyMotionHint(stream);
   } catch {
     const fallbackStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
       video: { facingMode: "user" },
     });
-    return applyDetailHint(fallbackStream);
+    return applyMotionHint(fallbackStream);
   }
 }
 
-/** Acquire a single HD camera track for upgrading to video or flipping front/back camera */
+/** Acquire a single camera track for upgrading to video or flipping front/back camera */
 async function getCameraTrack(facing = "user") {
-  const applyDetailHint = (stream) => {
+  const mobile = isMobileDevice();
+  const idealWidth = mobile ? 640 : 1280;
+  const idealHeight = mobile ? 480 : 720;
+  const idealFps = mobile ? 24 : 30;
+  const applyMotionHint = (stream) => {
     const track = stream.getVideoTracks()[0] || null;
     if (track) {
       try {
-        if ("contentHint" in track) track.contentHint = "detail";
+        if ("contentHint" in track) track.contentHint = "motion";
       } catch {}
     }
     return track;
@@ -131,30 +150,30 @@ async function getCameraTrack(facing = "user") {
       audio: false,
       video: {
         facingMode: { exact: facing },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 24, max: 24 },
+        width: { ideal: idealWidth },
+        height: { ideal: idealHeight },
+        frameRate: { ideal: idealFps, max: idealFps },
       },
     });
-    return applyDetailHint(s);
+    return applyMotionHint(s);
   } catch {
     try {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
           facingMode: { ideal: facing },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 24, max: 24 },
+          width: { ideal: idealWidth },
+          height: { ideal: idealHeight },
+          frameRate: { ideal: idealFps, max: idealFps },
         },
       });
-      return applyDetailHint(s);
+      return applyMotionHint(s);
     } catch {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: facing },
       });
-      return applyDetailHint(s);
+      return applyMotionHint(s);
     }
   }
 }
@@ -164,31 +183,36 @@ function preferClearVideoCodecs() {
   // Intentionally preserve native codec/RTX order so packet retransmission stays fast and sharp.
 }
 
-/** Boost outgoing WebRTC video bitrate & lock full resolution without downscaling */
+/** Tune outgoing WebRTC video bitrate & framerate for low-latency motion on mobile & desktop */
 async function boostVideoSender(pc) {
   if (!pc?.getSenders) return;
+  const mobile = isMobileDevice();
   for (const sender of pc.getSenders()) {
     if (sender.track?.kind !== "video") continue;
     try {
-      if ("contentHint" in sender.track) sender.track.contentHint = "detail";
+      if ("contentHint" in sender.track) sender.track.contentHint = "motion";
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) {
         params.encodings = [{}];
       }
       params.encodings[0].scaleResolutionDownBy = 1.0;
-      params.encodings[0].maxBitrate = 2_500_000;
-      params.encodings[0].maxFramerate = 24;
+      params.encodings[0].maxBitrate = mobile ? 600_000 : 1_500_000;
+      params.encodings[0].maxFramerate = mobile ? 24 : 30;
       if ("networkPriority" in params.encodings[0]) params.encodings[0].networkPriority = "high";
       if ("priority" in params.encodings[0]) params.encodings[0].priority = "high";
-      params.degradationPreference = "maintain-resolution";
+      params.degradationPreference = mobile ? "maintain-framerate" : "balanced";
       await sender.setParameters(params);
     } catch {}
   }
 }
 
-/** Tune SDP for crisp HD video (b=AS + start/min bitrate) and clean crackle-free Opus audio */
+/** Tune SDP for low-latency video on mobile & desktop plus clean Opus audio */
 function enhanceVideoSdp(sdp, withVideo = true) {
   if (!sdp || typeof sdp !== "string") return sdp;
+  const mobile = isMobileDevice();
+  const bitrateHints = mobile
+    ? "x-google-start-bitrate=350;x-google-min-bitrate=120;x-google-max-bitrate=750"
+    : "x-google-start-bitrate=800;x-google-min-bitrate=250;x-google-max-bitrate=1800";
   const lines = sdp.split("\r\n");
   let section = "";
   let addedVideoBw = false;
@@ -214,7 +238,7 @@ function enhanceVideoSdp(sdp, withVideo = true) {
       !line.includes("apt=") &&
       !line.includes("x-google-start-bitrate")
     ) {
-      out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=500;x-google-max-bitrate=2500`);
+      out.push(`${line};${bitrateHints}`);
     } else if (section === "audio" && line.startsWith("a=fmtp:") && line.includes("minptime=")) {
       let tuned = line;
       if (!tuned.includes("useinbandfec=")) tuned += ";useinbandfec=1";
@@ -225,7 +249,7 @@ function enhanceVideoSdp(sdp, withVideo = true) {
     }
 
     if (withVideo && section === "video" && !addedVideoBw && line.startsWith("c=IN ")) {
-      out.push("b=AS:2500");
+      out.push(mobile ? "b=AS:750" : "b=AS:1800");
       addedVideoBw = true;
     }
   }
