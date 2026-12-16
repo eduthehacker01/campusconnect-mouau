@@ -75,8 +75,8 @@ export function LaunchAdOverlay() {
     let cancelled = false;
 
     const runCheck = async () => {
-      // Wait for initial app load & hydration to settle before querying
-      await new Promise((r) => setTimeout(r, 1200));
+      // Short settle delay so the underlying page renders first and is visible behind the blur
+      await new Promise((r) => setTimeout(r, 250));
       if (cancelled || attemptedSessionRef.current) return;
       if (isPathExcluded(pathname) || isUserBusyInFlow()) return;
 
@@ -105,15 +105,10 @@ export function LaunchAdOverlay() {
       trackAdMetric(chosen.id, "impression", "launch");
     };
 
-    if (document.readyState === "complete") {
-      runCheck();
-    } else {
-      window.addEventListener("load", runCheck, { once: true });
-    }
+    runCheck();
 
     return () => {
       cancelled = true;
-      window.removeEventListener("load", runCheck);
     };
   }, [sessionChecked, pathname, user?.id, open]);
 
@@ -153,7 +148,7 @@ export function LaunchAdOverlay() {
       role="dialog"
       aria-modal="true"
       aria-label="Sponsored Launch Advertisement"
-      className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-forest-950/95 p-3 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-md sm:p-6"
     >
       <div className="my-auto flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-gold-500/35 bg-forest-900 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
         {/* Top bar: Sponsored pill + Skip Ad countdown */}
