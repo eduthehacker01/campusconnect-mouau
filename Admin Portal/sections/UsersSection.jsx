@@ -391,6 +391,76 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   </div>
                 )}
 
+                {/* Quick 1-Click Verification Control */}
+                {canModerate && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                        Verification Badge
+                      </p>
+                      <p className="mt-0.5 text-xs text-emerald-800">
+                        Current status:{" "}
+                        <span className="font-semibold">
+                          {detailData.user.kyc_status === "approved"
+                            ? "Verified"
+                            : detailData.user.kyc_status || "Unverified"}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {detailData.user.kyc_status !== "approved" ? (
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={async () => {
+                            setSubmitting(true);
+                            setFeedback({ type: "", text: "" });
+                            const res = await mutate("/api/admin/users", {
+                              method: "PATCH",
+                              body: {
+                                userId: selectedUserId,
+                                action: "verify_user",
+                                reason: "Verified from Admin Portal",
+                              },
+                            });
+                            setSubmitting(false);
+                            if (!res.ok) return setFeedback({ type: "error", text: res.error });
+                            setFeedback({ type: "ok", text: res.data?.message || "User verified." });
+                            await Promise.all([reload(), openInspector(selectedUserId)]);
+                          }}
+                          className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a] disabled:opacity-60"
+                        >
+                          {submitting ? "Updating…" : "Verify User"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={async () => {
+                            setSubmitting(true);
+                            setFeedback({ type: "", text: "" });
+                            const res = await mutate("/api/admin/users", {
+                              method: "PATCH",
+                              body: {
+                                userId: selectedUserId,
+                                action: "unverify_user",
+                                reason: "Verification removed from Admin Portal",
+                              },
+                            });
+                            setSubmitting(false);
+                            if (!res.ok) return setFeedback({ type: "error", text: res.error });
+                            setFeedback({ type: "ok", text: res.data?.message || "Verification removed." });
+                            await Promise.all([reload(), openInspector(selectedUserId)]);
+                          }}
+                          className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                        >
+                          {submitting ? "Updating…" : "Unverify User"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Enforcement Action Form (Moderators & Super Admins) */}
                 {canModerate && (
                   <form onSubmit={handleAction} className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">

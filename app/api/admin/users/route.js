@@ -530,5 +530,75 @@ export async function PATCH(request) {
     });
   }
 
+  if (action === "verify_user") {
+    const nowIso = new Date().toISOString();
+    const { error: profErr } = await service
+      .from("profiles")
+      .update({
+        kyc_status: "approved",
+        updated_at: nowIso,
+      })
+      .eq("id", targetUserId);
+
+    if (profErr) {
+      return NextResponse.json({ error: profErr.message || "Could not verify user." }, { status: 400 });
+    }
+
+    await Promise.all([
+      logAdminAction(service, {
+        adminId: adminUser.id,
+        adminRole,
+        action: "user_verified_directly",
+        targetType: "user",
+        targetId: targetUserId,
+        reason: reason || "Verified by administrator",
+        metadata: { notes },
+      }),
+      notifyPlatformUser(service, {
+        userId: targetUserId,
+        type: "verification",
+        title: "Your MOUAU Connect account is verified",
+        body: "An administrator has verified your account. Your verified badge is now active across the platform.",
+        href: "/dashboard/account",
+      }),
+    ]);
+    return NextResponse.json({ ok: true, message: "User verified and badge activated." });
+  }
+
+  if (action === "unverify_user") {
+    const nowIso = new Date().toISOString();
+    const { error: profErr } = await service
+      .from("profiles")
+      .update({
+        kyc_status: "unverified",
+        updated_at: nowIso,
+      })
+      .eq("id", targetUserId);
+
+    if (profErr) {
+      return NextResponse.json({ error: profErr.message || "Could not remove verification." }, { status: 400 });
+    }
+
+    await Promise.all([
+      logAdminAction(service, {
+        adminId: adminUser.id,
+        adminRole,
+        action: "user_unverified_directly",
+        targetType: "user",
+        targetId: targetUserId,
+        reason: reason || "Verification removed by administrator",
+        metadata: { notes },
+      }),
+      notifyPlatformUser(service, {
+        userId: targetUserId,
+        type: "verification",
+        title: "Account verification status updated",
+        body: notes || "Your verified badge has been removed by an administrator.",
+        href: "/dashboard/account",
+      }),
+    ]);
+    return NextResponse.json({ ok: true, message: "User verification removed." });
+  }
+
   return NextResponse.json({ error: "Unsupported user management action." }, { status: 400 });
 }
