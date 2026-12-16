@@ -91,7 +91,7 @@ export function LaunchAdOverlay() {
       );
       if (!allowed || cancelled) return;
 
-      const ads = await fetchActiveAdsForClient({ format: "fullscreen" });
+      const ads = await fetchActiveAdsForClient({ format: null, placement: "launch" });
       if (!ads || ads.length === 0 || cancelled) return;
 
       if (isPathExcluded(pathname) || isUserBusyInFlow()) return;

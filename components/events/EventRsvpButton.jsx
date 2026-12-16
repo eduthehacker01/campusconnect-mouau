@@ -74,27 +74,33 @@ export function EventRsvpButton({ event }) {
   const isGoing = rsvpStatus === "going";
 
   return (
-    <div className="min-w-0 flex-1">
-    <button
-      type="button"
-      onClick={handleClick}
-      disabled={busy}
-      className={
-        isGoing
-          ? "btn-secondary w-full border-brand-500/50 bg-brand-600/20 px-3.5 text-brand-300"
-          : "btn-secondary w-full px-3.5"
-      }
-    >
-      {isGoing ? (
-        <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
-      ) : (
-        <BellIcon className="h-3.5 w-3.5 text-brand-400" />
-      )}
-      <span>
-        {isGoing ? `Going${countsLoaded ? ` (${goingTotal})` : ""}` : `I'm Going${countsLoaded ? ` (${goingTotal})` : ""}`}
-      </span>
-    </button>
-    <p className="mt-1 text-center text-[10px] text-slate-500">{countsLoaded ? `${extraInterested} interested · ${goingTotal} going` : "Loading attendance…"}</p>
+    <div className="w-full min-w-0">
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={busy}
+        className={
+          isGoing
+            ? "btn-secondary h-10 w-full whitespace-nowrap border-brand-500/50 bg-brand-600/20 px-3 py-0 text-xs text-brand-300"
+            : "btn-secondary h-10 w-full whitespace-nowrap px-3 py-0 text-xs"
+        }
+      >
+        {isGoing ? (
+          <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+        ) : (
+          <BellIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+        )}
+        <span className="truncate">
+          {isGoing
+            ? `Going${countsLoaded ? ` (${goingTotal})` : ""}`
+            : `I'm Going${countsLoaded ? ` (${goingTotal})` : ""}`}
+        </span>
+      </button>
+      <p className="mt-1 text-center text-[10px] text-slate-500">
+        {countsLoaded
+          ? `${extraInterested} interested · ${goingTotal} going`
+          : "Loading attendance…"}
+      </p>
     </div>
   );
 }

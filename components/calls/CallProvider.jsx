@@ -91,16 +91,16 @@ async function getMedia(video) {
     });
     return stream;
   };
-  // Use ideal 720p HD without strict `min` constraints so portrait mobile cameras
-  // lock onto crisp 720x1280 immediately instead of failing down to blurry 320x240.
+  // Use ideal 540p @ 24fps so mobile & campus Wi-Fi stay crisp and smooth
+  // without bandwidth congestion dropping resolution to blurry 160px blocks.
   try {
     const hdStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
       video: {
         facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30, max: 30 },
+        width: { ideal: 960 },
+        height: { ideal: 540 },
+        frameRate: { ideal: 24, max: 24 },
       },
     });
     return applyDetailHint(hdStream);
@@ -113,7 +113,7 @@ async function getMedia(video) {
   }
 }
 
-/** Acquire a single HD camera track for upgrading to video or flipping front/back camera */
+/** Acquire a single crisp camera track for upgrading to video or flipping front/back camera */
 async function getCameraTrack(facing = "user") {
   const applyDetailHint = (stream) => {
     const track = stream.getVideoTracks()[0] || null;
@@ -129,9 +129,9 @@ async function getCameraTrack(facing = "user") {
       audio: false,
       video: {
         facingMode: { exact: facing },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30, max: 30 },
+        width: { ideal: 960 },
+        height: { ideal: 540 },
+        frameRate: { ideal: 24, max: 24 },
       },
     });
     return applyDetailHint(s);
@@ -141,9 +141,9 @@ async function getCameraTrack(facing = "user") {
         audio: false,
         video: {
           facingMode: { ideal: facing },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30, max: 30 },
+          width: { ideal: 960 },
+          height: { ideal: 540 },
+          frameRate: { ideal: 24, max: 24 },
         },
       });
       return applyDetailHint(s);
@@ -193,15 +193,17 @@ async function boostVideoSender(pc) {
         params.encodings = [{}];
       }
       params.encodings[0].scaleResolutionDownBy = 1.0;
-      params.encodings[0].maxBitrate = 2_500_000;
-      params.encodings[0].maxFramerate = 30;
+      params.encodings[0].maxBitrate = 2_000_000;
+      params.encodings[0].maxFramerate = 24;
+      if ("networkPriority" in params.encodings[0]) params.encodings[0].networkPriority = "high";
+      if ("priority" in params.encodings[0]) params.encodings[0].priority = "high";
       params.degradationPreference = "maintain-resolution";
       await sender.setParameters(params);
     } catch {}
   }
 }
 
-/** Hint higher initial & minimum video bitrate in SDP so calls start crystal-clear immediately */
+/** Hint higher initial & balanced minimum video bitrate in SDP so calls start clear immediately without queue lag */
 function enhanceVideoSdp(sdp) {
   if (!sdp || typeof sdp !== "string") return sdp;
   const lines = sdp.split("\r\n");
@@ -217,7 +219,7 @@ function enhanceVideoSdp(sdp) {
       !line.includes("apt=") &&
       !line.includes("x-google-start-bitrate")
     ) {
-      out.push(`${line};x-google-start-bitrate=1500;x-google-min-bitrate=800;x-google-max-bitrate=3000`);
+      out.push(`${line};x-google-start-bitrate=1200;x-google-min-bitrate=350;x-google-max-bitrate=2500`);
     } else {
       out.push(line);
     }
@@ -380,6 +382,8 @@ export function CallProvider({ children }) {
   const ringTimerRef = useRef(null);
   const tickRef = useRef(null);
   const connectedRef = useRef(false);
+  const ctrlChannelRef = useRef(null);
+  const disconnectTimerRef = useRef(null);
   const channelsRef = useRef(new Map());
   const meRef = useRef({});
   const handlersRef = useRef({});
@@ -455,22 +459,38 @@ export function CallProvider({ children }) {
 
   /* ---- teardown ---- */
   const resetCall = useCallback(
-    (notice) => {
+    (notice, { closeDelayMs = 0 } = {}) => {
       clearTimeout(ringTimerRef.current);
+      clearTimeout(disconnectTimerRef.current);
+      disconnectTimerRef.current = null;
       clearInterval(inviteRetryRef.current);
       inviteRetryRef.current = null;
       peerRingingRef.current = false;
       clearInterval(tickRef.current);
       tickRef.current = null;
-      if (pcRef.current) {
-        pcRef.current.onicecandidate = null;
-        pcRef.current.ontrack = null;
-        pcRef.current.oniceconnectionstatechange = null;
-        pcRef.current.onconnectionstatechange = null;
-        try {
-          pcRef.current.close();
-        } catch {}
+      const oldPc = pcRef.current;
+      const oldDc = ctrlChannelRef.current;
+      ctrlChannelRef.current = null;
+      if (oldPc) {
+        oldPc.onicecandidate = null;
+        oldPc.ontrack = null;
+        oldPc.ondatachannel = null;
+        oldPc.oniceconnectionstatechange = null;
+        oldPc.onconnectionstatechange = null;
         pcRef.current = null;
+        const closeNow = () => {
+          try {
+            oldDc?.close?.();
+          } catch {}
+          try {
+            oldPc.close();
+          } catch {}
+        };
+        if (closeDelayMs > 0) {
+          setTimeout(closeNow, closeDelayMs);
+        } else {
+          closeNow();
+        }
       }
       if (peerRef.current?.id) {
         closeCallNotifications(peerRef.current.id);
@@ -512,7 +532,20 @@ export function CallProvider({ children }) {
       const wasConnected = connectedRef.current;
       const isVideo = videoRef.current;
 
-      if (notify && p?.id) signal(p.id, "end");
+      let sentViaDc = false;
+      if (notify) {
+        const dc = ctrlChannelRef.current;
+        if (dc?.readyState === "open") {
+          try {
+            dc.send(JSON.stringify({ type: "end" }));
+            sentViaDc = true;
+          } catch {}
+        }
+        if (p?.id) {
+          signal(p.id, "end");
+          setTimeout(() => signal(p.id, "end"), 250);
+        }
+      }
 
       // Leave a "missed call" message and send high-priority missed call push to phone & laptop.
       if (wasCaller && !wasConnected && missed && p?.id && meRef.current.id) {
@@ -542,13 +575,33 @@ export function CallProvider({ children }) {
           source: p?.source || "messages",
         });
       }
-      resetCall(notice);
+      resetCall(notice, { closeDelayMs: sentViaDc ? 90 : 0 });
     },
     [resetCall, signal]
   );
   finishRef.current = finishCall;
 
   /* ---- peer connection ---- */
+  const attachCtrlChannel = useCallback((dc) => {
+    if (!dc) return;
+    ctrlChannelRef.current = dc;
+    dc.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data || "{}");
+        if (msg?.type === "end" && phaseRef.current !== "idle") {
+          finishRef.current(
+            phaseRef.current === "incoming"
+              ? "Missed call."
+              : connectedRef.current
+              ? "Call ended."
+              : "Call cancelled.",
+            { notify: false }
+          );
+        }
+      } catch {}
+    };
+  }, []);
+
   const createPeerConnection = useCallback(
     (peerId) => {
       const pc = new RTCPeerConnection({
@@ -556,13 +609,24 @@ export function CallProvider({ children }) {
         iceCandidatePoolSize: 10,
       });
 
+      pc.ondatachannel = (e) => {
+        if (e.channel) attachCtrlChannel(e.channel);
+      };
+
       const markConnected = () => {
+        clearTimeout(disconnectTimerRef.current);
+        disconnectTimerRef.current = null;
         if (connectedRef.current) return;
         connectedRef.current = true;
         clearTimeout(ringTimerRef.current);
         setPhase("active");
         if (videoRef.current) {
           boostVideoSender(pc);
+          setTimeout(() => {
+            if (pcRef.current === pc && videoRef.current) {
+              boostVideoSender(pc);
+            }
+          }, 1200);
         }
         if (!tickRef.current) {
           tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -597,13 +661,46 @@ export function CallProvider({ children }) {
               markConnected();
             }
           };
+          e.track.onended = () => {
+            const tracks = remoteMediaRef.current?.getTracks?.() || [];
+            if (
+              phaseRef.current === "active" &&
+              tracks.length > 0 &&
+              tracks.every((t) => t.readyState === "ended")
+            ) {
+              finishRef.current("Call ended.", { notify: false });
+            }
+          };
         }
+      };
+
+      const scheduleDisconnectEnd = () => {
+        if (disconnectTimerRef.current || phaseRef.current === "idle") return;
+        disconnectTimerRef.current = setTimeout(() => {
+          disconnectTimerRef.current = null;
+          if (pcRef.current !== pc || phaseRef.current === "idle") return;
+          if (
+            pc.connectionState === "disconnected" ||
+            pc.iceConnectionState === "disconnected"
+          ) {
+            finishRef.current(
+              connectedRef.current ? "Call ended." : "The call disconnected.",
+              { notify: false }
+            );
+          }
+        }, 1200);
       };
 
       pc.oniceconnectionstatechange = () => {
         const s = pc.iceConnectionState;
         if (s === "connected" || s === "completed") {
           markConnected();
+        } else if (s === "closed") {
+          finishRef.current(connectedRef.current ? "Call ended." : undefined, {
+            notify: false,
+          });
+        } else if (s === "disconnected") {
+          scheduleDisconnectEnd();
         } else if (s === "failed") {
           finishRef.current(
             "The call could not connect. Check your network and try again.",
@@ -616,6 +713,12 @@ export function CallProvider({ children }) {
         const state = pc.connectionState;
         if (state === "connected") {
           markConnected();
+        } else if (state === "closed") {
+          finishRef.current(connectedRef.current ? "Call ended." : undefined, {
+            notify: false,
+          });
+        } else if (state === "disconnected") {
+          scheduleDisconnectEnd();
         } else if (state === "failed") {
           finishRef.current(
             "The call could not connect. Check your network and try again.",
@@ -625,7 +728,7 @@ export function CallProvider({ children }) {
       };
       return pc;
     },
-    [setPhase, signal]
+    [attachCtrlChannel, setPhase, signal]
   );
 
   const flushPendingIce = useCallback(async () => {
@@ -683,6 +786,7 @@ export function CallProvider({ children }) {
 
         const pc = createPeerConnection(target.id);
         pcRef.current = pc;
+        attachCtrlChannel(pc.createDataChannel("call-ctrl", { ordered: true }));
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
         if (video) {
           preferClearVideoCodecs(pc);
@@ -760,7 +864,7 @@ export function CallProvider({ children }) {
         );
       }
     },
-    [createPeerConnection, getChannel, resetCall, setPhase, showToast, signal]
+    [attachCtrlChannel, createPeerConnection, getChannel, resetCall, setPhase, showToast, signal]
   );
 
   /* ---- incoming ---- */

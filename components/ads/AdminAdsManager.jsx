@@ -215,30 +215,20 @@ export function AdminAdsManager() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              Standard Sponsored / 24h (₦)
+              Daily Advert Rate / 24h (₦)
             </label>
             <input
               type="number"
               min={100}
               value={settings.standard_daily_price_ngn}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, standard_daily_price_ngn: Number(e.target.value) }))
-              }
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              Full-Screen Launch / 24h (₦)
-            </label>
-            <input
-              type="number"
-              min={500}
-              value={settings.fullscreen_daily_price_ngn}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, fullscreen_daily_price_ngn: Number(e.target.value) }))
-              }
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setSettings((s) => ({
+                  ...s,
+                  standard_daily_price_ngn: val,
+                  fullscreen_daily_price_ngn: val,
+                }));
+              }}
               className={INPUT_CLASS}
             />
           </div>
