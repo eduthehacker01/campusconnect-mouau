@@ -2,7 +2,10 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { OpportunityCard } from "@/components/cards/PublicCards";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { getOpportunities } from "@/lib/data/publicQueries";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Opportunities",
@@ -35,6 +38,14 @@ export default async function OpportunitiesPage({ searchParams }) {
         eyebrow="Academic & Career Growth"
         title="Opportunities"
         description="Browse scholarships, internships, SIWES placements, grants, fellowships, competitions, bootcamps, and training programmes with clear eligibility and source links."
+        action={
+          <AuthLinkActionButton
+            href="/dashboard/publish?type=opportunity"
+            label="Post Opportunity"
+            promptTitle="Post an Opportunity"
+            promptMessage="Create a free MOUAU Connect account to share scholarships, SIWES placements, internships, grants, or bootcamps with students."
+          />
+        }
       />
 
       <UrlFilterBar

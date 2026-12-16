@@ -6,12 +6,16 @@ import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   fetchEventBySlugForEdit,
+  publishBlogArticle,
   publishBusinessListing,
   publishEventListing,
+  publishOpportunityListing,
   publishServiceListing,
   publishAccommodationListing,
   publishLostFoundListing,
   updateEventListing,
+  uploadBlogImage,
+  uploadBusinessImage,
   uploadLostFoundImage,
 } from "@/lib/data/publishingClient";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
@@ -32,6 +36,8 @@ const TABS = [
   { key: "service", label: "Service" },
   { key: "accommodation", label: "Accommodation" },
   { key: "business", label: "Business" },
+  { key: "opportunity", label: "Opportunity" },
+  { key: "blog", label: "Blog" },
   { key: "lost-found", label: "Lost & Found" },
 ];
 
@@ -45,6 +51,80 @@ const BUSINESS_CATS = [
   "Retail & Gadgets",
   "Other",
 ];
+const OPPORTUNITY_CATS = [
+  "Scholarship",
+  "Internship",
+  "SIWES",
+  "Grant",
+  "Fellowship",
+  "Competition",
+  "Tech Bootcamp",
+  "Training Programme",
+  "Other",
+];
+const BLOG_CATS = [
+  "Business & Campus Gist",
+  "Career Development",
+  "Lifestyle & Food",
+  "Campus News & Events",
+  "Tech & Innovation",
+  "Other",
+];
+
+function PhotoPickerField({ title, subtitle, photo, onChangePhoto, onOpenCamera, altText }) {
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 space-y-3">
+      <div>
+        <p className="text-xs font-semibold text-white">{title}</p>
+        <p className="text-[11px] text-slate-400">{subtitle}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <label className="btn-secondary cursor-pointer px-3 py-2 text-xs">
+          <UploadIcon className="h-3.5 w-3.5" />
+          <span>{photo ? "Change Picture" : "Choose Picture"}</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+              onChangePhoto({ file, previewUrl: URL.createObjectURL(file) });
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={onOpenCamera}
+          className="btn-secondary px-3 py-2 text-xs"
+        >
+          <span>Snap Photo</span>
+        </button>
+      </div>
+      {photo?.previewUrl && (
+        <div className="relative inline-block overflow-hidden rounded-xl border border-white/10">
+          <img
+            src={photo.previewUrl}
+            alt={altText}
+            className="max-h-48 w-full max-w-xs object-cover"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              URL.revokeObjectURL(photo.previewUrl);
+              onChangePhoto(null);
+            }}
+            aria-label="Remove photo"
+            className="absolute right-2 top-2 rounded-lg bg-black/75 p-1.5 text-white hover:bg-rose-600"
+          >
+            <CloseIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const EVENT_CATS = [
   "Social & Awards",
@@ -153,6 +233,28 @@ function PublishHubContent() {
     specialty: "",
     description: "",
   });
+  const [businessPhoto, setBusinessPhoto] = useState(null);
+
+  const [opportunityForm, setOpportunityForm] = useState({
+    title: "",
+    opportunityType: OPPORTUNITY_CATS[0],
+    customType: "",
+    sourceName: "",
+    benefitText: "",
+    deadline: "",
+    eligibility: "",
+    officialUrl: "",
+    description: "",
+  });
+
+  const [blogForm, setBlogForm] = useState({
+    title: "",
+    category: BLOG_CATS[0],
+    customCategory: "",
+    excerpt: "",
+    content: "",
+  });
+  const [blogPhoto, setBlogPhoto] = useState(null);
 
   const [accomForm, setAccomForm] = useState({
     title: "",
@@ -175,7 +277,7 @@ function PublishHubContent() {
     contactInstructions: "",
   });
   const [lfPhoto, setLfPhoto] = useState(null); // { file, previewUrl }
-  const [lfCameraOpen, setLfCameraOpen] = useState(false);
+  const [cameraTarget, setCameraTarget] = useState(null); // "business" | "blog" | "lost-found" | null
 
   useEffect(() => {
     const t = searchParams.get("type");
@@ -528,6 +630,16 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please type your business location.");
       }
+      let bizImageUrl = null;
+      if (businessPhoto?.file) {
+        const uploaded = await uploadBusinessImage(user.id, businessPhoto.file);
+        if (uploaded.error) {
+          setSubmitting(false);
+          setError(uploaded.error);
+          return;
+        }
+        bizImageUrl = uploaded.url;
+      }
       result = await publishBusinessListing({
         userId: user.id,
         verified: isVerified,
@@ -540,8 +652,52 @@ function PublishHubContent() {
           businessForm.campusLocation === "Other"
             ? businessForm.customLocation.trim()
             : businessForm.campusLocation,
+        imageUrl: bizImageUrl,
       });
       href = `/food-and-businesses/${result.item?.slug || ""}`;
+    } else if (activeTab === "opportunity") {
+      if (opportunityForm.opportunityType === "Other" && !opportunityForm.customType.trim()) {
+        setSubmitting(false);
+        return setError("Please enter the opportunity type.");
+      }
+      result = await publishOpportunityListing({
+        userId: user.id,
+        posterName: displayName,
+        ...opportunityForm,
+        opportunityType:
+          opportunityForm.opportunityType === "Other"
+            ? opportunityForm.customType.trim()
+            : opportunityForm.opportunityType,
+      });
+      href = `/opportunities/${result.item?.slug || ""}`;
+    } else if (activeTab === "blog") {
+      if (blogForm.category === "Other" && !blogForm.customCategory.trim()) {
+        setSubmitting(false);
+        return setError("Please enter your blog category.");
+      }
+      let coverImageUrl = null;
+      if (blogPhoto?.file) {
+        const uploaded = await uploadBlogImage(user.id, blogPhoto.file);
+        if (uploaded.error) {
+          setSubmitting(false);
+          setError(uploaded.error);
+          return;
+        }
+        coverImageUrl = uploaded.url;
+      }
+      result = await publishBlogArticle({
+        userId: user.id,
+        authorUsername: profile?.username || "",
+        authorName: displayName,
+        isVerifiedBlogger: Boolean(profile?.is_verified_blogger),
+        ...blogForm,
+        category:
+          blogForm.category === "Other"
+            ? blogForm.customCategory.trim()
+            : blogForm.category,
+        coverImageUrl,
+      });
+      href = `/bloggers/articles/${result.item?.slug || ""}`;
     } else if (activeTab === "accommodation") {
       if (accomForm.campusLocation === "Other" && !accomForm.customLocation.trim()) {
         setSubmitting(false);
@@ -615,6 +771,8 @@ function PublishHubContent() {
     } else if (activeTab === "service") {
       setServiceForm((p) => ({ ...p, title: "", customCategory: "", customLocation: "", priceText: "", description: "" }));
     } else if (activeTab === "business") {
+      if (businessPhoto?.previewUrl) URL.revokeObjectURL(businessPhoto.previewUrl);
+      setBusinessPhoto(null);
       setBusinessForm((p) => ({
         ...p,
         name: "",
@@ -625,6 +783,28 @@ function PublishHubContent() {
         priceRange: "",
         specialty: "",
         description: "",
+      }));
+    } else if (activeTab === "opportunity") {
+      setOpportunityForm((p) => ({
+        ...p,
+        title: "",
+        customType: "",
+        sourceName: "",
+        benefitText: "",
+        deadline: "",
+        eligibility: "",
+        officialUrl: "",
+        description: "",
+      }));
+    } else if (activeTab === "blog") {
+      if (blogPhoto?.previewUrl) URL.revokeObjectURL(blogPhoto.previewUrl);
+      setBlogPhoto(null);
+      setBlogForm((p) => ({
+        ...p,
+        title: "",
+        customCategory: "",
+        excerpt: "",
+        content: "",
       }));
     } else if (activeTab === "accommodation") {
       setAccomForm((p) => ({ ...p, title: "", customLocation: "", priceNgn: "", area: "", description: "" }));
@@ -659,8 +839,8 @@ function PublishHubContent() {
           Publish to MOUAU Connect
         </h1>
         <p className="mt-1 text-xs text-slate-400">
-          Create a live Event, Service, Accommodation listing, or Lost & Found
-          alert for MOUAU and Umudike.
+          Create a live Event, Service, Accommodation, Business, Opportunity,
+          Blog article, or Lost & Found alert for MOUAU and Umudike.
         </p>
       </div>
 
@@ -1242,6 +1422,198 @@ function PublishHubContent() {
                 className={INPUT_CLASS}
               />
             </div>
+
+            <PhotoPickerField
+              title="Restaurant / Business Photo (Optional)"
+              subtitle="Add a photo of your food, restaurant, shopfront, or product so customers trust and notice your listing."
+              photo={businessPhoto}
+              onChangePhoto={setBusinessPhoto}
+              onOpenCamera={() => setCameraTarget("business")}
+              altText="Business photo preview"
+            />
+          </>
+        )}
+
+        {activeTab === "opportunity" && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Opportunity Title <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={opportunityForm.title}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, title: e.target.value }))}
+                  placeholder="e.g. NNPC / Chevron Undergraduate Scholarship 2026"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Opportunity Type
+                </label>
+                <select
+                  value={opportunityForm.opportunityType}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, opportunityType: e.target.value }))}
+                  className={INPUT_CLASS}
+                >
+                  {OPPORTUNITY_CATS.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                {opportunityForm.opportunityType === "Other" && (
+                  <input
+                    value={opportunityForm.customType}
+                    onChange={(e) => setOpportunityForm((p) => ({ ...p, customType: e.target.value }))}
+                    placeholder="Type opportunity category *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Organisation / Source <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={opportunityForm.sourceName}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, sourceName: e.target.value }))}
+                  placeholder="e.g. MTN Foundation / Google"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Award / Benefit <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={opportunityForm.benefitText}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, benefitText: e.target.value }))}
+                  placeholder="e.g. ₦300,000/yr or Paid Stipend"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Application Deadline <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={opportunityForm.deadline}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, deadline: e.target.value }))}
+                  placeholder="e.g. 30 Nov 2026 or Ongoing"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Eligibility Requirements <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={opportunityForm.eligibility}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, eligibility: e.target.value }))}
+                  placeholder="e.g. 200L–400L Nigerian undergraduates, 3.5+ CGPA"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Official Application Link (Optional)
+                </label>
+                <input
+                  value={opportunityForm.officialUrl}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, officialUrl: e.target.value }))}
+                  placeholder="https://apply.example.com"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Full Details & How to Apply <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={4}
+                value={opportunityForm.description}
+                onChange={(e) => setOpportunityForm((p) => ({ ...p, description: e.target.value }))}
+                placeholder="Explain required documents, selection stages, and helpful tips for applicants…"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === "blog" && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Article Headline <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  value={blogForm.title}
+                  onChange={(e) => setBlogForm((p) => ({ ...p, title: e.target.value }))}
+                  placeholder="e.g. Top 5 Quiet Study Spots Around MOUAU & Umudike"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Category
+                </label>
+                <select
+                  value={blogForm.category}
+                  onChange={(e) => setBlogForm((p) => ({ ...p, category: e.target.value }))}
+                  className={INPUT_CLASS}
+                >
+                  {BLOG_CATS.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                {blogForm.category === "Other" && (
+                  <input
+                    value={blogForm.customCategory}
+                    onChange={(e) => setBlogForm((p) => ({ ...p, customCategory: e.target.value }))}
+                    placeholder="Type your blog category *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Short Summary / Excerpt (Optional)
+              </label>
+              <input
+                value={blogForm.excerpt}
+                onChange={(e) => setBlogForm((p) => ({ ...p, excerpt: e.target.value }))}
+                placeholder="A 1–2 sentence hook (leave blank to auto-generate from your article)"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Article Content <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={7}
+                value={blogForm.content}
+                onChange={(e) => setBlogForm((p) => ({ ...p, content: e.target.value }))}
+                placeholder="Write your full story, guide, review, or campus gist here…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <PhotoPickerField
+              title="Cover Photo (Optional)"
+              subtitle="Upload or snap a featured image to show at the top of your article."
+              photo={blogPhoto}
+              onChangePhoto={setBlogPhoto}
+              onOpenCamera={() => setCameraTarget("blog")}
+              altText="Blog cover photo preview"
+            />
           </>
         )}
 
@@ -1335,70 +1707,33 @@ function PublishHubContent() {
               />
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 space-y-3">
-              <div>
-                <p className="text-xs font-semibold text-white">
-                  Item Photo (Optional)
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Upload a picture of the item or snap it directly with your camera so owners can identify it easily (no sensitive ID card numbers).
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <label className="btn-secondary cursor-pointer px-3 py-2 text-xs">
-                  <UploadIcon className="h-3.5 w-3.5" />
-                  <span>{lfPhoto ? "Change Picture" : "Choose Picture"}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
-                      setLfPhoto({ file, previewUrl: URL.createObjectURL(file) });
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setLfCameraOpen(true)}
-                  className="btn-secondary px-3 py-2 text-xs"
-                >
-                  <span>Snap Item Photo</span>
-                </button>
-              </div>
-              {lfPhoto?.previewUrl && (
-                <div className="relative inline-block overflow-hidden rounded-xl border border-white/10">
-                  <img
-                    src={lfPhoto.previewUrl}
-                    alt="Lost or found item preview"
-                    className="max-h-48 w-full max-w-xs object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      URL.revokeObjectURL(lfPhoto.previewUrl);
-                      setLfPhoto(null);
-                    }}
-                    aria-label="Remove item photo"
-                    className="absolute right-2 top-2 rounded-lg bg-black/75 p-1.5 text-white hover:bg-rose-600"
-                  >
-                    <CloseIcon className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
+            <PhotoPickerField
+              title="Item Photo (Optional)"
+              subtitle="Upload a picture of the item or snap it directly with your camera so owners can identify it easily (no sensitive ID card numbers)."
+              photo={lfPhoto}
+              onChangePhoto={setLfPhoto}
+              onOpenCamera={() => setCameraTarget("lost-found")}
+              altText="Lost or found item preview"
+            />
           </>
         )}
 
-        {lfCameraOpen && (
+        {cameraTarget && (
           <LostFoundCameraModal
-            onClose={() => setLfCameraOpen(false)}
+            onClose={() => setCameraTarget(null)}
             onCapture={(file) => {
               if (!file) return;
-              if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
-              setLfPhoto({ file, previewUrl: URL.createObjectURL(file) });
+              const next = { file, previewUrl: URL.createObjectURL(file) };
+              if (cameraTarget === "business") {
+                if (businessPhoto?.previewUrl) URL.revokeObjectURL(businessPhoto.previewUrl);
+                setBusinessPhoto(next);
+              } else if (cameraTarget === "blog") {
+                if (blogPhoto?.previewUrl) URL.revokeObjectURL(blogPhoto.previewUrl);
+                setBlogPhoto(next);
+              } else {
+                if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
+                setLfPhoto(next);
+              }
             }}
           />
         )}

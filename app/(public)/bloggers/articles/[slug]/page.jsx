@@ -9,6 +9,8 @@ import { ArticleCard } from "@/components/cards/PublicCards";
 import { getArticleBySlug } from "@/lib/data/publicQueries";
 import { formatDateShort } from "@/lib/utils/format";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { article } = await getArticleBySlug(slug);
@@ -56,6 +58,16 @@ export default async function BlogArticleDetailPage({ params }) {
         <h1 className="text-2xl font-black leading-tight text-white sm:text-4xl">
           {article.title}
         </h1>
+
+        {article.cover_image_url && (
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-forest-950/60">
+            <img
+              src={article.cover_image_url}
+              alt={article.title}
+              className="max-h-[420px] w-full object-cover"
+            />
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-4 text-xs">
           <div>

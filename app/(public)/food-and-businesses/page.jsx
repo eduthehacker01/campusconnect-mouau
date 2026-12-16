@@ -6,6 +6,8 @@ import { AuthLinkActionButton } from "@/components/ui/AuthLinkActionButton";
 import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getBusinesses } from "@/lib/data/publicQueries";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Food & Businesses",
   description:

@@ -6,6 +6,8 @@ import { ListingDetailActions } from "@/components/listings/ListingDetailActions
 import { getOpportunityBySlug } from "@/lib/data/publicQueries";
 import { safeExternalUrl } from "@/lib/utils/events";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const item = await getOpportunityBySlug(slug);

@@ -395,6 +395,18 @@ export function ArticleCard({ article }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
+        {article.cover_image_url && (
+          <Link
+            href={`/bloggers/articles/${article.slug}`}
+            className="mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/60"
+          >
+            <img
+              src={article.cover_image_url}
+              alt={article.title}
+              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
+            />
+          </Link>
+        )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant={article.author_verified ? "verified" : "brand"}>
             {article.author_verified && <CheckCircleIcon className="h-3 w-3" />}
@@ -455,6 +467,18 @@ export function BusinessCard({ business }) {
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
+        {business.image_url && (
+          <Link
+            href={`/food-and-businesses/${business.slug}`}
+            className="mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/60"
+          >
+            <img
+              src={business.image_url}
+              alt={business.name}
+              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
+            />
+          </Link>
+        )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant="subtle">{business.business_type}</Badge>
           {business.verified && !business.is_sample && <Badge variant="verified">Verified</Badge>}

@@ -7,6 +7,8 @@ import { ArticleCard } from "@/components/cards/PublicCards";
 import { getPersonByUsername, getArticles } from "@/lib/data/publicQueries";
 import { initials } from "@/lib/utils/format";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { username } = await params;
   const blogger = await getPersonByUsername(username);

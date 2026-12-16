@@ -41,6 +41,16 @@ export default async function BusinessDetailPage({ params }) {
             {business.verified && !business.is_sample && <Badge variant="verified">✔ Verified</Badge>}
           </div>
 
+          {business.image_url && (
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-forest-950/60">
+              <img
+                src={business.image_url}
+                alt={business.name}
+                className="max-h-[380px] w-full object-cover"
+              />
+            </div>
+          )}
+
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {business.name}
