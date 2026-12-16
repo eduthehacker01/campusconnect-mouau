@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
-  checkLaunchAdFrequencyAllowed,
   fetchActiveAdsForClient,
   fetchAdSettingsClient,
   recordLaunchAdShown,
@@ -21,6 +20,7 @@ const EXCLUDED_PATH_PREFIXES = [
   "/forgot-password",
   "/reset-password",
   "/auth",
+  "/admin-portal",
   "/dashboard/messages",
   "/dashboard/advertise",
   "/dashboard/admin",
@@ -84,12 +84,6 @@ export function LaunchAdOverlay() {
 
       const settings = await fetchAdSettingsClient();
       if (!settings.fullscreen_enabled || cancelled) return;
-
-      const allowed = await checkLaunchAdFrequencyAllowed(
-        user?.id || null,
-        settings.launch_frequency_hours
-      );
-      if (!allowed || cancelled) return;
 
       const ads = await fetchActiveAdsForClient({ format: "fullscreen" });
       if (!ads || ads.length === 0 || cancelled) return;

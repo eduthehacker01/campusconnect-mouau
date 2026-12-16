@@ -38,7 +38,7 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
           observer.disconnect();
         }
       },
-      { threshold: 0.35 }
+      { threshold: 0.1 }
     );
     observer.observe(node);
     return () => observer.disconnect();
