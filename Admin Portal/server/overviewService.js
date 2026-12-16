@@ -1,3 +1,10 @@
+import {
+  autoRestoreExpiredSuspensions,
+  classifyReportSeverity,
+  computeQualifyingReportMap,
+  getPlatformSettings,
+} from "@admin/server/auditAndAlerts";
+
 async function safeCount(queryPromise) {
   try {
     const { count, error } = await queryPromise;
@@ -42,54 +49,132 @@ function buildDailySeries(days, buckets) {
   return dayKeys.map((k) => map.get(k));
 }
 
+function buildMonthlySeries(months, buckets) {
+  const keys = [];
+  const map = new Map();
+  const now = new Date();
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const label = d.toLocaleDateString("en-NG", { month: "short", year: "2-digit", timeZone: "UTC" });
+    keys.push(key);
+    map.set(key, { date: key, label, count: 0 });
+  }
+  for (const row of buckets) {
+    const iso = row?.created_at || row?.published_at;
+    if (!iso) continue;
+    const key = String(iso).slice(0, 7);
+    if (map.has(key)) map.get(key).count += 1;
+  }
+  return keys.map((k) => map.get(k));
+}
+
 export async function fetchAdminOverviewData(service) {
+  await autoRestoreExpiredSuspensions(service);
+
   const sinceIso = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const nowIso = new Date().toISOString();
 
   const [
+    settings,
+    reportMap,
     totalUsers,
     activeUsers,
     suspendedUsers,
     bannedUsers,
     pendingReportsStd,
+    underReviewReportsStd,
     resolvedReportsStd,
     datingReportsCount,
     communityPostsCount,
     blogArticlesCount,
     totalEvents,
+    upcomingEvents,
+    pastEvents,
     totalCommunities,
+    totalBusinesses,
     verificationRequests,
     adsRows,
     recentRegistrations,
+    latestReportsRows,
+    recentSuspensionsRows,
+    recentRemovalsRows,
     recentLogs,
     recentUsersSeriesRows,
-    recentReportsRows,
-    recentDatingReportsRows,
+    recentReportsSeriesRows,
+    recentDatingSeriesRows,
     recentPostsRows,
     recentBlogsRows,
     recentEventsRows,
   ] = await Promise.all([
+    getPlatformSettings(service),
+    computeQualifyingReportMap(service),
     safeCount(service.from("profiles").select("id", { count: "exact", head: true })),
     safeCount(service.from("profiles").select("id", { count: "exact", head: true }).eq("account_status", "active")),
     safeCount(service.from("profiles").select("id", { count: "exact", head: true }).eq("account_status", "suspended")),
     safeCount(service.from("profiles").select("id", { count: "exact", head: true }).eq("account_status", "banned")),
-    safeCount(service.from("reports").select("id", { count: "exact", head: true }).in("status", ["open", "pending", "under_review", "escalated"])),
+    safeCount(service.from("reports").select("id", { count: "exact", head: true }).in("status", ["open", "pending", "escalated"])),
+    safeCount(service.from("reports").select("id", { count: "exact", head: true }).eq("status", "under_review")),
     safeCount(service.from("reports").select("id", { count: "exact", head: true }).in("status", ["reviewed", "resolved", "dismissed", "rejected"])),
     safeCount(service.from("dating_reports").select("id", { count: "exact", head: true })),
     safeCount(service.from("community_posts").select("id", { count: "exact", head: true })),
     safeCount(service.from("blog_articles").select("id", { count: "exact", head: true }).eq("status", "published")),
     safeCount(service.from("events").select("id", { count: "exact", head: true })),
+    safeCount(service.from("events").select("id", { count: "exact", head: true }).eq("status", "published").gte("starts_at", nowIso)),
+    safeCount(service.from("events").select("id", { count: "exact", head: true }).or(`status.eq.past,starts_at.lt.${nowIso}`)),
     safeCount(service.from("communities").select("id", { count: "exact", head: true })),
-    safeCount(service.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review"])),
-    safeRows(service.from("advertisements").select("id, title, format, status, payment_reference, amount_ngn, impressions_count, clicks_count, starts_at, expires_at, created_at").order("created_at", { ascending: false }).limit(200)),
-    safeRows(service.from("profiles").select("id, full_name, username, role, account_category, kyc_status, is_admin, created_at").order("created_at", { ascending: false }).limit(8)),
+    safeCount(service.from("businesses").select("id", { count: "exact", head: true })),
+    safeCount(service.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review", "info_requested"])),
+    safeRows(service.from("advertisements").select("id, title, advertiser_name, format, status, payment_reference, amount_ngn, impressions_count, clicks_count, starts_at, expires_at, created_at").order("created_at", { ascending: false }).limit(200)),
+    safeRows(service.from("profiles").select("id, full_name, username, role, account_category, kyc_status, account_status, admin_role, created_at").order("created_at", { ascending: false }).limit(8)),
+    safeRows(service.from("reports").select("id, target_type, target_id, target_title, reason, status, created_at").order("created_at", { ascending: false }).limit(6)),
+    safeRows(service.from("profiles").select("id, full_name, username, account_status, suspended_until, suspension_reason, banned_at, ban_reason, updated_at").in("account_status", ["suspended", "banned"]).order("updated_at", { ascending: false }).limit(6)),
+    safeRows(service.from("content_moderation_archive").select("id, target_table, target_id, title_preview, moderation_action, reason, moderator_role, created_at").order("created_at", { ascending: false }).limit(6)),
     safeRows(service.from("admin_activity_logs").select("id, admin_id, admin_role, action, target_type, target_id, reason, created_at").order("created_at", { ascending: false }).limit(8)),
-    safeRows(service.from("profiles").select("created_at").gte("created_at", sinceIso)),
+    safeRows(service.from("profiles").select("created_at").order("created_at", { ascending: false }).limit(1500)),
     safeRows(service.from("reports").select("created_at").gte("created_at", sinceIso)),
     safeRows(service.from("dating_reports").select("created_at").gte("created_at", sinceIso)),
     safeRows(service.from("community_posts").select("created_at").gte("created_at", sinceIso)),
     safeRows(service.from("blog_articles").select("published_at").gte("published_at", sinceIso)),
     safeRows(service.from("events").select("created_at").gte("created_at", sinceIso)),
   ]);
+
+  // Fallback for recentRegistrations if migration 052 columns not applied yet
+  const safeRegistrations =
+    recentRegistrations.length > 0
+      ? recentRegistrations
+      : await safeRows(
+          service
+            .from("profiles")
+            .select("id, full_name, username, role, account_category, kyc_status, is_admin, created_at")
+            .order("created_at", { ascending: false })
+            .limit(8)
+        );
+
+  // Critical 10+ report alert accounts
+  const criticalReportUsers = [];
+  for (const [uid, bucket] of reportMap.entries()) {
+    if (bucket.qualifyingCount >= settings.critical_report_threshold) {
+      criticalReportUsers.push({
+        userId: uid,
+        qualifyingCount: bucket.qualifyingCount,
+        totalCount: bucket.totalCount,
+        severity: classifyReportSeverity(bucket.qualifyingCount, settings),
+      });
+    }
+  }
+  criticalReportUsers.sort((a, b) => b.qualifyingCount - a.qualifyingCount);
+
+  if (criticalReportUsers.length > 0) {
+    const { data: critProfiles } = await service
+      .from("profiles")
+      .select("id, full_name, username, email, account_status")
+      .in("id", criticalReportUsers.slice(0, 20).map((c) => c.userId));
+    const pMap = new Map((critProfiles || []).map((p) => [p.id, p]));
+    for (const c of criticalReportUsers) {
+      c.user = pMap.get(c.userId) || null;
+    }
+  }
 
   const nowMs = Date.now();
   let activeAds = 0;
@@ -112,7 +197,6 @@ export async function fetchAdminOverviewData(service) {
     }
   }
 
-  // Fallback for activeUsers if migration 052 account_status column has not been added yet
   const resolvedActiveUsers =
     activeUsers === 0 && suspendedUsers === 0 && bannedUsers === 0 && totalUsers > 0
       ? totalUsers
@@ -125,24 +209,36 @@ export async function fetchAdminOverviewData(service) {
       suspendedUsers,
       bannedUsers,
       pendingReports: pendingReportsStd + datingReportsCount,
+      underReviewReports: underReviewReportsStd,
       resolvedReports: resolvedReportsStd,
       publishedPosts: communityPostsCount + blogArticlesCount,
       totalEvents,
+      upcomingEvents,
+      pastEvents,
       activeAds,
       pendingAds,
       verificationRequests,
       totalCommunities,
+      totalBusinesses,
       totalAdImpressions,
       totalAdClicks,
       totalAdRevenueNgn,
+      criticalAlertCount: criticalReportUsers.length,
+    },
+    criticalReportUsers,
+    thresholds: {
+      elevated: settings.elevated_report_threshold,
+      high: settings.high_priority_report_threshold,
+      critical: settings.critical_report_threshold,
     },
     charts: {
-      userGrowth: buildDailySeries(14, recentUsersSeriesRows),
-      reportsTrend: buildDailySeries(14, [...recentReportsRows, ...recentDatingReportsRows]),
+      userGrowth: buildDailySeries(14, recentUsersSeriesRows.filter((u) => u.created_at >= sinceIso)),
+      monthlyUsers: buildMonthlySeries(6, recentUsersSeriesRows),
+      reportsTrend: buildDailySeries(14, [...recentReportsSeriesRows, ...recentDatingSeriesRows]),
       contentPublishing: buildDailySeries(14, [...recentPostsRows, ...recentBlogsRows, ...recentEventsRows]),
       adCampaignActivity: buildDailySeries(14, adsRows.filter((a) => a.created_at >= sinceIso)),
     },
-    recentRegistrations: recentRegistrations.map((u) => ({
+    recentRegistrations: safeRegistrations.map((u) => ({
       id: u.id,
       full_name: u.full_name || "MOUAU Member",
       username: u.username || "",
@@ -152,6 +248,10 @@ export async function fetchAdminOverviewData(service) {
       admin_role: u.admin_role || null,
       created_at: u.created_at,
     })),
+    latestReports: latestReportsRows,
+    recentSuspensions: recentSuspensionsRows,
+    recentContentRemovals: recentRemovalsRows,
+    recentAds: adsRows.slice(0, 6),
     recentAdminActions: recentLogs,
   };
 }

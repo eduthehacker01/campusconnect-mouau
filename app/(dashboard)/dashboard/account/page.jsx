@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/Badge";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
 import { PushNotificationSettings } from "@/components/account/PushNotificationSettings";
+import { ModerationAppealsPanel } from "@/components/account/ModerationAppealsPanel";
 
 function ToggleRow({ id, label, description, checked, onChange }) {
   return (
@@ -867,6 +868,9 @@ export default function DashboardAccountPage() {
           </form>
         )}
       </section>
+
+      {/* Account Standing, Warnings & Appeals */}
+      <ModerationAppealsPanel onStatusSynced={() => refreshProfile?.()} />
 
       {/* Session / Sign Out */}
       <section className="surface-panel flex flex-wrap items-center justify-between gap-4 p-5">

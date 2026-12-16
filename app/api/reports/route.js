@@ -1,5 +1,13 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getServiceClient } from "@/lib/server/datingPayments";
+import {
+  classifyReportSeverity,
+  computeQualifyingReportMap,
+  createAdminNotification,
+  getPlatformSettings,
+} from "@admin/server/auditAndAlerts";
 
 const ALLOWED_REASONS = new Set([
   "Suspected Scam / Fraud",
@@ -19,25 +27,39 @@ const ALLOWED_REASONS = new Set([
   "Impersonation",
   "Fraudulent job advert",
   "Malicious link",
+  "Harassment",
+  "Spam",
+  "Hate Speech or Abuse",
+  "Underage or Fake Profile",
   "Other",
 ]);
 
 const ALLOWED_TARGETS = new Set([
+  "user",
+  "profile",
+  "dating",
+  "dating_profile",
+  "post",
+  "community_post",
+  "comment",
+  "community_comment",
+  "community",
   "marketplace",
   "job",
   "event",
   "service",
   "accommodation",
+  "opportunity",
+  "blog",
+  "article",
   "lost-and-found",
   "business",
-  "community_post",
-  "community_comment",
   "advertisement",
 ]);
 
-// Sliding-window rate limit: max 5 reports per 15 minutes per IP
+// Sliding-window rate limit: max 8 reports per 15 minutes per IP
 const WINDOW_MS = 15 * 60 * 1000;
-const MAX_PER_WINDOW = 5;
+const MAX_PER_WINDOW = 8;
 const ipHits = new Map();
 
 function isRateLimited(ip) {
@@ -50,6 +72,63 @@ function isRateLimited(ip) {
   timestamps.push(now);
   ipHits.set(ip, timestamps);
   return false;
+}
+
+function hashIp(ip) {
+  return crypto.createHash("sha256").update(String(ip || "anon")).digest("hex").slice(0, 24);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolveTargetOwner(service, targetType, targetId, explicitReportedUserId) {
+  if (explicitReportedUserId && UUID_RE.test(String(explicitReportedUserId))) {
+    return String(explicitReportedUserId);
+  }
+  if (!service || !targetId) return null;
+
+  if (["user", "profile", "dating", "dating_profile"].includes(targetType)) {
+    if (UUID_RE.test(targetId)) return targetId;
+    const { data } = await service
+      .from("profiles")
+      .select("id")
+      .ilike("username", targetId.replace(/^@/, ""))
+      .maybeSingle();
+    return data?.id || null;
+  }
+
+  const lookupMap = {
+    marketplace: { table: "marketplace_listings", ownerCol: "seller_id", slugCol: "slug" },
+    job: { table: "jobs", ownerCol: "employer_id", slugCol: "slug" },
+    event: { table: "events", ownerCol: "organiser_id", slugCol: "slug" },
+    service: { table: "services", ownerCol: "provider_id", slugCol: "slug" },
+    accommodation: { table: "accommodations", ownerCol: "lister_id", slugCol: "slug" },
+    opportunity: { table: "opportunities", ownerCol: "poster_id", slugCol: "slug" },
+    blog: { table: "blog_articles", ownerCol: "author_id", slugCol: "slug" },
+    article: { table: "blog_articles", ownerCol: "author_id", slugCol: "slug" },
+    "lost-and-found": { table: "lost_and_found_items", ownerCol: "reporter_id", slugCol: "slug" },
+    business: { table: "businesses", ownerCol: "owner_id", slugCol: "slug" },
+    community: { table: "communities", ownerCol: "admin_id", slugCol: "slug" },
+    community_post: { table: "community_posts", ownerCol: "author_id", slugCol: null },
+    post: { table: "community_posts", ownerCol: "author_id", slugCol: null },
+    community_comment: { table: "community_post_comments", ownerCol: "author_id", slugCol: null },
+    comment: { table: "community_post_comments", ownerCol: "author_id", slugCol: null },
+    advertisement: { table: "advertisements", ownerCol: "advertiser_id", slugCol: null },
+  };
+
+  const spec = lookupMap[targetType];
+  if (!spec) return null;
+
+  try {
+    const col = UUID_RE.test(targetId) ? "id" : spec.slugCol || "id";
+    const { data } = await service
+      .from(spec.table)
+      .select(spec.ownerCol)
+      .eq(col, targetId)
+      .maybeSingle();
+    return data?.[spec.ownerCol] || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request) {
@@ -71,22 +150,18 @@ export async function POST(request) {
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
-      return NextResponse.json(
-        { error: "Invalid request payload." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
     }
 
-    // Spam protection 1: hidden honeypot field must remain empty
+    // Spam protection: hidden honeypot field must remain empty
     if (body.website && String(body.website).trim() !== "") {
       return NextResponse.json({ ok: true, filtered: true }, { status: 200 });
     }
 
-    // Spam protection 2: reject automated instant submissions (< 1.2s)
     const openedAt = Number(body.openedAt || 0);
-    if (openedAt > 0 && Date.now() - openedAt < 1200) {
+    if (openedAt > 0 && Date.now() - openedAt < 1000) {
       return NextResponse.json(
-        { error: "Please take a moment to select a reason before submitting." },
+        { error: "Please take a moment to review the report details before submitting." },
         { status: 400 }
       );
     }
@@ -98,43 +173,156 @@ export async function POST(request) {
     const details = String(body.details || "").trim().slice(0, 500);
 
     if (!ALLOWED_TARGETS.has(targetType) || !targetId) {
+      return NextResponse.json({ error: "Invalid report target reference." }, { status: 400 });
+    }
+
+    // Allow custom user-entered reason up to 120 chars if valid string, otherwise standard reason
+    if (!reason || (!ALLOWED_REASONS.has(reason) && (reason.length < 3 || reason.length > 120))) {
+      return NextResponse.json({ error: "Please select a valid report reason." }, { status: 400 });
+    }
+
+    // Authenticate caller if Bearer token is present
+    let reporterUser = null;
+    const token = (request.headers.get("authorization") || "")
+      .replace(/^Bearer\s+/i, "")
+      .trim();
+    const anonClient = getSupabaseServerClient();
+    if (token && anonClient) {
+      const { data: uData } = await anonClient.auth.getUser(token);
+      if (uData?.user?.id) {
+        reporterUser = uData.user;
+      }
+    }
+
+    const service = getServiceClient();
+    const db = service || anonClient;
+    if (!db) {
+      return NextResponse.json({ error: "Report storage is currently unavailable." }, { status: 503 });
+    }
+
+    const reportedUserId = await resolveTargetOwner(
+      service || anonClient,
+      targetType,
+      targetId,
+      body.reportedUserId
+    );
+
+    if (reporterUser?.id && reportedUserId && reporterUser.id === reportedUserId) {
+      return NextResponse.json({ error: "You cannot report your own content or account." }, { status: 400 });
+    }
+
+    const fingerprint = reporterUser ? null : hashIp(ip);
+
+    // Duplicate protection: prevent same reporter from inflating qualifying count on same item
+    if (service) {
+      let dupQuery = service
+        .from("reports")
+        .select("id")
+        .eq("target_type", targetType)
+        .eq("target_id", targetId)
+        .limit(1);
+
+      dupQuery = reporterUser
+        ? dupQuery.eq("reporter_id", reporterUser.id)
+        : dupQuery.eq("reporter_fingerprint", fingerprint);
+
+      const { data: existingDup } = await dupQuery.maybeSingle().catch(() => ({ data: null }));
+      if (existingDup?.id) {
+        return NextResponse.json(
+          {
+            error: "You have already reported this item. Our moderation team is reviewing it.",
+            duplicate: true,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    const insertRow = {
+      reporter_id: reporterUser ? reporterUser.id : null,
+      reported_user_id: reportedUserId,
+      target_type: targetType,
+      target_id: targetId,
+      target_title: targetTitle || null,
+      reason: reason.slice(0, 120),
+      details: details || null,
+      is_guest_report: !reporterUser,
+      reporter_fingerprint: fingerprint,
+      status: "pending",
+    };
+
+    let insertRes = await db.from("reports").insert(insertRow).select("id").single();
+
+    // Safe fallback if migration 053 columns/constraints haven't been run yet in remote DB
+    if (insertRes.error) {
+      insertRes = await db
+        .from("reports")
+        .insert({
+          reporter_id: reporterUser ? reporterUser.id : null,
+          target_type: targetType,
+          target_id: targetId,
+          target_title: targetTitle || null,
+          reason: reason.slice(0, 120),
+          details: details || null,
+          is_guest_report: !reporterUser,
+          status: "open",
+        })
+        .select("id")
+        .single();
+    }
+
+    if (insertRes.error) {
       return NextResponse.json(
-        { error: "Invalid listing reference." },
+        { error: insertRes.error.message || "Unable to save safety report." },
         { status: 400 }
       );
     }
 
-    if (!ALLOWED_REASONS.has(reason)) {
-      return NextResponse.json(
-        { error: "Please select a valid report reason." },
-        { status: 400 }
-      );
-    }
-
-    let persisted = false;
-    const supabase = getSupabaseServerClient();
-    if (supabase) {
-      const { error } = await supabase.from("reports").insert({
-        reporter_id: null,
-        target_type: targetType,
-        target_id: targetId,
-        target_title: targetTitle || null,
-        reason,
-        details: details || null,
-        is_guest_report: true,
-        status: "open",
+    // Create admin alert & evaluate 10-report threshold when service role is available
+    if (service) {
+      await createAdminNotification(service, {
+        targetRole: null,
+        type: "new_report",
+        severity: "info",
+        title: `New ${targetType.replace(/_/g, " ")} report: ${reason.slice(0, 60)}`,
+        body: targetTitle ? `Target: ${targetTitle}` : `Target ID: ${targetId}`,
+        href: "/admin-portal/reports",
       });
-      if (!error) {
-        persisted = true;
+
+      if (reportedUserId) {
+        const settings = await getPlatformSettings(service);
+        const bucketMap = await computeQualifyingReportMap(service);
+        const count = bucketMap.get(reportedUserId)?.qualifyingCount || 0;
+        const severityInfo = classifyReportSeverity(count, settings);
+
+        if (count >= settings.critical_report_threshold) {
+          await createAdminNotification(service, {
+            targetRole: null,
+            type: "critical_report_threshold",
+            severity: "critical",
+            title: `CRITICAL: Account reached ${count} qualifying reports`,
+            body: `User ${reportedUserId} triggered the ${settings.critical_report_threshold}-report critical threshold (${severityInfo.label}). Human moderator review required — no automatic ban applied.`,
+            href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
+          });
+        } else if (count >= settings.high_priority_report_threshold) {
+          await createAdminNotification(service, {
+            targetRole: "moderator",
+            type: "high_priority_report_threshold",
+            severity: "warning",
+            title: `High-priority user alert: ${count} qualifying reports`,
+            body: `User ${reportedUserId} has ${count} qualifying reports awaiting review.`,
+            href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
+          });
+        }
       }
     }
 
     return NextResponse.json(
       {
         ok: true,
-        persisted,
-        message:
-          "Thank you. Your safety report has been received for moderation review.",
+        persisted: true,
+        reportId: insertRes.data?.id || null,
+        message: "Thank you. Your safety report has been received for moderation review.",
       },
       { status: 201 }
     );

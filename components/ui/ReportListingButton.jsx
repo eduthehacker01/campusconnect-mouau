@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { FlagIcon, CloseIcon } from "@/components/ui/Icons";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { INPUT_CLASS } from "@/lib/utils/format";
@@ -18,6 +19,7 @@ export function ReportListingButton({
   targetType,
   targetId,
   targetTitle,
+  reportedUserId = null,
   className = "btn-danger w-full",
   label = "Report Listing",
   dialogTitle = "Report This Listing",
@@ -57,13 +59,20 @@ export function ReportListingButton({
     setSubmitting(true);
 
     try {
+      const supabase = getSupabaseBrowserClient();
+      const { data: sessData } = (await supabase?.auth.getSession()) || {};
+      const token = sessData?.session?.access_token || "";
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch("/api/reports", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           targetType,
           targetId,
           targetTitle,
+          reportedUserId,
           reason,
           details,
           website,

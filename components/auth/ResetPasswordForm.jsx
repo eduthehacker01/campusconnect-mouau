@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
-import { evaluatePasswordStrength } from "@/lib/utils/auth";
+import { evaluatePasswordStrength, sanitizeNextUrl } from "@/lib/utils/auth";
 import { logAccountActivity } from "@/lib/data/profileClient";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
@@ -113,9 +113,17 @@ export function ResetPasswordForm() {
       );
     }
 
+    const nextParam =
+      typeof window !== "undefined"
+        ? sanitizeNextUrl(new URLSearchParams(window.location.search).get("next"), "/dashboard")
+        : "/dashboard";
     setDone(true);
-    showToast("Password updated! Redirecting to your dashboard…");
-    setTimeout(() => router.push("/dashboard"), 1500);
+    showToast(
+      nextParam.startsWith("/admin-portal")
+        ? "Password updated! Redirecting to Admin Portal…"
+        : "Password updated! Redirecting to your dashboard…"
+    );
+    setTimeout(() => router.push(nextParam), 1500);
   };
 
   if (!ready) {

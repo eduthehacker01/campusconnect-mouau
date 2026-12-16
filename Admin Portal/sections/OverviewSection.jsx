@@ -1,13 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdminPortal } from "@admin/components/AdminAuthGate";
 import { ActivityTrendChart } from "@admin/components/ActivityTrendChart";
+import {
+  AdminErrorCard,
+  AdminLoadingSkeleton,
+  AdminSectionHeader,
+  AdminStatusBadge,
+  useAdminApi,
+} from "@admin/components/AdminUiPrimitives";
 import { formatNaira } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
 
-function StatCard({ label, value, tone = "default", subtext }) {
+function StatCard({ label, value, tone = "default", subtext, href }) {
   const toneClasses = {
     default: "border-slate-200 bg-white text-slate-900",
     green: "border-emerald-200 bg-emerald-50/50 text-emerald-900",
@@ -15,8 +21,12 @@ function StatCard({ label, value, tone = "default", subtext }) {
     rose: "border-rose-200 bg-rose-50/70 text-rose-900",
   };
 
-  return (
-    <div className={`rounded-2xl border p-4 shadow-xs ${toneClasses[tone] || toneClasses.default}`}>
+  const card = (
+    <div
+      className={`rounded-2xl border p-4 shadow-xs transition ${
+        href ? "hover:border-[#1D9D21]/40" : ""
+      } ${toneClasses[tone] || toneClasses.default}`}
+    >
       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
       </p>
@@ -26,265 +36,395 @@ function StatCard({ label, value, tone = "default", subtext }) {
       {subtext && <p className="mt-1 text-[11px] text-slate-500">{subtext}</p>}
     </div>
   );
+
+  return href ? <Link href={href}>{card}</Link> : card;
 }
 
 export function OverviewSection() {
-  const { accessToken, roleMeta, provisionSource } = useAdminPortal();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [data, setData] = useState(null);
+  const { roleMeta, provisionSource, can } = useAdminPortal();
+  const { data, loading, error, reload } = useAdminApi("/api/admin/overview");
 
-  const loadOverview = useCallback(async () => {
-    if (!accessToken) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch("/api/admin/overview", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(json?.error || "Could not load platform overview metrics.");
-        return;
-      }
-      setData(json);
-    } catch {
-      setError("Network error while fetching live overview metrics.");
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="rounded-2xl border border-rose-200 bg-white p-6 text-center">
-        <AlertIcon className="mx-auto h-8 w-8 text-rose-600" />
-        <p className="mt-2 text-sm font-bold text-slate-900">{error}</p>
-        <button
-          type="button"
-          onClick={loadOverview}
-          className="mt-4 rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  if (loading) return <AdminLoadingSkeleton rows={6} />;
+  if (error) return <AdminErrorCard error={error} onRetry={() => reload()} />;
 
   const m = data?.metrics || {};
   const charts = data?.charts || {};
+  const criticalReportUsers = Array.isArray(data?.criticalReportUsers) ? data.criticalReportUsers : [];
   const registrations = Array.isArray(data?.recentRegistrations) ? data.recentRegistrations : [];
+  const latestReports = Array.isArray(data?.latestReports) ? data.latestReports : [];
+  const recentSuspensions = Array.isArray(data?.recentSuspensions) ? data.recentSuspensions : [];
+  const recentRemovals = Array.isArray(data?.recentContentRemovals) ? data.recentContentRemovals : [];
+  const recentAds = Array.isArray(data?.recentAds) ? data.recentAds : [];
   const actions = Array.isArray(data?.recentAdminActions) ? data.recentAdminActions : [];
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#177e1a]">
-              Live Database Overview
-            </span>
-            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${roleMeta.badgeClass}`}>
-              {roleMeta.label}
-            </span>
-          </div>
-          <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-            MOUAU Connect Governance Dashboard
-          </h1>
-          <p className="mt-1 text-xs text-slate-600">
-            {roleMeta.description}
-            {provisionSource ? ` · Session verified via ${provisionSource.replace(/_/g, " ")}.` : ""}
-          </p>
-        </div>
+      <AdminSectionHeader
+        eyebrow="Live Platform Telemetry"
+        title="MOUAU Connect Governance Dashboard"
+        description={`${roleMeta.description}${
+          provisionSource ? ` Verified via ${provisionSource.replace(/_/g, " ")}.` : ""
+        }`}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => reload()}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Refresh Stats
+            </button>
+            <Link
+              href="/admin-portal/reports"
+              className="rounded-xl bg-[#1D9D21] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
+            >
+              Open Reports Centre
+            </Link>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadOverview}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            Refresh Stats
-          </button>
-          <Link
-            href="/admin-portal/ads"
-            className="rounded-xl bg-[#1D9D21] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#177e1a]"
-          >
-            Manage Ads
-          </Link>
+      {/* Critical 10+ Reports Dashboard Alert */}
+      {criticalReportUsers.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-300 bg-rose-50 p-4 shadow-xs sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white">
+                <AlertIcon className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-rose-950">
+                  Critical Moderation Alert: {criticalReportUsers.length} Account(s) Reached{" "}
+                  {data?.thresholds?.critical || 10}+ Qualifying Reports
+                </h2>
+                <p className="mt-0.5 text-xs text-rose-800">
+                  Automatic penalties are disabled. An authorised moderator or Super Admin must inspect the grouped evidence before suspending or banning.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin-portal/reports"
+              className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Investigate Now
+            </Link>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {criticalReportUsers.slice(0, 6).map((item) => (
+              <Link
+                key={item.userId}
+                href={`/admin-portal/reports?reportedUserId=${item.userId}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs hover:border-rose-400"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-slate-900">
+                    {item.user?.full_name || item.userId.slice(0, 8)}
+                  </p>
+                  <p className="truncate text-[11px] text-slate-500">
+                    {item.user?.username ? `@${item.user.username}` : item.user?.email || "Review grouped reports"}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                  {item.qualifyingCount} reports
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Primary KPI Grid */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Registered Users" value={m.totalUsers} tone="green" />
-        <StatCard label="Active Users" value={m.activeUsers} />
-        <StatCard label="Suspended Users (48h)" value={m.suspendedUsers} tone={m.suspendedUsers > 0 ? "amber" : "default"} />
-        <StatCard label="Permanently Banned" value={m.bannedUsers} tone={m.bannedUsers > 0 ? "rose" : "default"} />
+        <StatCard label="Total Users" value={m.totalUsers} tone="green" href="/admin-portal/users" />
+        <StatCard label="Active Users" value={m.activeUsers} href="/admin-portal/users-active" />
+        <StatCard
+          label="Suspended Accounts"
+          value={m.suspendedUsers}
+          tone={m.suspendedUsers > 0 ? "amber" : "default"}
+          href="/admin-portal/users-suspended"
+        />
+        <StatCard
+          label="Permanently Banned"
+          value={m.bannedUsers}
+          tone={m.bannedUsers > 0 ? "rose" : "default"}
+          href="/admin-portal/users-banned"
+        />
 
-        <StatCard label="Pending Reports" value={m.pendingReports} tone={m.pendingReports > 0 ? "amber" : "default"} />
-        <StatCard label="Resolved Reports" value={m.resolvedReports} />
-        <StatCard label="Published Posts & Articles" value={m.publishedPosts} />
-        <StatCard label="Total Events" value={m.totalEvents} />
+        <StatCard
+          label="Pending Reports"
+          value={m.pendingReports}
+          tone={m.pendingReports > 0 ? "amber" : "default"}
+          href="/admin-portal/reports"
+        />
+        <StatCard label="Reports Under Review" value={m.underReviewReports} href="/admin-portal/reports" />
+        <StatCard label="Resolved Reports" value={m.resolvedReports} href="/admin-portal/reports" />
+        <StatCard label="Published Posts & Articles" value={m.publishedPosts} href="/admin-portal/content" />
+
+        <StatCard label="Total Events" value={m.totalEvents} href="/admin-portal/events" />
+        <StatCard label="Upcoming Events" value={m.upcomingEvents} href="/admin-portal/events" />
+        <StatCard label="Past Events" value={m.pastEvents} href="/admin-portal/events" />
+        <StatCard
+          label="Verification Requests"
+          value={m.verificationRequests}
+          tone={m.verificationRequests > 0 ? "amber" : "default"}
+          href="/admin-portal/verification"
+        />
 
         <StatCard
           label="Active Advertisements"
           value={m.activeAds}
           tone="green"
           subtext={`${Number(m.totalAdImpressions || 0).toLocaleString()} impressions · ${Number(m.totalAdClicks || 0).toLocaleString()} clicks`}
+          href="/admin-portal/ads"
         />
         <StatCard
-          label="Pending / Unpaid Ads"
+          label="Pending Advertisements"
           value={m.pendingAds}
-          subtext={`Verified ad spend: ${formatNaira(m.totalAdRevenueNgn || 0)}`}
+          subtext={`Verified Ad Revenue: ${formatNaira(m.totalAdRevenueNgn || 0)}`}
+          href="/admin-portal/ads"
         />
-        <StatCard label="Verification Requests" value={m.verificationRequests} tone={m.verificationRequests > 0 ? "amber" : "default"} />
-        <StatCard label="Total Communities" value={m.totalCommunities} />
+        <StatCard label="Total Communities" value={m.totalCommunities} href="/admin-portal/communities" />
+        <StatCard label="Total Businesses" value={m.totalBusinesses} href="/admin-portal/businesses" />
       </section>
 
-      {/* Real Database Trend Charts */}
+      {/* Real-Data Charts */}
       <section className="grid gap-4 lg:grid-cols-2">
         <ActivityTrendChart
-          title="User Registrations (Last 14 Days)"
-          subtitle="Real signups from public.profiles"
-          data={charts.userGrowth}
-          barColorClass="bg-[#1D9D21]"
+          title="Daily User Registrations"
+          subtitle="New profiles registered across MOUAU Connect (14 days)"
+          series={charts.userGrowth || []}
+          color="#1D9D21"
         />
         <ActivityTrendChart
-          title="Reports Submitted (Last 14 Days)"
-          subtitle="Safety & Dating reports over time"
-          data={charts.reportsTrend}
-          barColorClass="bg-amber-500"
+          title="Monthly User Growth"
+          subtitle="Registered accounts per month over the last 6 months"
+          series={charts.monthlyUsers || []}
+          color="#0284c7"
         />
         <ActivityTrendChart
-          title="Content & Events Publishing (Last 14 Days)"
-          subtitle="Community posts, blog articles & events"
-          data={charts.contentPublishing}
-          barColorClass="bg-emerald-600"
+          title="Reports & Safety Alerts Trend"
+          subtitle="Reports and dating reports submitted over 14 days"
+          series={charts.reportsTrend || []}
+          color="#d97706"
         />
         <ActivityTrendChart
-          title="Advertising Campaigns Created (Last 14 Days)"
-          subtitle="Campaign submissions & launches"
-          data={charts.adCampaignActivity}
-          barColorClass="bg-slate-700"
+          title="Content Publication Trends"
+          subtitle="Community posts, blog articles & events over 14 days"
+          series={charts.contentPublishing || []}
+          color="#15803d"
+        />
+        <ActivityTrendChart
+          title="Advertisement Campaigns"
+          subtitle="Campaign creations over the past 14 days"
+          series={charts.adCampaignActivity || []}
+          color="#7c3aed"
         />
       </section>
 
-      {/* Recent Registrations + Recent Admin Activity Logs */}
-      <section className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
-          <div className="flex items-center justify-between gap-2">
+      {/* Recent Activity Feeds */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        {/* Recent Registrations */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Recent Registrations</h2>
-              <p className="text-xs text-slate-500">Latest accounts from public.profiles</p>
+              <h2 className="text-sm font-bold text-slate-900">New Registrations</h2>
+              <p className="text-[11px] text-slate-500">Latest real accounts from profiles</p>
             </div>
-            <span className="text-xs font-medium text-slate-500">
-              Showing latest {registrations.length}
-            </span>
+            <Link href="/admin-portal/users" className="text-xs font-semibold text-[#177e1a] hover:underline">
+              All Users →
+            </Link>
           </div>
-
           {registrations.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-              No registered accounts found yet.
-            </div>
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">No registrations yet.</p>
           ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="pb-2 pr-3">User</th>
-                    <th className="pb-2 pr-3">Role / Category</th>
-                    <th className="pb-2 pr-3">Status</th>
-                    <th className="pb-2 text-right">Joined</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {registrations.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-3">
-                        <p className="font-semibold text-slate-900">{u.full_name}</p>
-                        {u.username && (
-                          <p className="text-[11px] text-slate-500">@{u.username}</p>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-slate-600">{u.role}</td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            u.account_status === "banned"
-                              ? "bg-rose-100 text-rose-700"
-                              : u.account_status === "suspended"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-emerald-100 text-emerald-800"
-                          }`}
-                        >
-                          {u.account_status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-right text-slate-500 tabular-nums">
-                        {u.created_at
-                          ? new Date(u.created_at).toLocaleDateString("en-NG", {
-                              day: "numeric",
-                              month: "short",
-                            })
-                          : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="divide-y divide-slate-100">
+              {registrations.map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">{u.full_name}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {u.username ? `@${u.username} · ` : ""}
+                      {u.role} · {new Date(u.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {u.kyc_status === "approved" && (
+                      <CheckCircleIcon className="h-3.5 w-3.5 text-[#1D9D21]" />
+                    )}
+                    <AdminStatusBadge status={u.account_status} />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Latest Reports */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Recent Administrative Actions</h2>
-              <p className="text-xs text-slate-500">Append-only audit trail</p>
+              <h2 className="text-sm font-bold text-slate-900">Latest Reports</h2>
+              <p className="text-[11px] text-slate-500">Incoming complaints across MOUAU Connect</p>
             </div>
-            <ShieldIcon className="h-4 w-4 text-[#177e1a]" />
+            <Link href="/admin-portal/reports" className="text-xs font-semibold text-[#177e1a] hover:underline">
+              Reports Centre →
+            </Link>
           </div>
+          {latestReports.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">No reports submitted yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {latestReports.map((r) => (
+                <div key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">
+                      {r.reason} — {r.target_title || r.target_type}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {r.target_type} · {new Date(r.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <AdminStatusBadge status={r.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
+        {/* Recent Suspensions & Bans */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Recent Suspensions &amp; Bans</h2>
+              <p className="text-[11px] text-slate-500">Accounts currently under enforcement</p>
+            </div>
+            <Link href="/admin-portal/users-suspended" className="text-xs font-semibold text-[#177e1a] hover:underline">
+              Manage →
+            </Link>
+          </div>
+          {recentSuspensions.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">No active suspensions or bans.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentSuspensions.map((s) => (
+                <div key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">
+                      {s.full_name} {s.username ? `(@${s.username})` : ""}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {s.suspension_reason || s.ban_reason || "Moderation action"}
+                    </p>
+                  </div>
+                  <AdminStatusBadge status={s.account_status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Content Removals */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Recent Content Removals</h2>
+              <p className="text-[11px] text-slate-500">Latest reversible archive actions</p>
+            </div>
+            {can("archive:moderate") && (
+              <Link href="/admin-portal/archive" className="text-xs font-semibold text-[#177e1a] hover:underline">
+                Archive →
+              </Link>
+            )}
+          </div>
+          {recentRemovals.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">No content moderation archive records yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentRemovals.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">
+                      {c.title_preview || c.target_table}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {c.target_table} · {c.reason}
+                    </p>
+                  </div>
+                  <AdminStatusBadge status={c.moderation_action} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Advertisements */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Recent Advertisements</h2>
+              <p className="text-[11px] text-slate-500">Standard &amp; Full-Screen campaigns</p>
+            </div>
+            {can("ads:moderate") && (
+              <Link href="/admin-portal/ads" className="text-xs font-semibold text-[#177e1a] hover:underline">
+                All Ads →
+              </Link>
+            )}
+          </div>
+          {recentAds.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">No ad campaigns found.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentAds.map((a) => (
+                <div key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">{a.title}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {a.advertiser_name} · {formatNaira(a.amount_ngn)} · {a.format}
+                    </p>
+                  </div>
+                  <AdminStatusBadge status={a.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Administrator Actions */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Recent Administrator Actions</h2>
+              <p className="text-[11px] text-slate-500">Immutable admin audit log</p>
+            </div>
+            {can("logs:read") && (
+              <Link href="/admin-portal/logs" className="text-xs font-semibold text-[#177e1a] hover:underline">
+                Audit Logs →
+              </Link>
+            )}
+          </div>
           {actions.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-              No administrative actions logged yet. Sensitive actions from Phases 3–8 will appear here.
+            <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              <ShieldIcon className="mb-1 h-4 w-4 text-[#1D9D21]" />
+              Actions performed in the Admin Portal are logged automatically here.
             </div>
           ) : (
-            <div className="mt-4 space-y-2.5">
-              {actions.map((log) => (
-                <div
-                  key={log.id}
-                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs"
-                >
+            <div className="divide-y divide-slate-100">
+              {actions.map((act) => (
+                <div key={act.id} className="py-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-900">{log.action}</span>
-                    <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200">
-                      {log.admin_role}
+                    <span className="font-semibold text-slate-900">
+                      {String(act.action || "").replace(/_/g, " ")}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase text-[#177e1a]">
+                      {act.admin_role}
                     </span>
                   </div>
-                  {log.reason && <p className="mt-1 text-slate-600">{log.reason}</p>}
-                  <p className="mt-1 text-[10px] text-slate-400">
-                    {log.target_type ? `${log.target_type} · ` : ""}
-                    {log.created_at ? new Date(log.created_at).toLocaleString("en-NG") : ""}
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    {act.reason || `${act.target_type || ""} ${act.target_id || ""}`} ·{" "}
+                    {new Date(act.created_at).toLocaleString()}
                   </p>
                 </div>
               ))}
