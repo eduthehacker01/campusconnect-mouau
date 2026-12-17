@@ -964,8 +964,17 @@ export function DatingChat({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("mouau-chat-state-change"));
+      }
+    };
+  }, []);
+
   return (
     <div
+      data-ad-block-interrupt="true"
       style={mobileChatStyle}
       className="fixed inset-x-0 bottom-0 top-0 z-[60] flex flex-col overflow-hidden bg-forest-950 sm:static sm:inset-auto sm:z-auto sm:mx-auto sm:h-[calc(100dvh-10rem)] sm:min-h-[540px] sm:max-h-[820px] sm:w-full sm:max-w-5xl sm:rounded-2xl sm:border sm:border-rose-400/20 sm:shadow-2xl"
     >

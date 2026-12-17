@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
@@ -19,6 +19,10 @@ import {
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { ArrowRightIcon, CloseIcon, MapPinIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
+const AD_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes between ads
+const STALE_DUE_THRESHOLD_MS = 60 * 60 * 1000; // Re-arm 20m window on fresh return > 1h later
+const SCHEDULE_STORAGE_PREFIX = "mouau_launch_ad_schedule_v2";
+
 const EXCLUDED_PATH_PREFIXES = [
   "/login",
   "/signup",
@@ -27,6 +31,8 @@ const EXCLUDED_PATH_PREFIXES = [
   "/auth",
   "/admin-portal",
   "/dashboard/messages",
+  "/dashboard/profile",
+  "/dashboard/account",
   "/dashboard/advertise",
   "/dashboard/admin",
   "/dashboard/products",
@@ -35,11 +41,23 @@ const EXCLUDED_PATH_PREFIXES = [
   "/advertise",
 ];
 
-function isPathExcluded(pathname) {
+function isPathExcluded(pathname, ownUsername = "") {
   if (!pathname) return false;
-  return EXCLUDED_PATH_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  if (
+    EXCLUDED_PATH_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    return true;
+  }
+  if (ownUsername) {
+    const cleanOwn = String(ownUsername).trim().toLowerCase();
+    const lowerPath = pathname.toLowerCase();
+    if (lowerPath === `/people/${cleanOwn}` || lowerPath.startsWith(`/people/${cleanOwn}/`)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function isUserBusyInFlow() {
@@ -53,15 +71,59 @@ function isUserBusyInFlow() {
   return false;
 }
 
+function getScheduleKey(userId) {
+  return userId ? `${SCHEDULE_STORAGE_PREFIX}:${userId}` : `${SCHEDULE_STORAGE_PREFIX}:guest`;
+}
+
+function readSchedule(userId) {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(getScheduleKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      nextDueAt: Number(parsed.nextDueAt || 0),
+      lastAdId: parsed.lastAdId || null,
+      nextIndex: Math.max(0, Number(parsed.nextIndex || 0)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSchedule(userId, schedule) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(getScheduleKey(userId), JSON.stringify(schedule));
+  } catch {}
+}
+
+function pickNextChronologicalAd(ads, schedule) {
+  if (!Array.isArray(ads) || ads.length === 0) return { chosen: null, nextIndex: 0 };
+  if (schedule?.lastAdId) {
+    const lastPos = ads.findIndex((item) => item.id === schedule.lastAdId);
+    if (lastPos >= 0) {
+      const nextPos = (lastPos + 1) % ads.length;
+      return { chosen: ads[nextPos], nextIndex: (nextPos + 1) % ads.length };
+    }
+  }
+  const idx = Math.max(0, Number(schedule?.nextIndex || 0)) % ads.length;
+  return { chosen: ads[idx], nextIndex: (idx + 1) % ads.length };
+}
+
 export function LaunchAdOverlay() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isAuthenticated, sessionChecked, openAuthPrompt } = useAuthGate();
+  const { user, profile, isAuthenticated, sessionChecked, openAuthPrompt } = useAuthGate();
   const [ad, setAd] = useState(null);
   const [countdown, setCountdown] = useState(5);
   const [open, setOpen] = useState(false);
-  const attemptedSessionRef = useRef(false);
+  const [scheduleTick, setScheduleTick] = useState(0);
+  const checkingRef = useRef(false);
   const recentSubmitUntilRef = useRef(0);
+  const initializedUserRef = useRef("");
+  const ownUsername = profile?.username || user?.user_metadata?.username || "";
 
   // Track form submissions so an advert never interrupts someone submitting a form
   useEffect(() => {
@@ -69,48 +131,129 @@ export function LaunchAdOverlay() {
     const onSubmit = () => {
       recentSubmitUntilRef.current = Date.now() + 30_000;
     };
+    const onChatState = () => {
+      setScheduleTick((t) => t + 1);
+    };
     document.addEventListener("submit", onSubmit, true);
-    return () => document.removeEventListener("submit", onSubmit, true);
+    window.addEventListener("mouau-chat-state-change", onChatState);
+    return () => {
+      document.removeEventListener("submit", onSubmit, true);
+      window.removeEventListener("mouau-chat-state-change", onChatState);
+    };
   }, []);
 
+  // Initialize / normalize the 20-minute schedule once per page load so refreshing never pops ads immediately
   useEffect(() => {
-    if (!sessionChecked || attemptedSessionRef.current || open) return;
-    if (isPathExcluded(pathname)) return;
+    if (!sessionChecked || typeof window === "undefined") return;
+    const userKey = user?.id || "guest";
+    if (initializedUserRef.current === userKey) return;
+    initializedUserRef.current = userKey;
+
+    const now = Date.now();
+    const existing = readSchedule(user?.id || null);
+    if (!existing || !Number.isFinite(existing.nextDueAt) || existing.nextDueAt <= 0) {
+      writeSchedule(user?.id || null, {
+        nextDueAt: now + AD_INTERVAL_MS,
+        lastAdId: existing?.lastAdId || null,
+        nextIndex: existing?.nextIndex || 0,
+      });
+      return;
+    }
+
+    // If the user returned after >1h away, or hit Refresh after timer expired, reset a fresh 20m window
+    const isReload =
+      typeof performance !== "undefined" &&
+      performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+    if (
+      now - existing.nextDueAt > STALE_DUE_THRESHOLD_MS ||
+      (isReload && now >= existing.nextDueAt)
+    ) {
+      writeSchedule(user?.id || null, {
+        nextDueAt: now + AD_INTERVAL_MS,
+        lastAdId: existing.lastAdId || null,
+        nextIndex: existing.nextIndex || 0,
+      });
+    }
+  }, [sessionChecked, user?.id]);
+
+  const attemptShowDueAd = useCallback(async () => {
+    if (!sessionChecked || open || checkingRef.current) return;
+    if (isPathExcluded(pathname, ownUsername)) return;
     if (Date.now() < recentSubmitUntilRef.current) return;
+    if (isUserBusyInFlow()) return;
 
-    let cancelled = false;
+    const userId = user?.id || null;
+    const schedule = readSchedule(userId);
+    const now = Date.now();
 
-    const runCheck = async () => {
-      // Short settle delay so the underlying page renders first and is visible behind the blur
-      await new Promise((r) => setTimeout(r, 250));
-      if (cancelled || attemptedSessionRef.current) return;
-      if (isPathExcluded(pathname) || isUserBusyInFlow()) return;
+    if (!schedule || !Number.isFinite(schedule.nextDueAt) || now < schedule.nextDueAt) {
+      return;
+    }
 
-      attemptedSessionRef.current = true;
-
+    checkingRef.current = true;
+    try {
       const settings = await fetchAdSettingsClient();
-      if (!settings.fullscreen_enabled || cancelled) return;
+      if (!settings.fullscreen_enabled) return;
 
       const ads = await fetchActiveAdsForClient({ format: "fullscreen" });
-      if (!ads || ads.length === 0 || cancelled) return;
+      if (!ads || ads.length === 0) {
+        writeSchedule(userId, {
+          nextDueAt: Date.now() + AD_INTERVAL_MS,
+          lastAdId: schedule.lastAdId,
+          nextIndex: schedule.nextIndex,
+        });
+        return;
+      }
 
-      if (isPathExcluded(pathname) || isUserBusyInFlow()) return;
+      if (isPathExcluded(pathname, ownUsername) || isUserBusyInFlow()) {
+        // Pause until user leaves chat/profile — keep nextDueAt due
+        return;
+      }
 
-      const chosen = ads[0];
+      const { chosen, nextIndex } = pickNextChronologicalAd(ads, schedule);
+      if (!chosen) return;
+
+      writeSchedule(userId, {
+        nextDueAt: Date.now() + AD_INTERVAL_MS,
+        lastAdId: chosen.id,
+        nextIndex,
+      });
+
       setAd(chosen);
       setCountdown(settings.launch_countdown_seconds || 5);
       setOpen(true);
 
-      await recordLaunchAdShown(user?.id || null, chosen.id);
+      await recordLaunchAdShown(userId, chosen.id);
       trackAdMetric(chosen.id, "impression", "launch");
-    };
+    } finally {
+      checkingRef.current = false;
+    }
+  }, [sessionChecked, open, pathname, ownUsername, user?.id]);
 
-    runCheck();
+  // Re-evaluate on navigation, chat/profile exit, or timer maturity every cycle
+  useEffect(() => {
+    if (!sessionChecked || open) return;
+
+    let cancelled = false;
+    const settleTimer = setTimeout(() => {
+      if (!cancelled) attemptShowDueAd();
+    }, 250);
+
+    const schedule = readSchedule(user?.id || null);
+    const waitMs = schedule?.nextDueAt
+      ? Math.max(500, Math.min(AD_INTERVAL_MS, schedule.nextDueAt - Date.now() + 250))
+      : AD_INTERVAL_MS;
+
+    const dueTimer = setTimeout(() => {
+      if (!cancelled) setScheduleTick((t) => t + 1);
+    }, waitMs);
 
     return () => {
       cancelled = true;
+      clearTimeout(settleTimer);
+      clearTimeout(dueTimer);
     };
-  }, [sessionChecked, pathname, user?.id, open]);
+  }, [sessionChecked, pathname, ownUsername, user?.id, open, scheduleTick, attemptShowDueAd]);
 
   useEffect(() => {
     if (!open || countdown <= 0) return;
