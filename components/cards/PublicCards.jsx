@@ -313,7 +313,7 @@ export function EventCard({ event }) {
 
       <div className="mt-auto">
         {!event.is_past && !event.is_cancelled ? (
-          <div className="grid grid-cols-2 items-start gap-2.5 px-5 pb-4">
+          <div className="grid grid-cols-2 items-end gap-2.5 px-5 pb-4">
             <Link
               href={`/events/${event.slug}`}
               className="btn-primary h-10 w-full whitespace-nowrap px-3 py-0 text-xs"

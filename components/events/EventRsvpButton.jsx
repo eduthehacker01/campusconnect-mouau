@@ -75,6 +75,11 @@ export function EventRsvpButton({ event }) {
 
   return (
     <div className="w-full min-w-0">
+      <p className="mb-1.5 text-center text-[10px] text-slate-500">
+        {countsLoaded
+          ? `${extraInterested} interested · ${goingTotal} going`
+          : "Loading attendance…"}
+      </p>
       <button
         type="button"
         onClick={handleClick}
@@ -96,11 +101,6 @@ export function EventRsvpButton({ event }) {
             : `I'm Going${countsLoaded ? ` (${goingTotal})` : ""}`}
         </span>
       </button>
-      <p className="mt-1 text-center text-[10px] text-slate-500">
-        {countsLoaded
-          ? `${extraInterested} interested · ${goingTotal} going`
-          : "Loading attendance…"}
-      </p>
     </div>
   );
 }
