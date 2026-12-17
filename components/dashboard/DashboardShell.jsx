@@ -230,7 +230,10 @@ export function DashboardShell({ children }) {
           >
             {/* Member Summary Card */}
             <div className="surface-panel p-4">
-              <div className="flex items-center gap-3">
+              <Link
+                href={username ? `/people/${username}` : "/dashboard/profile"}
+                className="flex items-center gap-3 rounded-xl transition hover:opacity-90"
+              >
                 {profile?.avatar_url ? (
                   <img
                     src={profile.avatar_url}
@@ -253,7 +256,7 @@ export function DashboardShell({ children }) {
                     {displayCategory}
                   </p>
                 </div>
-              </div>
+              </Link>
 
               <div className="mt-3.5 flex items-center justify-between border-t border-white/[0.06] pt-3 text-[11px]">
                 <span className="inline-flex items-center gap-1 text-slate-400">
