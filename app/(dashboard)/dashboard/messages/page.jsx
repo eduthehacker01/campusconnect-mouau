@@ -472,8 +472,7 @@ function MessagesContent() {
         appliedContextKeyRef.current = contextKey;
         const greetingTarget = name || (to ? `@${to}` : "there");
         const pricePart = itemPrice ? ` (${itemPrice})` : "";
-        const urlPart = itemUrl ? ` (${itemUrl})` : "";
-        const starter = `Hi ${greetingTarget}, I'm enquiring about "${itemTitle}"${pricePart} on MOUAU Connect${urlPart}. Is it still available?`;
+        const starter = `Hi ${greetingTarget}, I'm enquiring about "${itemTitle}"${pricePart} on MOUAU Connect. Is it still available?`;
         setDraft((prev) => (prev.trim() ? prev : starter));
       }
 
