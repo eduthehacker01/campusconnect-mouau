@@ -37,7 +37,6 @@ export function PwaInstallProvider({ children }) {
   const [bannerDismissed, setBannerDismissed] = useState(true);
   const [isIOS, setIsIOS] = useState(false);
   const [canShare, setCanShare] = useState(false);
-  const [statusNotice, setStatusNotice] = useState("");
   const [notifSeenVersion, setNotifSeenVersion] = useState(0);
 
   const syncRealInstallState = useCallback(async () => {
@@ -172,12 +171,6 @@ export function PwaInstallProvider({ children }) {
     };
   }, [syncRealInstallState]);
 
-  useEffect(() => {
-    if (!statusNotice) return;
-    const t = setTimeout(() => setStatusNotice(""), 4000);
-    return () => clearTimeout(t);
-  }, [statusNotice]);
-
   const dismissBanner = useCallback(() => {
     setBannerDismissed(true);
     try {
@@ -242,7 +235,6 @@ export function PwaInstallProvider({ children }) {
       return runPrompt(immediatePrompt);
     }
 
-    // On iPhone/iPad, open Apple's native Share sheet directly (no text directions modal)
     if (isIOSDevice() && typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
@@ -256,33 +248,6 @@ export function PwaInstallProvider({ children }) {
       }
     }
 
-    // On Windows/Android Chrome/Edge, give beforeinstallprompt a short moment if SW just activated
-    if (typeof window !== "undefined" && !isIOSDevice()) {
-      const delayedPrompt = await new Promise((resolve) => {
-        if (window.__mouauDeferredPrompt) {
-          resolve(window.__mouauDeferredPrompt);
-          return;
-        }
-        const onPrompt = (e) => {
-          e.preventDefault();
-          window.__mouauDeferredPrompt = e;
-          clearTimeout(timer);
-          window.removeEventListener("beforeinstallprompt", onPrompt);
-          resolve(e);
-        };
-        const timer = setTimeout(() => {
-          window.removeEventListener("beforeinstallprompt", onPrompt);
-          resolve(null);
-        }, 1200);
-        window.addEventListener("beforeinstallprompt", onPrompt, { once: true });
-      });
-
-      if (delayedPrompt) {
-        return runPrompt(delayedPrompt);
-      }
-    }
-
-    setStatusNotice("Use your browser's Install icon in the address bar or menu to install.");
     return "unavailable";
   }, [deferredPrompt, runPrompt]);
 
@@ -306,15 +271,6 @@ export function PwaInstallProvider({ children }) {
       }}
     >
       {children}
-
-      {statusNotice && (
-        <div
-          role="status"
-          className="fixed bottom-20 left-1/2 z-[95] -translate-x-1/2 rounded-full border border-white/15 bg-forest-900 px-4 py-2 text-xs font-medium text-white shadow-xl md:bottom-6"
-        >
-          {statusNotice}
-        </div>
-      )}
     </PwaInstallContext.Provider>
   );
 }
