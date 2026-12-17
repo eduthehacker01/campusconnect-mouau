@@ -25,6 +25,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
   const {
     isInstalled,
     triggerInstall,
+    refreshInstallState,
     isInstallNotifSeen,
     markInstallNotifSeen,
   } = usePwaInstall();
@@ -146,7 +147,10 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
         onClick={() => {
           const next = !open;
           setOpen(next);
-          if (next) load();
+          if (next) {
+            load();
+            refreshInstallState?.();
+          }
         }}
         aria-label="Notifications"
         aria-expanded={open}

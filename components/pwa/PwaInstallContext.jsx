@@ -10,7 +10,7 @@ import {
 import { CloseIcon } from "@/components/ui/Icons";
 
 const DISMISS_KEY = "mouau_pwa_prompt_dismissed_v1";
-const INSTALLED_KEY = "mouau_pwa_installed_v1";
+const INSTALLED_KEY = "mouau_pwa_installed_v2";
 const NOTIF_SEEN_PREFIX = "mouau_pwa_notif_seen_v1_";
 
 const PwaInstallContext = createContext(null);
@@ -46,6 +46,73 @@ export function PwaInstallProvider({ children }) {
   const [platform, setPlatform] = useState("desktop");
   const [notifSeenVersion, setNotifSeenVersion] = useState(0);
 
+  const syncRealInstallState = useCallback(async () => {
+    if (typeof window === "undefined") return;
+
+    const standalone = checkStandaloneInstalled();
+    if (standalone) {
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+      try {
+        window.localStorage.setItem(INSTALLED_KEY, "1");
+      } catch {}
+      return;
+    }
+
+    // If Chrome/Edge fired beforeinstallprompt (including pre-hydration capture),
+    // the browser confirms the app is NOT currently installed on this device.
+    const earlyPrompt = window.__mouauDeferredPrompt || null;
+    if (earlyPrompt) {
+      setDeferredPrompt(earlyPrompt);
+      setIsInstalled(false);
+      try {
+        window.localStorage.removeItem(INSTALLED_KEY);
+      } catch {}
+      return;
+    }
+
+    if (window.__mouauAppInstalled) {
+      setIsInstalled(true);
+      try {
+        window.localStorage.setItem(INSTALLED_KEY, "1");
+      } catch {}
+      return;
+    }
+
+    // Authoritative browser check when supported (Chrome/Edge on Android & Desktop):
+    // detects both existing installs AND uninstalls immediately.
+    if (typeof navigator !== "undefined" && typeof navigator.getInstalledRelatedApps === "function") {
+      try {
+        const related = await navigator.getInstalledRelatedApps();
+        if (Array.isArray(related)) {
+          if (related.length > 0) {
+            setIsInstalled(true);
+            try {
+              window.localStorage.setItem(INSTALLED_KEY, "1");
+            } catch {}
+            return;
+          } else {
+            // Browser reports 0 installed apps -> treat as uninstalled / not installed
+            setIsInstalled(false);
+            try {
+              window.localStorage.removeItem(INSTALLED_KEY);
+            } catch {}
+            return;
+          }
+        }
+      } catch {
+        // Ignore if blocked in private mode / unsupported context
+      }
+    }
+
+    // Fallback when neither getInstalledRelatedApps nor beforeinstallprompt is available yet
+    let storedInstalled = false;
+    try {
+      storedInstalled = window.localStorage.getItem(INSTALLED_KEY) === "1";
+    } catch {}
+    setIsInstalled(storedInstalled);
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -55,61 +122,68 @@ export function PwaInstallProvider({ children }) {
 
     setPlatform(detectInstallPlatform());
 
-    const standalone = checkStandaloneInstalled();
-    let storedInstalled = false;
-    let dismissed = false;
     try {
-      storedInstalled = window.localStorage.getItem(INSTALLED_KEY) === "1";
-      dismissed = window.localStorage.getItem(DISMISS_KEY) === "1";
-    } catch {}
-
-    if (standalone && !storedInstalled) {
-      try {
-        window.localStorage.setItem(INSTALLED_KEY, "1");
-      } catch {}
+      setBannerDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
+    } catch {
+      setBannerDismissed(false);
     }
 
-    setIsInstalled(standalone || storedInstalled);
-    setBannerDismissed(dismissed);
+    syncRealInstallState();
 
     const handleBeforeInstall = (e) => {
       e.preventDefault();
+      window.__mouauDeferredPrompt = e;
+      window.__mouauAppInstalled = false;
       setDeferredPrompt(e);
+      // Browser only fires beforeinstallprompt when NOT installed -> clear any stale flag
+      setIsInstalled(false);
+      try {
+        window.localStorage.removeItem(INSTALLED_KEY);
+      } catch {}
     };
 
     const handleInstalled = () => {
-      setIsInstalled(true);
+      window.__mouauDeferredPrompt = null;
+      window.__mouauAppInstalled = true;
       setDeferredPrompt(null);
+      setIsInstalled(true);
       setShowGuide(false);
       try {
         window.localStorage.setItem(INSTALLED_KEY, "1");
       } catch {}
     };
 
+    const handleStateEvent = () => {
+      syncRealInstallState();
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      syncRealInstallState();
+    };
+
     const mq = window.matchMedia?.("(display-mode: standalone)");
     const handleDisplayChange = (e) => {
       if (e.matches) handleInstalled();
+      else syncRealInstallState();
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleInstalled);
+    window.addEventListener("mouau-pwa-state", handleStateEvent);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     mq?.addEventListener?.("change", handleDisplayChange);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("mouau-pwa-state", handleStateEvent);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       mq?.removeEventListener?.("change", handleDisplayChange);
     };
-  }, []);
-
-  const markInstalled = useCallback(() => {
-    setIsInstalled(true);
-    setDeferredPrompt(null);
-    setShowGuide(false);
-    try {
-      window.localStorage.setItem(INSTALLED_KEY, "1");
-    } catch {}
-  }, []);
+  }, [syncRealInstallState]);
 
   const dismissBanner = useCallback(() => {
     setBannerDismissed(true);
@@ -141,35 +215,53 @@ export function PwaInstallProvider({ children }) {
   }, []);
 
   const triggerInstall = useCallback(async () => {
-    if (isInstalled) return "installed";
+    if (checkStandaloneInstalled()) {
+      setIsInstalled(true);
+      return "installed";
+    }
 
-    if (deferredPrompt) {
+    const activePrompt =
+      deferredPrompt || (typeof window !== "undefined" ? window.__mouauDeferredPrompt : null);
+
+    if (activePrompt) {
       try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
+        await activePrompt.prompt();
+        const choice = await activePrompt.userChoice;
         if (choice?.outcome === "accepted") {
-          markInstalled();
+          window.__mouauDeferredPrompt = null;
+          window.__mouauAppInstalled = true;
+          setDeferredPrompt(null);
+          setIsInstalled(true);
+          setShowGuide(false);
+          try {
+            window.localStorage.setItem(INSTALLED_KEY, "1");
+          } catch {}
           return "accepted";
         }
+        // Prompt was dismissed by user: keep prompt reference cleared until next beforeinstallprompt
+        window.__mouauDeferredPrompt = null;
+        setDeferredPrompt(null);
         return "dismissed";
       } catch {
-        // Fallback to guided steps if browser declined/timed out prompt
+        // Fallback to manual browser steps if prompt call failed
       }
     }
 
     setShowGuide(true);
     return "guide";
-  }, [deferredPrompt, isInstalled, markInstalled]);
+  }, [deferredPrompt]);
 
   return (
     <PwaInstallContext.Provider
       value={{
         isInstalled,
-        hasNativePrompt: Boolean(deferredPrompt),
+        hasNativePrompt: Boolean(
+          deferredPrompt || (typeof window !== "undefined" && window.__mouauDeferredPrompt)
+        ),
         bannerDismissed,
         dismissBanner,
         triggerInstall,
-        markInstalled,
+        refreshInstallState: syncRealInstallState,
         isInstallNotifSeen,
         markInstallNotifSeen,
       }}
@@ -203,7 +295,7 @@ export function PwaInstallProvider({ children }) {
                     Install MOUAU Connect
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Add the app directly to your home screen
+                    Install directly from your browser so the app icon appears on your device
                   </p>
                 </div>
               </div>
@@ -224,43 +316,46 @@ export function PwaInstallProvider({ children }) {
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-300">
                     <li>
                       {platform === "inapp-ios"
-                        ? "Tap the browser/Safari button at the corner to open this page in Safari first."
+                        ? "Tap the Safari icon at the corner first so you are not inside an in-app browser."
                         : "Tap the Share button (square with an up arrow) at the bottom of Safari."}
                     </li>
                     <li>
                       Scroll down and tap <strong>Add to Home Screen</strong>.
                     </li>
                     <li>
-                      Tap <strong>Add</strong> at the top right to install MOUAU Connect.
+                      Tap <strong>Add</strong> — the <strong>MOUAU Connect</strong> icon will appear directly on your Home Screen.
                     </li>
                   </ol>
                 </>
               ) : platform === "inapp-android" ? (
                 <>
-                  <p className="font-semibold text-white">From WhatsApp / Social In-App Browser:</p>
+                  <p className="font-semibold text-white">Open in Chrome to Install:</p>
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-300">
                     <li>
-                      Tap the <strong>⋮</strong> menu at the top right and select{" "}
-                      <strong>Open in Chrome</strong> (or default browser).
+                      In-app browsers (WhatsApp / Instagram / TikTok) cannot install apps directly.
                     </li>
                     <li>
-                      In Chrome, tap <strong>Install</strong> on the popup or{" "}
-                      <strong>⋮ → Add to Home screen / Install app</strong>.
+                      Tap the <strong>⋮</strong> menu at the top right and select{" "}
+                      <strong>Open in Chrome</strong>.
+                    </li>
+                    <li>
+                      Then tap <strong>Install</strong> on the popup or{" "}
+                      <strong>⋮ → Install app</strong> so MOUAU Connect appears in your app drawer &amp; home screen.
                     </li>
                   </ol>
                 </>
               ) : platform === "android" ? (
                 <>
-                  <p className="font-semibold text-white">On Android (Chrome / Edge):</p>
+                  <p className="font-semibold text-white">On Android (Chrome / Edge / Samsung):</p>
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-300">
                     <li>
-                      Tap the browser menu (<strong>⋮</strong>) at the top right.
+                      Tap your browser&apos;s <strong>⋮</strong> menu at the top right.
                     </li>
                     <li>
-                      Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                      Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm <strong>Install</strong>.
                     </li>
                     <li>
-                      Confirm <strong>Install</strong> to add MOUAU Connect to your device.
+                      Look for the <strong>MOUAU Connect</strong> icon on your home screen or app drawer.
                     </li>
                   </ol>
                 </>
@@ -269,31 +364,23 @@ export function PwaInstallProvider({ children }) {
                   <p className="font-semibold text-white">On Desktop (Chrome / Edge):</p>
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-300">
                     <li>
-                      Click the <strong>Install app</strong> icon in the address bar (top right of
-                      your browser) or open browser menu (<strong>⋮</strong>).
+                      Click the <strong>Install MOUAU Connect</strong> icon in the right side of the browser address bar, or open browser menu (<strong>⋮</strong>) → <strong>Cast, save, and share</strong> → <strong>Install page as app</strong> / <strong>Install MOUAU Connect</strong>.
                     </li>
                     <li>
-                      Select <strong>Install MOUAU Connect</strong>.
+                      Click <strong>Install</strong> — it opens in its own app window and is added to your Start Menu / Applications folder (and desktop if checked).
                     </li>
                   </ol>
                 </>
               )}
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+            <div className="mt-4 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="btn-secondary px-4 py-2 text-xs"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={markInstalled}
                 className="btn-primary px-4 py-2 text-xs"
               >
-                I&apos;ve Installed It
+                Got It
               </button>
             </div>
           </div>
@@ -312,7 +399,7 @@ export function usePwaInstall() {
       bannerDismissed: false,
       dismissBanner: () => {},
       triggerInstall: async () => "guide",
-      markInstalled: () => {},
+      refreshInstallState: async () => {},
       isInstallNotifSeen: () => false,
       markInstallNotifSeen: () => {},
     };
