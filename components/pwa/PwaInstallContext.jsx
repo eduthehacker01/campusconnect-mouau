@@ -14,15 +14,6 @@ const NOTIF_SEEN_PREFIX = "mouau_pwa_notif_seen_v1_";
 
 const PwaInstallContext = createContext(null);
 
-function isIOSDevice() {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  return (
-    /iPad|iPhone|iPod/i.test(ua) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  );
-}
-
 function checkStandaloneInstalled() {
   if (typeof window === "undefined") return false;
   return Boolean(
@@ -35,8 +26,6 @@ export function PwaInstallProvider({ children }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(true);
-  const [isIOS, setIsIOS] = useState(false);
-  const [canShare, setCanShare] = useState(false);
   const [notifSeenVersion, setNotifSeenVersion] = useState(0);
 
   const syncRealInstallState = useCallback(async () => {
@@ -106,9 +95,6 @@ export function PwaInstallProvider({ children }) {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-
-    setIsIOS(isIOSDevice());
-    setCanShare(typeof navigator.share === "function");
 
     try {
       setBannerDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
@@ -235,26 +221,13 @@ export function PwaInstallProvider({ children }) {
       return runPrompt(immediatePrompt);
     }
 
-    if (isIOSDevice() && typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: "MOUAU Connect",
-          text: "MOUAU Connect",
-          url: window.location.origin,
-        });
-        return "shared";
-      } catch {
-        return "dismissed";
-      }
-    }
-
     return "unavailable";
   }, [deferredPrompt, runPrompt]);
 
   const hasNativePrompt = Boolean(
     deferredPrompt || (typeof window !== "undefined" && window.__mouauDeferredPrompt)
   );
-  const canPromptInstall = hasNativePrompt || (isIOS && canShare);
+  const canPromptInstall = hasNativePrompt;
 
   return (
     <PwaInstallContext.Provider
