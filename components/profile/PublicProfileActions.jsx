@@ -107,39 +107,43 @@ export function PublicProfileActions({ person }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <span className="text-xs text-slate-400">
+    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+      <span className="shrink-0 whitespace-nowrap text-xs text-slate-400">
         <strong className="font-semibold tabular-nums text-white">
           {followerCount}
         </strong>{" "}
         {followerCount === 1 ? "follower" : "followers"}
       </span>
-      <button
-        type="button"
-        onClick={handleFollow}
-        disabled={busy}
-        className={isFollowing ? "btn-secondary px-4" : "btn-primary px-5"}
-      >
-        {isFollowing ? (
-          <>
-            <CheckCircleIcon className="h-3.5 w-3.5 text-brand-400" />
-            <span>Following</span>
-          </>
-        ) : (
-          <>
-            <PlusIcon className="h-3.5 w-3.5" />
-            <span>Follow</span>
-          </>
-        )}
-      </button>
-      <button
-        type="button"
-        onClick={handleMessage}
-        className="btn-secondary px-4"
-      >
-        <MessageSquareIcon className="h-3.5 w-3.5 text-brand-400" />
-        <span>Message</span>
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={handleFollow}
+          disabled={busy}
+          className={`${
+            isFollowing ? "btn-secondary" : "btn-primary"
+          } whitespace-nowrap px-3.5 py-2 text-xs sm:px-4 sm:text-sm`}
+        >
+          {isFollowing ? (
+            <>
+              <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+              <span>Following</span>
+            </>
+          ) : (
+            <>
+              <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Follow</span>
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={handleMessage}
+          className="btn-secondary whitespace-nowrap px-3.5 py-2 text-xs sm:px-4 sm:text-sm"
+        >
+          <MessageSquareIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+          <span>Message</span>
+        </button>
+      </div>
     </div>
   );
 }

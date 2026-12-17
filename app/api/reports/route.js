@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getServiceClient } from "@/lib/server/datingPayments";
 import {
@@ -188,14 +189,30 @@ export async function POST(request) {
       .trim();
     const anonClient = getSupabaseServerClient();
     if (token && anonClient) {
-      const { data: uData } = await anonClient.auth.getUser(token);
-      if (uData?.user?.id) {
-        reporterUser = uData.user;
-      }
+      try {
+        const { data: uData } = await anonClient.auth.getUser(token);
+        if (uData?.user?.id) {
+          reporterUser = uData.user;
+        }
+      } catch {}
     }
 
     const service = getServiceClient();
-    const db = service || anonClient;
+    const userScopedClient =
+      !service &&
+      token &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        ? createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+            {
+              global: { headers: { Authorization: `Bearer ${token}` } },
+              auth: { persistSession: false, autoRefreshToken: false },
+            }
+          )
+        : null;
+    const db = service || userScopedClient || anonClient;
     if (!db) {
       return NextResponse.json({ error: "Report storage is currently unavailable." }, { status: 503 });
     }
@@ -215,27 +232,29 @@ export async function POST(request) {
 
     // Duplicate protection: prevent same reporter from inflating qualifying count on same item
     if (service) {
-      let dupQuery = service
-        .from("reports")
-        .select("id")
-        .eq("target_type", targetType)
-        .eq("target_id", targetId)
-        .limit(1);
+      try {
+        let dupQuery = service
+          .from("reports")
+          .select("id")
+          .eq("target_type", targetType)
+          .eq("target_id", targetId)
+          .limit(1);
 
-      dupQuery = reporterUser
-        ? dupQuery.eq("reporter_id", reporterUser.id)
-        : dupQuery.eq("reporter_fingerprint", fingerprint);
+        dupQuery = reporterUser
+          ? dupQuery.eq("reporter_id", reporterUser.id)
+          : dupQuery.eq("reporter_fingerprint", fingerprint);
 
-      const { data: existingDup } = await dupQuery.maybeSingle().catch(() => ({ data: null }));
-      if (existingDup?.id) {
-        return NextResponse.json(
-          {
-            error: "You have already reported this item. Our moderation team is reviewing it.",
-            duplicate: true,
-          },
-          { status: 409 }
-        );
-      }
+        const { data: existingDup } = await dupQuery.maybeSingle();
+        if (existingDup?.id) {
+          return NextResponse.json(
+            {
+              error: "You have already reported this item. Our moderation team is reviewing it.",
+              duplicate: true,
+            },
+            { status: 409 }
+          );
+        }
+      } catch {}
     }
 
     const insertRow = {
@@ -251,24 +270,45 @@ export async function POST(request) {
       status: "pending",
     };
 
-    let insertRes = await db.from("reports").insert(insertRow).select("id").single();
+    const runInsert = async (payload) => {
+      const q = db.from("reports").insert(payload);
+      return service ? q.select("id").maybeSingle() : q;
+    };
+
+    let insertRes = await runInsert(insertRow);
+
+    if (insertRes.error?.code === "23505") {
+      return NextResponse.json(
+        {
+          error: "You have already reported this item. Our moderation team is reviewing it.",
+          duplicate: true,
+        },
+        { status: 409 }
+      );
+    }
 
     // Safe fallback if migration 053 columns/constraints haven't been run yet in remote DB
     if (insertRes.error) {
-      insertRes = await db
-        .from("reports")
-        .insert({
-          reporter_id: reporterUser ? reporterUser.id : null,
-          target_type: targetType,
-          target_id: targetId,
-          target_title: targetTitle || null,
-          reason: reason.slice(0, 120),
-          details: details || null,
-          is_guest_report: !reporterUser,
-          status: "open",
-        })
-        .select("id")
-        .single();
+      insertRes = await runInsert({
+        reporter_id: reporterUser ? reporterUser.id : null,
+        target_type: targetType,
+        target_id: targetId,
+        target_title: targetTitle || null,
+        reason: reason.slice(0, 120),
+        details: details || null,
+        is_guest_report: !reporterUser,
+        status: "open",
+      });
+    }
+
+    if (insertRes.error?.code === "23505") {
+      return NextResponse.json(
+        {
+          error: "You have already reported this item. Our moderation team is reviewing it.",
+          duplicate: true,
+        },
+        { status: 409 }
+      );
     }
 
     if (insertRes.error) {
@@ -280,41 +320,43 @@ export async function POST(request) {
 
     // Create admin alert & evaluate 10-report threshold when service role is available
     if (service) {
-      await createAdminNotification(service, {
-        targetRole: null,
-        type: "new_report",
-        severity: "info",
-        title: `New ${targetType.replace(/_/g, " ")} report: ${reason.slice(0, 60)}`,
-        body: targetTitle ? `Target: ${targetTitle}` : `Target ID: ${targetId}`,
-        href: "/admin-portal/reports",
-      });
+      try {
+        await createAdminNotification(service, {
+          targetRole: null,
+          type: "new_report",
+          severity: "info",
+          title: `New ${targetType.replace(/_/g, " ")} report: ${reason.slice(0, 60)}`,
+          body: targetTitle ? `Target: ${targetTitle}` : `Target ID: ${targetId}`,
+          href: "/admin-portal/reports",
+        });
 
-      if (reportedUserId) {
-        const settings = await getPlatformSettings(service);
-        const bucketMap = await computeQualifyingReportMap(service);
-        const count = bucketMap.get(reportedUserId)?.qualifyingCount || 0;
-        const severityInfo = classifyReportSeverity(count, settings);
+        if (reportedUserId) {
+          const settings = await getPlatformSettings(service);
+          const bucketMap = await computeQualifyingReportMap(service);
+          const count = bucketMap.get(reportedUserId)?.qualifyingCount || 0;
+          const severityInfo = classifyReportSeverity(count, settings);
 
-        if (count >= settings.critical_report_threshold) {
-          await createAdminNotification(service, {
-            targetRole: null,
-            type: "critical_report_threshold",
-            severity: "critical",
-            title: `CRITICAL: Account reached ${count} qualifying reports`,
-            body: `User ${reportedUserId} triggered the ${settings.critical_report_threshold}-report critical threshold (${severityInfo.label}). Human moderator review required — no automatic ban applied.`,
-            href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
-          });
-        } else if (count >= settings.high_priority_report_threshold) {
-          await createAdminNotification(service, {
-            targetRole: "moderator",
-            type: "high_priority_report_threshold",
-            severity: "warning",
-            title: `High-priority user alert: ${count} qualifying reports`,
-            body: `User ${reportedUserId} has ${count} qualifying reports awaiting review.`,
-            href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
-          });
+          if (count >= settings.critical_report_threshold) {
+            await createAdminNotification(service, {
+              targetRole: null,
+              type: "critical_report_threshold",
+              severity: "critical",
+              title: `CRITICAL: Account reached ${count} qualifying reports`,
+              body: `User ${reportedUserId} triggered the ${settings.critical_report_threshold}-report critical threshold (${severityInfo.label}). Human moderator review required — no automatic ban applied.`,
+              href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
+            });
+          } else if (count >= settings.high_priority_report_threshold) {
+            await createAdminNotification(service, {
+              targetRole: "moderator",
+              type: "high_priority_report_threshold",
+              severity: "warning",
+              title: `High-priority user alert: ${count} qualifying reports`,
+              body: `User ${reportedUserId} has ${count} qualifying reports awaiting review.`,
+              href: `/admin-portal/reports?reportedUserId=${reportedUserId}`,
+            });
+          }
         }
-      }
+      } catch {}
     }
 
     return NextResponse.json(

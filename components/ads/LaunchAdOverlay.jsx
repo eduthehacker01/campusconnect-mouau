@@ -56,7 +56,7 @@ function isUserBusyInFlow() {
 export function LaunchAdOverlay() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, sessionChecked, requireAuth } = useAuthGate();
+  const { user, isAuthenticated, sessionChecked, openAuthPrompt } = useAuthGate();
   const [ad, setAd] = useState(null);
   const [countdown, setCountdown] = useState(5);
   const [open, setOpen] = useState(false);
@@ -149,14 +149,17 @@ export function LaunchAdOverlay() {
   const handleMessageAdvertiser = () => {
     if (!chatHref) return;
     trackAdMetric(ad.id, "click", "launch");
-    requireAuth({
-      actionLabel: `contact ${ad.advertiser_name || "this advertiser"}`,
-      nextUrl: chatHref,
-      onAuthed: () => {
-        setOpen(false);
-        router.push(chatHref);
-      },
-    });
+    setOpen(false);
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        title: `Message ${ad.advertiser_name || "Advertiser"}`,
+        message:
+          "Create a free MOUAU Connect account or log in to message this advertiser directly.",
+        nextUrl: chatHref,
+      });
+      return;
+    }
+    router.push(chatHref);
   };
 
   return (
@@ -324,6 +327,7 @@ export function LaunchAdOverlay() {
               targetType="advertisement"
               targetId={ad.id}
               targetTitle={ad.title}
+              reportedUserId={ad.advertiser_id || null}
               dialogTitle="Report Advertisement"
               label="Report Ad"
               reasons={AD_REPORT_REASONS}

@@ -20,7 +20,7 @@ function resolveAdHref(ad) {
 
 export function SponsoredAdCard({ ad, placement = "homepage", preview = false }) {
   const router = useRouter();
-  const { requireAuth } = useAuthGate();
+  const { isAuthenticated, openAuthPrompt } = useAuthGate();
   const cardRef = useRef(null);
   const trackedRef = useRef(false);
 
@@ -59,11 +59,16 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
   const handleMessageClick = () => {
     if (!chatHref) return;
     trackAdMetric(ad.id, "click", placement);
-    requireAuth({
-      actionLabel: `contact ${ad.advertiser_name || "this advertiser"}`,
-      nextUrl: chatHref,
-      onAuthed: () => router.push(chatHref),
-    });
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        title: `Message ${ad.advertiser_name || "Advertiser"}`,
+        message:
+          "Create a free MOUAU Connect account or log in to message this advertiser directly.",
+        nextUrl: chatHref,
+      });
+      return;
+    }
+    router.push(chatHref);
   };
 
   return (
@@ -191,6 +196,7 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
             targetType="advertisement"
             targetId={ad.id}
             targetTitle={ad.title}
+            reportedUserId={ad.advertiser_id || null}
             dialogTitle="Report Advertisement"
             label="Report Ad"
             reasons={AD_REPORT_REASONS}
