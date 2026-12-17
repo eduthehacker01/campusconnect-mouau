@@ -123,7 +123,7 @@ export function SignupForm() {
       type: "signup",
       email: form.email.trim().toLowerCase(),
       options: {
-        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        emailRedirectTo: `${origin}/auth/callback?type=signup&next=${encodeURIComponent(safeNext)}`,
       },
     });
     setResending(false);
@@ -204,7 +204,7 @@ export function SignupForm() {
       email,
       password: form.password,
       options: {
-        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        emailRedirectTo: `${origin}/auth/callback?type=signup&next=${encodeURIComponent(safeNext)}`,
         data: {
           full_name: fullName,
           username: usernameCheck.value,
@@ -258,6 +258,8 @@ export function SignupForm() {
   };
 
   if (verificationSent) {
+    const cleanEmail = form.email.trim().toLowerCase();
+    const isGmail = cleanEmail.endsWith("@gmail.com");
     return (
       <div className="space-y-5 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/35 bg-brand-600/15 text-brand-400">
@@ -265,12 +267,12 @@ export function SignupForm() {
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-tight text-white">
-            Check Your Email
+            Verify Your Email
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            We sent a link to{" "}
-            <strong className="text-white">{form.email.trim().toLowerCase()}</strong>.
-            Tap it to open your account.
+            We sent a verification link to{" "}
+            <strong className="text-white">{cleanEmail}</strong>.
+            Open your inbox (or Spam folder) and tap the link to verify your account.
           </p>
         </div>
         {error && (
@@ -279,6 +281,16 @@ export function SignupForm() {
           </p>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
+          {isGmail && (
+            <a
+              href="https://mail.google.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary flex-1"
+            >
+              Open Gmail
+            </a>
+          )}
           <button
             type="button"
             onClick={handleResendVerification}
@@ -287,7 +299,7 @@ export function SignupForm() {
           >
             {resending ? "Resending…" : "Resend Link"}
           </button>
-          <Link href="/login" className="btn-primary flex-1">
+          <Link href="/login" className={isGmail ? "btn-secondary flex-1" : "btn-primary flex-1"}>
             Go to Log In
           </Link>
         </div>

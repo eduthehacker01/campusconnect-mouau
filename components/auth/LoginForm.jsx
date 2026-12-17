@@ -7,7 +7,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
 import { INPUT_CLASS } from "@/lib/utils/format";
-import { AlertIcon, ArrowRightIcon } from "@/components/ui/Icons";
+import { AlertIcon, ArrowRightIcon, CheckCircleIcon } from "@/components/ui/Icons";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 
 export function LoginForm() {
@@ -17,6 +17,7 @@ export function LoginForm() {
 
   const rawNext = searchParams.get("next");
   const safeNext = sanitizeNextUrl(rawNext, "/dashboard");
+  const justVerified = searchParams.get("verified") === "1";
 
   const [emailInput, setEmailInput] = useState("");
   const [password, setPassword] = useState("");
@@ -37,7 +38,7 @@ export function LoginForm() {
       type: "signup",
       email: cleanEmail,
       options: {
-        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        emailRedirectTo: `${origin}/auth/callback?type=signup&next=${encodeURIComponent(safeNext)}`,
       },
     });
     setResending(false);
@@ -102,6 +103,16 @@ export function LoginForm() {
       <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
         Sign in with your email to access MOUAU Connect.
       </p>
+
+      {justVerified && (
+        <div
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-lg border border-brand-500/35 bg-brand-600/15 px-3.5 py-2.5 text-xs font-medium text-brand-300"
+        >
+          <CheckCircleIcon className="h-4 w-4 shrink-0" />
+          <span>Account verified! Log in below to continue.</span>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
         <div>

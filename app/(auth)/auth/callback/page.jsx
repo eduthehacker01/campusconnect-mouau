@@ -51,9 +51,13 @@ async function ensureProfileForOAuthUser(supabase, user) {
       full_name: existing?.full_name || fullName,
       email: user.email || null,
       username: chosen,
-      role: "MOUAU Student",
-      account_category: "MOUAU Student",
-      campus_location: "MOUAU Campus (Umudike)",
+      role: meta.role || meta.account_category || "MOUAU Student",
+      account_category: meta.account_category || meta.role || "MOUAU Student",
+      campus_location: meta.campus_location || "MOUAU Campus (Umudike)",
+      college: meta.college || meta.faculty || null,
+      faculty: meta.faculty || meta.college || null,
+      department: meta.department || null,
+      level: meta.level || null,
       avatar_url: avatarUrl,
       is_public: true,
     },
@@ -65,7 +69,10 @@ export default function AuthCallbackPage() {
   const router = useRouter();
   const { refreshProfile, showToast } = useAuthGate();
   const [status, setStatus] = useState("verifying"); // verifying | success | error
-  const [message, setMessage] = useState("Signing you in to MOUAU Connect…");
+  const [isEmailVerification, setIsEmailVerification] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
+  const [nextPath, setNextPath] = useState("/dashboard");
+  const [message, setMessage] = useState("Verifying your account…");
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -79,20 +86,50 @@ export default function AuthCallbackPage() {
     const finish = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(
+          window.location.hash.startsWith("#") ? window.location.hash.slice(1) : ""
+        );
         const code = params.get("code");
-        const errorDesc = params.get("error_description") || params.get("error");
+        const tokenHash = params.get("token_hash");
+        const flowType = params.get("type") || hashParams.get("type") || "";
+        const errorDesc =
+          params.get("error_description") ||
+          params.get("error") ||
+          hashParams.get("error_description") ||
+          hashParams.get("error");
         let storedNext = null;
         try {
           storedNext = window.sessionStorage.getItem("mouau_oauth_next");
           window.sessionStorage.removeItem("mouau_oauth_next");
         } catch {}
         const safeNext = sanitizeNextUrl(params.get("next") || storedNext, "/dashboard");
+        if (mounted) setNextPath(safeNext);
+
+        const emailVerifyFlow =
+          flowType === "signup" || flowType === "email" || Boolean(tokenHash);
+        if (mounted && emailVerifyFlow) {
+          setIsEmailVerification(true);
+        }
 
         if (errorDesc) {
           if (!mounted) return;
           setStatus("error");
           setMessage(decodeURIComponent(errorDesc));
           return;
+        }
+
+        // Handle Supabase email OTP / token_hash verification links directly
+        if (tokenHash && flowType) {
+          const { error: otpErr } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: flowType,
+          });
+          if (otpErr) {
+            if (!mounted) return;
+            setStatus("error");
+            setMessage(otpErr.message || "Verification link is invalid or expired.");
+            return;
+          }
         }
 
         // detectSessionInUrl: true may already exchange the PKCE code on init;
@@ -105,8 +142,20 @@ export default function AuthCallbackPage() {
           data = recheck.data;
           if (exchangeErr && !data?.session) {
             if (!mounted) return;
+            // On mobile, tapping the Gmail link often opens an in-app browser without
+            // the original PKCE code_verifier, even though Supabase already verified the email.
+            if (
+              emailVerifyFlow &&
+              /code verifier|pkce|non-empty/i.test(exchangeErr.message || "")
+            ) {
+              setHasSession(false);
+              setStatus("success");
+              setMessage("Your email has been verified! You can now log in to your account.");
+              showToast("Account verified!");
+              return;
+            }
             setStatus("error");
-            setMessage(exchangeErr.message || "Sign-in link is invalid or expired.");
+            setMessage(exchangeErr.message || "Verification link is invalid or expired.");
             return;
           }
         }
@@ -116,18 +165,28 @@ export default function AuthCallbackPage() {
         if (data?.session?.user) {
           await ensureProfileForOAuthUser(supabase, data.session.user);
           await refreshProfile();
+          setHasSession(true);
           setStatus("success");
-          setMessage("You're signed in! Taking you in now…");
-          showToast("Welcome to MOUAU Connect!");
-          setTimeout(() => router.replace(safeNext), 350);
+          if (emailVerifyFlow) {
+            setMessage("Your account is verified and ready! Taking you to your dashboard…");
+            showToast("Account verified! Welcome to MOUAU Connect.");
+            setTimeout(() => router.replace(safeNext), 1800);
+          } else {
+            setMessage("You're signed in! Taking you in now…");
+            showToast("Welcome to MOUAU Connect!");
+            setTimeout(() => router.replace(safeNext), 400);
+          }
         } else {
+          setHasSession(false);
           setStatus("success");
-          setMessage("Verified. You can now log in to your account.");
+          setIsEmailVerification(true);
+          setMessage("Your email has been verified! You can now log in to your account.");
+          showToast("Account verified!");
         }
       } catch (err) {
         if (!mounted) return;
         setStatus("error");
-        setMessage(err?.message || "Something went wrong while signing you in.");
+        setMessage(err?.message || "Something went wrong while verifying your account.");
       }
     };
 
@@ -142,22 +201,32 @@ export default function AuthCallbackPage() {
       {status === "verifying" && (
         <>
           <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-          <h1 className="text-lg font-bold text-white">Signing You In…</h1>
+          <h1 className="text-lg font-bold text-white">
+            {isEmailVerification ? "Verifying Your Account…" : "Signing You In…"}
+          </h1>
           <p className="text-xs text-slate-400">{message}</p>
         </>
       )}
 
       {status === "success" && (
         <>
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-brand-500/35 bg-brand-600/15 text-brand-400">
-            <CheckCircleIcon className="h-6 w-6" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-brand-500/40 bg-brand-600/15 text-brand-400">
+            <CheckCircleIcon className="h-7 w-7" />
           </div>
-          <h1 className="text-lg font-bold text-white">Welcome to MOUAU Connect</h1>
-          <p className="text-xs text-slate-300">{message}</p>
-          <div className="pt-2">
-            <Link href="/dashboard" className="btn-primary">
-              Continue to Dashboard
-            </Link>
+          <h1 className="text-xl font-bold text-white">
+            {isEmailVerification ? "Account Verified!" : "Welcome to MOUAU Connect"}
+          </h1>
+          <p className="text-xs leading-relaxed text-slate-300">{message}</p>
+          <div className="flex justify-center gap-2 pt-2">
+            {hasSession ? (
+              <Link href={nextPath} className="btn-primary px-6">
+                Continue to Dashboard
+              </Link>
+            ) : (
+              <Link href="/login?verified=1" className="btn-primary px-6">
+                Log In Now
+              </Link>
+            )}
           </div>
         </>
       )}
@@ -167,7 +236,9 @@ export default function AuthCallbackPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400">
             <AlertIcon className="h-6 w-6" />
           </div>
-          <h1 className="text-lg font-bold text-white">Sign-In Failed</h1>
+          <h1 className="text-lg font-bold text-white">
+            {isEmailVerification ? "Verification Failed" : "Sign-In Failed"}
+          </h1>
           <p className="text-xs text-slate-400">{message}</p>
           <div className="flex justify-center gap-2 pt-2">
             <Link href="/login" className="btn-primary">
