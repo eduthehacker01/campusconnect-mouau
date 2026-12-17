@@ -5,16 +5,16 @@ import { CloseIcon } from "@/components/ui/Icons";
 import { usePwaInstall } from "@/components/pwa/PwaInstallContext";
 
 export function PwaInstallPrompt() {
-  const { isInstalled, bannerDismissed, dismissBanner, triggerInstall } =
+  const { isInstalled, canPromptInstall, bannerDismissed, dismissBanner, triggerInstall } =
     usePwaInstall();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 900);
+    const timer = setTimeout(() => setReady(true), 700);
     return () => clearTimeout(timer);
   }, []);
 
-  if (!ready || isInstalled || bannerDismissed) return null;
+  if (!ready || isInstalled || bannerDismissed || !canPromptInstall) return null;
 
   return (
     <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-[60] mx-auto max-w-sm sm:left-auto sm:right-5 md:bottom-5">
