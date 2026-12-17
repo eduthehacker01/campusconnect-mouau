@@ -22,6 +22,7 @@ import { ArrowRightIcon, CloseIcon, MapPinIcon, MessageSquareIcon } from "@/comp
 const AD_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes between ads
 const STALE_DUE_THRESHOLD_MS = 60 * 60 * 1000; // Re-arm 20m window on fresh return > 1h later
 const SCHEDULE_STORAGE_PREFIX = "mouau_launch_ad_schedule_v2";
+const JUST_PUBLISHED_AD_KEY = "mouau_just_published_ad_v1";
 
 const EXCLUDED_PATH_PREFIXES = [
   "/login",
@@ -134,11 +135,16 @@ export function LaunchAdOverlay() {
     const onChatState = () => {
       setScheduleTick((t) => t + 1);
     };
+    const onAdPublished = () => {
+      setScheduleTick((t) => t + 1);
+    };
     document.addEventListener("submit", onSubmit, true);
     window.addEventListener("mouau-chat-state-change", onChatState);
+    window.addEventListener("mouau-ad-published", onAdPublished);
     return () => {
       document.removeEventListener("submit", onSubmit, true);
       window.removeEventListener("mouau-chat-state-change", onChatState);
+      window.removeEventListener("mouau-ad-published", onAdPublished);
     };
   }, []);
 
@@ -185,6 +191,54 @@ export function LaunchAdOverlay() {
     const userId = user?.id || null;
     const schedule = readSchedule(userId);
     const now = Date.now();
+
+    // Check if an advert was just published live so it appears immediately once,
+    // then starts the 20-minute rotation cycle alongside all other adverts.
+    let justPublished = null;
+    try {
+      const rawJust = window.localStorage.getItem(JUST_PUBLISHED_AD_KEY);
+      if (rawJust) {
+        const parsed = JSON.parse(rawJust);
+        const pubAge = now - Number(parsed?.publishedAt || 0);
+        const camp = parsed?.campaign;
+        const supportsLaunch =
+          camp &&
+          (camp.format === "fullscreen" ||
+            (Array.isArray(camp.placements) && camp.placements.includes("launch")));
+        const startsAtMs = camp?.starts_at ? new Date(camp.starts_at).getTime() : 0;
+        const isStarted = !Number.isFinite(startsAtMs) || startsAtMs <= now + 5000;
+        if (camp?.id && pubAge < 15 * 60 * 1000 && supportsLaunch && isStarted) {
+          justPublished = camp;
+        } else if (pubAge >= 15 * 60 * 1000 || !supportsLaunch) {
+          window.localStorage.removeItem(JUST_PUBLISHED_AD_KEY);
+        }
+      }
+    } catch {}
+
+    if (justPublished) {
+      checkingRef.current = true;
+      try {
+        window.localStorage.removeItem(JUST_PUBLISHED_AD_KEY);
+        const settings = await fetchAdSettingsClient();
+        if (!settings.fullscreen_enabled) return;
+
+        writeSchedule(userId, {
+          nextDueAt: Date.now() + AD_INTERVAL_MS,
+          lastAdId: justPublished.id,
+          nextIndex: schedule?.nextIndex || 0,
+        });
+
+        setAd(justPublished);
+        setCountdown(settings.launch_countdown_seconds || 5);
+        setOpen(true);
+
+        await recordLaunchAdShown(userId, justPublished.id);
+        trackAdMetric(justPublished.id, "impression", "launch");
+      } finally {
+        checkingRef.current = false;
+      }
+      return;
+    }
 
     if (!schedule || !Number.isFinite(schedule.nextDueAt) || now < schedule.nextDueAt) {
       return;

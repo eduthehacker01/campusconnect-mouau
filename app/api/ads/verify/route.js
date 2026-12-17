@@ -39,7 +39,17 @@ export async function POST(request) {
     return NextResponse.json({ error: result.error }, { status: 402 });
   }
 
-  for (const path of ["/", "/marketplace", "/food-and-businesses", "/services", "/events"]) {
+  for (const path of [
+    "/",
+    "/marketplace",
+    "/food-and-businesses",
+    "/services",
+    "/events",
+    "/people",
+    "/communities",
+    "/accommodation",
+    "/opportunities",
+  ]) {
     try {
       revalidatePath(path);
     } catch {}
