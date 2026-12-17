@@ -121,9 +121,8 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
     }
   };
 
-  const showInstallItem = Boolean(isInstalled || canPromptInstall);
   const installNotifUnread = Boolean(
-    user?.id && canPromptInstall && !isInstalled && !isInstallNotifSeen(user.id)
+    user?.id && !isInstalled && !isInstallNotifSeen(user.id)
   );
   const totalUnread = unreadCount + (installNotifUnread ? 1 : 0);
 
@@ -227,58 +226,50 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
             )}
 
             <div className="mt-1.5 max-h-[min(60vh,18rem)] space-y-1 overflow-y-auto">
-              {/* Persistent App Install Notification (only shown when native prompt/share is ready or already installed) */}
-              {showInstallItem && (
-                <button
-                  type="button"
-                  onClick={handleInstallNotifClick}
-                  className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                    isInstalled
-                      ? "text-slate-400 hover:bg-white/[0.04]"
-                      : installNotifUnread
-                      ? "bg-brand-600/10 text-white hover:bg-brand-600/20"
-                      : "text-slate-200 hover:bg-white/[0.06]"
-                  }`}
-                >
-                  <img
-                    src="/icons/icon-192.png"
-                    alt=""
-                    className="mt-0.5 h-6 w-6 shrink-0 rounded-md border border-white/10 object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold leading-snug">
-                        {isInstalled ? "MOUAU Connect Installed" : "Install MOUAU Connect"}
-                      </p>
-                      {isInstalled ? (
-                        <span className="shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
-                          Installed ✓
-                        </span>
-                      ) : (
-                        <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                          Install
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      {isInstalled
-                        ? "MOUAU Connect is installed on this device."
-                        : "Tap to install MOUAU Connect on your device."}
+              {/* Persistent App Install Notification */}
+              <button
+                type="button"
+                onClick={handleInstallNotifClick}
+                className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                  isInstalled
+                    ? "text-slate-400 hover:bg-white/[0.04]"
+                    : installNotifUnread
+                    ? "bg-brand-600/10 text-white hover:bg-brand-600/20"
+                    : "text-slate-200 hover:bg-white/[0.06]"
+                }`}
+              >
+                <img
+                  src="/icons/icon-192.png"
+                  alt=""
+                  className="mt-0.5 h-6 w-6 shrink-0 rounded-md border border-white/10 object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold leading-snug">
+                      {isInstalled ? "MOUAU Connect Installed" : "Install MOUAU Connect"}
                     </p>
+                    {isInstalled ? (
+                      <span className="shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                        Installed ✓
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        Install
+                      </span>
+                    )}
                   </div>
-                  {installNotifUnread && !isInstalled && (
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
-                  )}
-                </button>
-              )}
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {isInstalled
+                      ? "MOUAU Connect is installed on this device."
+                      : "Tap to install MOUAU Connect on your phone or device."}
+                  </p>
+                </div>
+                {installNotifUnread && !isInstalled && (
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
+                )}
+              </button>
 
-              {!showInstallItem && items.length === 0 ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-400">
-                  You&apos;re all caught up. New messages, replies, and followers
-                  will appear here.
-                </p>
-              ) : (
-                items.map((item) => (
+              {items.map((item) => (
                   <Link
                     key={item.id}
                     href={item.href || "/dashboard"}
@@ -307,8 +298,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
                     )}
                   </Link>
-                ))
-              )}
+                ))}
             </div>
           </div>
         </>
