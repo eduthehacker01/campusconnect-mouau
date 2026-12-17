@@ -54,7 +54,7 @@ export async function POST(request) {
   const action = String(body.action || "").trim();
   const tableName =
     body.table === "dating_messages" ? "dating_messages" : "direct_messages";
-  if (!messageId || !["edit", "delete_everyone"].includes(action)) {
+  if (!messageId || !["edit", "delete_everyone", "react"].includes(action)) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
@@ -66,6 +66,78 @@ export async function POST(request) {
 
   if (fetchErr || !existing) {
     return NextResponse.json({ error: "Message not found." }, { status: 404 });
+  }
+
+  if (action === "react") {
+    let authorized = existing.sender_id === caller.id;
+    if (!authorized && tableName === "direct_messages") {
+      if (existing.recipient_id === caller.id) {
+        authorized = true;
+      } else if (!existing.recipient_id && existing.recipient_username) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", caller.id)
+          .maybeSingle();
+        if (
+          prof?.username &&
+          prof.username.toLowerCase() === existing.recipient_username.toLowerCase()
+        ) {
+          authorized = true;
+        }
+      }
+    } else if (!authorized && tableName === "dating_messages" && existing.match_id) {
+      const { data: matchRow } = await supabase
+        .from("dating_matches")
+        .select("user_a_id, user_b_id")
+        .eq("id", existing.match_id)
+        .maybeSingle();
+      if (matchRow && (matchRow.user_a_id === caller.id || matchRow.user_b_id === caller.id)) {
+        authorized = true;
+      }
+    }
+
+    if (!authorized) {
+      return NextResponse.json(
+        { error: "You are not part of this conversation." },
+        { status: 403 }
+      );
+    }
+
+    const cleanEmoji =
+      typeof body.emoji === "string" ? body.emoji.trim().slice(0, 16) : "";
+    const curReactions =
+      existing.reactions && typeof existing.reactions === "object" && !Array.isArray(existing.reactions)
+        ? { ...existing.reactions }
+        : {};
+    if (!cleanEmoji || curReactions[caller.id] === cleanEmoji) {
+      delete curReactions[caller.id];
+    } else {
+      curReactions[caller.id] = cleanEmoji;
+    }
+
+    const { data, error } = await supabase
+      .from(tableName)
+      .update({ reactions: curReactions })
+      .eq("id", messageId)
+      .select()
+      .maybeSingle();
+
+    if (error && /reactions/i.test(error.message || "")) {
+      return NextResponse.json({
+        ok: true,
+        persisted: "local",
+        needsMigration: true,
+        reactions: curReactions,
+      });
+    }
+    if (error || !data) {
+      return NextResponse.json(
+        { error: error?.message || "Could not update reaction." },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ ok: true, message: data, reactions: curReactions });
   }
 
   if (existing.sender_id !== caller.id) {

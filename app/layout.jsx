@@ -4,9 +4,10 @@ import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
 import { PresenceProvider } from "@/components/auth/PresenceProvider";
 import { AuthPromptModal } from "@/components/auth/AuthPromptModal";
 import { CallProvider } from "@/components/calls/CallProvider";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { PwaInstallProvider } from "@/components/pwa/PwaInstallContext";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { LaunchAdOverlay } from "@/components/ads/LaunchAdOverlay";
-import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -84,16 +85,18 @@ export default function RootLayout({ children }) {
           className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(29,157,33,0.14),transparent)]"
         />
         <ThemeProvider>
-          <AuthGateProvider>
-            <PresenceProvider>
-              <CallProvider>
-                {children}
-                <AuthPromptModal />
-                <PwaInstallPrompt />
-                <LaunchAdOverlay />
-              </CallProvider>
-            </PresenceProvider>
-          </AuthGateProvider>
+          <PwaInstallProvider>
+            <AuthGateProvider>
+              <PresenceProvider>
+                <CallProvider>
+                  {children}
+                  <AuthPromptModal />
+                  <PwaInstallPrompt />
+                  <LaunchAdOverlay />
+                </CallProvider>
+              </PresenceProvider>
+            </AuthGateProvider>
+          </PwaInstallProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { usePwaInstall } from "@/components/pwa/PwaInstallContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   fetchNotifications,
@@ -21,6 +22,12 @@ import {
 export function NotificationBell({ channelSuffix = "default" } = {}) {
   const pathname = usePathname();
   const { user, isAuthenticated } = useAuthGate();
+  const {
+    isInstalled,
+    triggerInstall,
+    isInstallNotifSeen,
+    markInstallNotifSeen,
+  } = usePwaInstall();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -112,8 +119,20 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
     }
   };
 
+  const installNotifUnread = Boolean(user?.id && !isInstalled && !isInstallNotifSeen(user.id));
+  const totalUnread = unreadCount + (installNotifUnread ? 1 : 0);
+
+  const handleInstallNotifClick = async () => {
+    if (user?.id) markInstallNotifSeen(user.id);
+    setOpen(false);
+    if (!isInstalled) {
+      await triggerInstall();
+    }
+  };
+
   const handleMarkAll = async () => {
     if (!user?.id) return;
+    markInstallNotifSeen(user.id);
     await markAllNotificationsRead(user.id);
     setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
     setUnreadCount(0);
@@ -134,9 +153,9 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
         className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
       >
         <BellIcon className="h-4 w-4" />
-        {unreadCount > 0 && (
+        {totalUnread > 0 && (
           <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white ring-2 ring-forest-950">
-            {unreadCount > 9 ? "9+" : unreadCount}
+            {totalUnread > 9 ? "9+" : totalUnread}
           </span>
         )}
       </button>
@@ -162,7 +181,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
                 Notifications
               </span>
               <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
+                {totalUnread > 0 && (
                   <button
                     type="button"
                     onClick={handleMarkAll}
@@ -200,13 +219,50 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
             )}
 
             <div className="mt-1.5 max-h-[min(60vh,18rem)] space-y-1 overflow-y-auto">
-              {items.length === 0 ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-400">
-                  You&apos;re all caught up. New messages, replies, and followers
-                  will appear here.
-                </p>
-              ) : (
-                items.map((item) => (
+              {/* Persistent App Install Notification */}
+              <button
+                type="button"
+                onClick={handleInstallNotifClick}
+                className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                  isInstalled
+                    ? "text-slate-400 hover:bg-white/[0.04]"
+                    : installNotifUnread
+                    ? "bg-brand-600/10 text-white hover:bg-brand-600/20"
+                    : "text-slate-200 hover:bg-white/[0.06]"
+                }`}
+              >
+                <img
+                  src="/icons/icon-192.png"
+                  alt=""
+                  className="mt-0.5 h-6 w-6 shrink-0 rounded-md border border-white/10 object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold leading-snug">
+                      {isInstalled ? "MOUAU Connect Installed" : "Install MOUAU Connect"}
+                    </p>
+                    {isInstalled ? (
+                      <span className="shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                        Installed ✓
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        Install
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {isInstalled
+                      ? "MOUAU Connect is installed on this device."
+                      : "Tap to install MOUAU Connect on your phone or device."}
+                  </p>
+                </div>
+                {installNotifUnread && !isInstalled && (
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
+                )}
+              </button>
+
+              {items.map((item) => (
                   <Link
                     key={item.id}
                     href={item.href || "/dashboard"}
@@ -235,8 +291,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
                     )}
                   </Link>
-                ))
-              )}
+                ))}
             </div>
           </div>
         </>

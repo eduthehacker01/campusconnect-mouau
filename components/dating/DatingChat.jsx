@@ -32,6 +32,8 @@ import {
 } from "@/lib/data/datingClient";
 import { initials } from "@/lib/utils/format";
 import { useMobileChatViewport } from "@/lib/hooks/useMobileChatViewport";
+import { reactToMessage } from "@/lib/data/socialClient";
+import { applyReactionToggle, normalizeReactionsMap } from "@/components/chat/MessageReactionBar";
 import { MessageSquareIcon } from "@/components/ui/Icons";
 
 const DELETED_TEXT = "🚫 This message was deleted";
@@ -180,7 +182,17 @@ export function DatingChat({
     const load = async () => {
       const rows = await fetchDatingMessages(userId, peer.user_id);
       if (!active) return;
-      setMessages(rows);
+      let cachedMap = {};
+      try {
+        cachedMap = JSON.parse(window.localStorage.getItem(`mouau_dating_reactions_${userId}`) || "{}");
+      } catch {}
+      setMessages(
+        rows.map((m) =>
+          cachedMap[m.id] && (!m.reactions || Object.keys(m.reactions).length === 0)
+            ? { ...m, reactions: cachedMap[m.id] }
+            : m
+        )
+      );
       setLoading(false);
       await markDatingMessagesRead(userId, peer.user_id);
       onMessagesRead?.();
@@ -596,6 +608,60 @@ export function DatingChat({
     showToast?.("Message deleted for everyone");
   };
 
+  const handleToggleReaction = async (msg, emoji) => {
+    if (!userId || !msg?.id || msg._optimistic) return;
+    const prevReactions = normalizeReactionsMap(msg.reactions);
+    const optimisticReactions = applyReactionToggle(prevReactions, userId, emoji);
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id ? { ...m, reactions: optimisticReactions } : m
+      )
+    );
+    try {
+      const key = `mouau_dating_reactions_${userId}`;
+      const cur = JSON.parse(window.localStorage.getItem(key) || "{}");
+      cur[msg.id] = optimisticReactions;
+      window.localStorage.setItem(key, JSON.stringify(cur));
+    } catch {}
+
+    if (typingChannelRef.current && peer?.user_id) {
+      typingChannelRef.current.send({
+        type: "broadcast",
+        event: "reaction",
+        payload: {
+          messageId: msg.id,
+          reactions: optimisticReactions,
+          from: userId,
+          to: peer.user_id,
+        },
+      });
+    }
+
+    const { reactions: saved, error } = await reactToMessage({
+      messageId: msg.id,
+      userId,
+      emoji,
+      currentReactions: prevReactions,
+      table: "dating_messages",
+    });
+
+    if (error) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, reactions: prevReactions } : m))
+      );
+      showToast?.(error);
+      return;
+    }
+
+    if (saved) {
+      const cleanSaved = normalizeReactionsMap(saved);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, reactions: cleanSaved } : m))
+      );
+    }
+  };
+
   const handleDeleteForMe = async (msg) => {
     setOpenMenuId(null);
     const isMe = msg.sender_id === userId;
@@ -781,6 +847,21 @@ export function DatingChat({
       }
     });
 
+    channel.on("broadcast", { event: "reaction" }, ({ payload }) => {
+      const msgId = payload?.messageId;
+      if (!msgId || payload?.from !== peer.user_id || payload?.to !== userId) return;
+      const nextMap = normalizeReactionsMap(payload?.reactions);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, reactions: nextMap } : m))
+      );
+      try {
+        const key = `mouau_dating_reactions_${userId}`;
+        const cur = JSON.parse(window.localStorage.getItem(key) || "{}");
+        cur[msgId] = nextMap;
+        window.localStorage.setItem(key, JSON.stringify(cur));
+      } catch {}
+    });
+
     channel.subscribe();
     return () => {
       typingChannelRef.current = null;
@@ -937,6 +1018,7 @@ export function DatingChat({
         handleStartEdit={handleStartEdit}
         handleDeleteForEveryone={handleDeleteForEveryone}
         handleDeleteForMe={handleDeleteForMe}
+        handleToggleReaction={handleToggleReaction}
         peerTyping={peerTyping}
         endRef={endRef}
         showScrollDown={showScrollDown}

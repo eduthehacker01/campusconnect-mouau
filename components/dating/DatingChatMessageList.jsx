@@ -1,9 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   MessageAttachment,
   isPlaceholderBody,
 } from "@/components/chat/MessageAttachment";
+import {
+  MessageReactionChips,
+  ReactionPickerPill,
+  normalizeReactionsMap,
+} from "@/components/chat/MessageReactionBar";
 import { EyeIcon, EyeOffIcon, HeartIcon } from "@/components/ui/Icons";
 
 const EDIT_WINDOW_MS = 10 * 60 * 1000;
@@ -68,11 +74,24 @@ export function DatingChatMessageList({
   handleStartEdit,
   handleDeleteForEveryone,
   handleDeleteForMe,
+  handleToggleReaction,
   peerTyping,
   endRef,
   showScrollDown,
   setShowScrollDown,
 }) {
+  const [reactPickerMsgId, setReactPickerMsgId] = useState(null);
+
+  useEffect(() => {
+    if (!reactPickerMsgId) return;
+    const close = () => setReactPickerMsgId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [reactPickerMsgId]);
+
+  useEffect(() => {
+    if (openMenuId) setReactPickerMsgId(null);
+  }, [openMenuId]);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -121,6 +140,9 @@ export function DatingChatMessageList({
               isMe && !isDeleted && !msg._optimistic && isWithinEditWindow(msg.created_at);
             const canReply = !isDeleted && !msg._optimistic;
             const menuOpen = openMenuId === msg.id;
+            const reactOpen = reactPickerMsgId === msg.id;
+            const reactionsMap = normalizeReactionsMap(msg.reactions);
+            const myReaction = userId ? reactionsMap[userId] || "" : "";
             const menuPosClass = idx < 2 ? "top-8" : "bottom-8";
             const swipeOffset = swipeState.id === msg.id ? swipeState.offset : 0;
 
@@ -193,27 +215,53 @@ export function DatingChatMessageList({
                   )}
 
                   {isMe && !msg._optimistic && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (menuOpen) setOpenMenuId(null);
-                        else openActionsMenu(msg.id);
-                      }}
-                      aria-label="Message actions"
-                      title="Message actions (or hold message)"
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                        menuOpen
-                          ? "bg-white/[0.08] text-white opacity-100"
-                          : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
-                      }`}
-                    >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                        <circle cx="12" cy="5" r="1.7" />
-                        <circle cx="12" cy="12" r="1.7" />
-                        <circle cx="12" cy="19" r="1.7" />
-                      </svg>
-                    </button>
+                    <div className="flex shrink-0 items-center gap-0.5 self-center">
+                      {!isDeleted && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(null);
+                            setReactPickerMsgId((cur) => (cur === msg.id ? null : msg.id));
+                          }}
+                          aria-label="React to message"
+                          title="React"
+                          className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                            reactOpen
+                              ? "bg-white/[0.08] text-white opacity-100"
+                              : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                          }`}
+                        >
+                          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2" />
+                            <circle cx="9" cy="10" r="0.8" fill="currentColor" />
+                            <circle cx="15" cy="10" r="0.8" fill="currentColor" />
+                          </svg>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (menuOpen) setOpenMenuId(null);
+                          else openActionsMenu(msg.id);
+                        }}
+                        aria-label="Message actions"
+                        title="Message actions (or hold message)"
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                          menuOpen
+                            ? "bg-white/[0.08] text-white opacity-100"
+                            : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                          <circle cx="12" cy="5" r="1.7" />
+                          <circle cx="12" cy="12" r="1.7" />
+                          <circle cx="12" cy="19" r="1.7" />
+                        </svg>
+                      </button>
+                    </div>
                   )}
 
                   <div
@@ -222,16 +270,19 @@ export function DatingChatMessageList({
                         ? { transform: `translateX(${swipeOffset}px)` }
                         : undefined
                     }
-                    className={`max-w-[84%] rounded-2xl px-3.5 py-2 shadow-sm transition sm:max-w-[74%] ${
-                      swipeOffset > 0 ? "transition-none" : ""
-                    } ${highlightedMsgId === msg.id ? "ring-2 ring-rose-400" : ""} ${
-                      isDeleted
-                        ? "border border-white/[0.08] bg-forest-900/70 text-slate-400"
-                        : isMe
-                        ? "rounded-br-sm bg-gradient-to-r from-rose-500 to-pink-600 text-white"
-                        : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
+                    className={`flex max-w-[84%] flex-col sm:max-w-[74%] ${
+                      swipeOffset > 0 ? "transition-none" : "transition"
                     }`}
                   >
+                    <div
+                      className={`w-full rounded-2xl px-3.5 py-2 shadow-sm transition ${highlightedMsgId === msg.id ? "ring-2 ring-rose-400" : ""} ${
+                        isDeleted
+                          ? "border border-white/[0.08] bg-forest-900/70 text-slate-400"
+                          : isMe
+                          ? "rounded-br-sm bg-gradient-to-r from-rose-500 to-pink-600 text-white"
+                          : "rounded-bl-sm border border-white/[0.08] bg-forest-900 text-slate-100"
+                      }`}
+                    >
                     {!isDeleted && msg.reply_to_body && (
                       <button
                         type="button"
@@ -373,39 +424,104 @@ export function DatingChatMessageList({
                         </span>
                       )}
                     </div>
+                    </div>
+
+                    {!isDeleted && !msg._optimistic && (
+                      <MessageReactionChips
+                        reactions={reactionsMap}
+                        userId={userId}
+                        isMe={isMe}
+                        accent="rose"
+                        onToggle={(emoji) => handleToggleReaction?.(msg, emoji)}
+                      />
+                    )}
                   </div>
 
                   {!isMe && !msg._optimistic && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (menuOpen) setOpenMenuId(null);
-                        else openActionsMenu(msg.id);
-                      }}
-                      aria-label="Message actions"
-                      title="Message actions (or hold message)"
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
-                        menuOpen
-                          ? "bg-white/[0.08] text-white opacity-100"
-                          : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                    <div className="flex shrink-0 items-center gap-0.5 self-center">
+                      {!isDeleted && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(null);
+                            setReactPickerMsgId((cur) => (cur === msg.id ? null : msg.id));
+                          }}
+                          aria-label="React to message"
+                          title="React"
+                          className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                            reactOpen
+                              ? "bg-white/[0.08] text-white opacity-100"
+                              : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                          }`}
+                        >
+                          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2" />
+                            <circle cx="9" cy="10" r="0.8" fill="currentColor" />
+                            <circle cx="15" cy="10" r="0.8" fill="currentColor" />
+                          </svg>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (menuOpen) setOpenMenuId(null);
+                          else openActionsMenu(msg.id);
+                        }}
+                        aria-label="Message actions"
+                        title="Message actions (or hold message)"
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white ${
+                          menuOpen
+                            ? "bg-white/[0.08] text-white opacity-100"
+                            : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                          <circle cx="12" cy="5" r="1.7" />
+                          <circle cx="12" cy="12" r="1.7" />
+                          <circle cx="12" cy="19" r="1.7" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+
+                  {reactOpen && !isDeleted && (
+                    <div
+                      className={`absolute ${menuPosClass} z-30 ${
+                        isMe ? "right-2" : "left-2"
                       }`}
                     >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                        <circle cx="12" cy="5" r="1.7" />
-                        <circle cx="12" cy="12" r="1.7" />
-                        <circle cx="12" cy="19" r="1.7" />
-                      </svg>
-                    </button>
+                      <ReactionPickerPill
+                        currentUserEmoji={myReaction}
+                        accent="rose"
+                        onSelect={(emoji) => {
+                          setReactPickerMsgId(null);
+                          handleToggleReaction?.(msg, emoji);
+                        }}
+                      />
+                    </div>
                   )}
 
                   {menuOpen && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className={`pop-in absolute ${menuPosClass} ${
-                        isMe ? "right-2" : "left-2"
-                      } z-30 w-44 rounded-xl border border-white/[0.14] bg-[#0b140c] p-1 text-xs shadow-2xl`}
+                      className={`absolute ${menuPosClass} ${
+                        isMe ? "right-2 items-end" : "left-2 items-start"
+                      } z-30 flex flex-col gap-1.5`}
                     >
+                      {!isDeleted && (
+                        <ReactionPickerPill
+                          currentUserEmoji={myReaction}
+                          accent="rose"
+                          onSelect={(emoji) => {
+                            setOpenMenuId(null);
+                            handleToggleReaction?.(msg, emoji);
+                          }}
+                        />
+                      )}
+                      <div className="pop-in w-44 rounded-xl border border-white/[0.14] bg-forest-900 p-1 text-xs shadow-2xl">
                       {!isDeleted && (
                         <button
                           type="button"
@@ -467,6 +583,7 @@ export function DatingChatMessageList({
                         <span>✕</span>
                         <span>Delete for me</span>
                       </button>
+                      </div>
                     </div>
                   )}
                 </div>

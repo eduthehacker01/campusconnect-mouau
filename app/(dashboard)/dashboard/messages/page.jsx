@@ -12,6 +12,7 @@ import {
   editDirectMessage,
   deleteMessageForEveryone,
   deleteMessageForMe,
+  reactToMessage,
   markMessageRead,
   markViewOnceOpened,
   fetchPublicAvatarsByUsernames,
@@ -36,6 +37,7 @@ import { ChatConversationList } from "@/components/chat/ChatConversationList";
 import { ChatHeader } from "@/components/chat/ChatHeader";
 import { ChatMessageList } from "@/components/chat/ChatMessageList";
 import { ChatMessageInput } from "@/components/chat/ChatMessageInput";
+import { applyReactionToggle, normalizeReactionsMap } from "@/components/chat/MessageReactionBar";
 
 const ChatCameraModal = dynamic(
   () => import("@/components/chat/ChatCameraModal").then((m) => m.ChatCameraModal),
@@ -501,7 +503,17 @@ function MessagesContent() {
     if (!user?.id) return;
     try {
       const rows = await fetchDirectMessages(user.id);
-      setMessages(rows);
+      let cachedMap = {};
+      try {
+        cachedMap = JSON.parse(window.localStorage.getItem(`mouau_dm_reactions_${user.id}`) || "{}");
+      } catch {}
+      setMessages(
+        rows.map((m) =>
+          cachedMap[m.id] && (!m.reactions || Object.keys(m.reactions).length === 0)
+            ? { ...m, reactions: cachedMap[m.id] }
+            : m
+        )
+      );
       setLoadError("");
     } catch {
       setLoadError("Unable to load messages right now. Please try again.");
@@ -518,7 +530,17 @@ function MessagesContent() {
       try {
         const rows = await fetchDirectMessages(user.id);
         if (!mounted) return;
-        setMessages(rows);
+        let cachedMap = {};
+        try {
+          cachedMap = JSON.parse(window.localStorage.getItem(`mouau_dm_reactions_${user.id}`) || "{}");
+        } catch {}
+        setMessages(
+          rows.map((m) =>
+            cachedMap[m.id] && (!m.reactions || Object.keys(m.reactions).length === 0)
+              ? { ...m, reactions: cachedMap[m.id] }
+              : m
+          )
+        );
         setLoadError("");
       } catch {
         if (!mounted) return;
@@ -695,6 +717,22 @@ function MessagesContent() {
         });
         typingTimersRef.current.delete(from);
       }
+    });
+
+    channel.on("broadcast", { event: "reaction" }, ({ payload }) => {
+      const msgId = payload?.messageId;
+      const to = normalizeUsername(payload?.to || "");
+      if (!msgId || (to && to !== myUsername)) return;
+      const nextMap = normalizeReactionsMap(payload?.reactions);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, reactions: nextMap } : m))
+      );
+      try {
+        const key = `mouau_dm_reactions_${user?.id}`;
+        const cur = JSON.parse(window.localStorage.getItem(key) || "{}");
+        cur[msgId] = nextMap;
+        window.localStorage.setItem(key, JSON.stringify(cur));
+      } catch {}
     });
 
     channel.subscribe();
@@ -1022,6 +1060,61 @@ function MessagesContent() {
 
     await deleteMessageForMe(msg.id, user.id, isMe);
     showToast("Message removed for you");
+  };
+
+  const handleToggleReaction = async (msg, emoji) => {
+    if (!user?.id || !msg?.id || msg._optimistic) return;
+    const prevReactions = normalizeReactionsMap(msg.reactions);
+    const optimisticReactions = applyReactionToggle(prevReactions, user.id, emoji);
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id ? { ...m, reactions: optimisticReactions } : m
+      )
+    );
+    try {
+      const key = `mouau_dm_reactions_${user.id}`;
+      const cur = JSON.parse(window.localStorage.getItem(key) || "{}");
+      cur[msg.id] = optimisticReactions;
+      window.localStorage.setItem(key, JSON.stringify(cur));
+    } catch {}
+
+    const peerTo = normalizeUsername(currentConversation?.username || "");
+    if (typingChannelRef.current && peerTo && !currentConversation?.isSelf) {
+      typingChannelRef.current.send({
+        type: "broadcast",
+        event: "reaction",
+        payload: {
+          messageId: msg.id,
+          reactions: optimisticReactions,
+          from: myUsername,
+          to: peerTo,
+        },
+      });
+    }
+
+    const { reactions: saved, error } = await reactToMessage({
+      messageId: msg.id,
+      userId: user.id,
+      emoji,
+      currentReactions: prevReactions,
+      table: "direct_messages",
+    });
+
+    if (error) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, reactions: prevReactions } : m))
+      );
+      showToast(error);
+      return;
+    }
+
+    if (saved) {
+      const cleanSaved = normalizeReactionsMap(saved);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, reactions: cleanSaved } : m))
+      );
+    }
   };
 
   const handleCopyMessage = async (msg) => {
@@ -1847,6 +1940,7 @@ function MessagesContent() {
                 handleStartEdit={handleStartEdit}
                 handleDeleteForEveryone={handleDeleteForEveryone}
                 handleDeleteForMe={handleDeleteForMe}
+                handleToggleReaction={handleToggleReaction}
                 jumpToMessage={jumpToMessage}
                 handleViewOnceOpened={handleViewOnceOpened}
                 handleCall={handleCall}
