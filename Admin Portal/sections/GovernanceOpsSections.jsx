@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -613,13 +613,46 @@ export function SystemSettingsSection() {
   );
 }
 
+function formatMonthLabel(monthKey) {
+  if (!monthKey || monthKey === "all") return "All Months";
+  const [y, m] = monthKey.split("-").map(Number);
+  if (!y || !m) return monthKey;
+  return new Date(y, m - 1, 1).toLocaleDateString("en-NG", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export function PaymentsLedgerSection() {
   const { data, loading, error, reload } = useAdminApi("/api/admin/payments");
-  if (loading) return <AdminLoadingSkeleton rows={6} />;
-  if (error) return <AdminErrorCard error={error} onRetry={() => reload()} />;
+  const [selectedMonth, setSelectedMonth] = useState("all");
 
   const payments = Array.isArray(data?.payments) ? data.payments : [];
   const counts = data?.counts || {};
+
+  const monthOptions = useMemo(() => {
+    const keys = new Set();
+    if (data?.currentMonthKey) keys.add(data.currentMonthKey);
+    for (const p of payments) {
+      if (p.monthKey) keys.add(p.monthKey);
+    }
+    return Array.from(keys).sort((a, b) => b.localeCompare(a));
+  }, [payments, data?.currentMonthKey]);
+
+  const filteredPayments = useMemo(() => {
+    if (selectedMonth === "all") return payments;
+    return payments.filter((p) => p.monthKey === selectedMonth);
+  }, [payments, selectedMonth]);
+
+  const filteredTotalNgn = useMemo(
+    () => filteredPayments.reduce((sum, p) => sum + Number(p.amountNgn || 0), 0),
+    [filteredPayments]
+  );
+
+  const selectedMonthLabel = formatMonthLabel(selectedMonth);
+
+  if (loading) return <AdminLoadingSkeleton rows={6} />;
+  if (error) return <AdminErrorCard error={error} onRetry={() => reload()} />;
 
   return (
     <div className="space-y-6">
@@ -636,33 +669,104 @@ export function PaymentsLedgerSection() {
       {payments.length === 0 ? (
         <AdminEmptyState title="No payment records yet" description="Server-verified Paystack transactions appear here." />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Stream</th>
-                <th className="px-4 py-3">Reference</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {payments.map((p, i) => (
-                <tr key={`${p.id}-${i}`}>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{p.stream}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{p.reference}</td>
-                  <td className="px-4 py-3 font-bold text-[#177e1a]">{formatNaira(p.amountNgn)}</td>
-                  <td className="px-4 py-3">
-                    <AdminStatusBadge status={p.status} />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="payments-month-filter" className="font-semibold text-slate-700">
+                Month-End Period:
+              </label>
+              <select
+                id="payments-month-filter"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#1D9D21]"
+              >
+                <option value="all">All Months ({payments.length})</option>
+                {monthOptions.map((mk) => (
+                  <option key={mk} value={mk}>
+                    {formatMonthLabel(mk)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-slate-600">
+              {data?.currentMonthKey && (
+                <span>
+                  This Month ({formatMonthLabel(data.currentMonthKey)}):{" "}
+                  <strong className="font-bold text-slate-900">
+                    {formatNaira(data.currentMonthRevenueNgn || 0)}
+                  </strong>
+                </span>
+              )}
+              <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-[#177e1a]">
+                Total ({selectedMonthLabel}): {formatNaira(filteredTotalNgn)}
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Stream</th>
+                  <th className="px-4 py-3">Paid By</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPayments.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                      No payments recorded for {selectedMonthLabel}.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPayments.map((p, i) => (
+                    <tr key={`${p.id}-${i}`}>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{p.stream}</td>
+                      <td className="px-4 py-3" title={p.reference ? `Ref: ${p.reference}` : undefined}>
+                        <span className="font-semibold text-slate-900">{p.userName || "Unknown User"}</span>
+                        {p.userUsername && p.userName !== `@${p.userUsername}` && (
+                          <span className="ml-1.5 text-[11px] text-slate-500">@{p.userUsername}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-bold tabular-nums text-[#177e1a]">
+                        {formatNaira(p.amountNgn)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <AdminStatusBadge status={p.status} />
+                      </td>
+                      <td className="px-4 py-3 text-slate-500">
+                        {p.createdAt ? new Date(p.createdAt).toLocaleString() : "—"}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              <tfoot className="border-t-2 border-slate-200 bg-slate-50">
+                <tr>
+                  <td colSpan={2} className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Total Amount Paid
+                    <span className="ml-2 font-medium normal-case tracking-normal text-slate-500">
+                      ({selectedMonthLabel} · {filteredPayments.length}{" "}
+                      {filteredPayments.length === 1 ? "payment" : "payments"})
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-500">
-                    {p.createdAt ? new Date(p.createdAt).toLocaleString() : "—"}
+                  <td className="px-4 py-3.5 text-sm font-extrabold tabular-nums text-[#177e1a]">
+                    {formatNaira(filteredTotalNgn)}
+                  </td>
+                  <td colSpan={2} className="px-4 py-3.5 text-right text-[11px] font-semibold text-slate-500">
+                    {selectedMonth === "all"
+                      ? "All recorded payments"
+                      : `Month-end total (${selectedMonthLabel})`}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </tfoot>
+            </table>
+          </div>
         </div>
       )}
     </div>
