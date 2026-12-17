@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PersonCard } from "@/components/cards/PublicCards";
+
+function norm(val) {
+  return String(val || "").trim().toLowerCase();
+}
+
+export function PeopleDiscoveryGrid({ people }) {
+  const { user, profile } = useAuthGate();
+  const [followGraph, setFollowGraph] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !user?.id) {
+      setFollowGraph(null);
+      return;
+    }
+
+    supabase
+      .from("user_follows")
+      .select("follower_id, target_username")
+      .limit(2000)
+      .then(({ data, error }) => {
+        if (!active || error || !Array.isArray(data)) return;
+        const myUsername = norm(profile?.username || user?.user_metadata?.username);
+        const myFollowing = new Set();
+        const myFollowers = new Set();
+        const followersByUsername = new Map();
+        const followingByFollowerId = new Map();
+
+        for (const row of data) {
+          const fid = row.follower_id;
+          const tUser = norm(row.target_username);
+          if (!fid || !tUser) continue;
+
+          if (!followersByUsername.has(tUser)) {
+            followersByUsername.set(tUser, new Set());
+          }
+          followersByUsername.get(tUser).add(fid);
+
+          if (!followingByFollowerId.has(fid)) {
+            followingByFollowerId.set(fid, new Set());
+          }
+          followingByFollowerId.get(fid).add(tUser);
+
+          if (fid === user.id) myFollowing.add(tUser);
+          if (myUsername && tUser === myUsername) myFollowers.add(fid);
+        }
+
+        setFollowGraph({
+          myFollowing,
+          myFollowers,
+          followersByUsername,
+          followingByFollowerId,
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, profile?.username, user?.user_metadata?.username]);
+
+  const ranked = useMemo(() => {
+    if (!Array.isArray(people) || people.length === 0) return [];
+    if (!user?.id && !profile) {
+      return people.map((person) => ({ person, score: 0, matchReasons: [] }));
+    }
+
+    const myDept = norm(profile?.department);
+    const myCollege = norm(profile?.college || profile?.faculty);
+    const myLocation = norm(profile?.campus_location);
+    const myLevel = norm(profile?.level);
+    const myInterests = new Set(
+      Array.isArray(profile?.interests)
+        ? profile.interests.map((tag) => norm(tag)).filter(Boolean)
+        : []
+    );
+
+    const scored = people.map((person, index) => {
+      if (user?.id && person.id === user.id) {
+        return { person, score: -1, index, matchReasons: [] };
+      }
+
+      let score = 0;
+      const matchReasons = [];
+
+      // 1. Shared interests
+      const theirInterests = Array.isArray(person.interests) ? person.interests : [];
+      const sharedInterests = theirInterests.filter((tag) => myInterests.has(norm(tag)));
+      if (sharedInterests.length > 0) {
+        score += 30 * Math.min(sharedInterests.length, 4);
+        matchReasons.push(
+          sharedInterests.length === 1
+            ? `Shared interest: #${sharedInterests[0]}`
+            : `${sharedInterests.length} shared interests`
+        );
+      }
+
+      // 2. Same department
+      if (myDept && norm(person.department) === myDept) {
+        score += 40;
+        matchReasons.push("Same department");
+      } else if (myCollege && norm(person.college || person.faculty) === myCollege) {
+        // 3. Same college / faculty
+        score += 18;
+        matchReasons.push("Same college");
+      }
+
+      // 4. Mutual followers / direct follow graph overlap
+      if (followGraph) {
+        const pUser = norm(person.username);
+        const theirFollowers = followGraph.followersByUsername.get(pUser) || new Set();
+        const theirFollowing = followGraph.followingByFollowerId.get(person.id) || new Set();
+
+        let mutualCount = 0;
+        // People who follow both you and this person
+        for (const fid of theirFollowers) {
+          if (fid !== user?.id && fid !== person.id && followGraph.myFollowers.has(fid)) {
+            mutualCount += 1;
+          }
+        }
+        // Accounts that both you and this person follow
+        for (const t of theirFollowing) {
+          if (t !== pUser && followGraph.myFollowing.has(t)) {
+            mutualCount += 1;
+          }
+        }
+
+        if (mutualCount > 0) {
+          score += 22 * Math.min(mutualCount, 3);
+          matchReasons.push(
+            mutualCount === 1
+              ? "1 mutual connection"
+              : `${mutualCount} mutual connections`
+          );
+        }
+
+        const youFollow = followGraph.myFollowing.has(pUser);
+        const followsYou = followGraph.myFollowers.has(person.id);
+        if (youFollow && followsYou) {
+          score += 20;
+          matchReasons.push("Mutual follow");
+        } else if (followsYou) {
+          score += 14;
+          matchReasons.push("Follows you");
+        }
+      }
+
+      // 5. Same campus location & academic level
+      if (myLocation && norm(person.campus_location) === myLocation) {
+        score += 12;
+        matchReasons.push("Same location");
+      }
+      if (myLevel && norm(person.level) === myLevel) {
+        score += 8;
+        if (matchReasons.length < 2) matchReasons.push(`Level ${person.level}`);
+      }
+
+      return { person, score, index, matchReasons: matchReasons.slice(0, 2) };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.index - b.index;
+    });
+
+    return scored;
+  }, [people, user?.id, profile, followGraph]);
+
+  const hasPersonalizedMatches = Boolean(
+    (user?.id || profile) && ranked.some((entry) => entry.score > 0)
+  );
+
+  return (
+    <div className="space-y-4">
+      {hasPersonalizedMatches && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3.5 py-2 text-xs text-brand-300">
+          <span>
+            Prioritizing people in your department, with shared interests, and mutual connections first.
+          </span>
+        </div>
+      )}
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {ranked.map(({ person, matchReasons }) => (
+          <PersonCard key={person.id} person={person} matchReasons={matchReasons} />
+        ))}
+      </div>
+    </div>
+  );
+}

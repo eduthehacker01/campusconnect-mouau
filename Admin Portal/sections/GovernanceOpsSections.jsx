@@ -458,7 +458,7 @@ export function SystemSettingsSection() {
       appeals_enabled: data.platformSettings.appeals_enabled !== false,
       verification_auto_notify: data.platformSettings.verification_auto_notify !== false,
       standard_daily_price_ngn: data.adSettings?.standard_daily_price_ngn ?? 1000,
-      fullscreen_daily_price_ngn: data.adSettings?.fullscreen_daily_price_ngn ?? 5000,
+      fullscreen_daily_price_ngn: data.adSettings?.standard_daily_price_ngn ?? 1000,
       min_duration_days: data.adSettings?.min_duration_days ?? 1,
       max_duration_days: data.adSettings?.max_duration_days ?? 30,
       launch_frequency_hours: data.adSettings?.launch_frequency_hours ?? 24,
@@ -538,24 +538,20 @@ export function SystemSettingsSection() {
 
         <div className="border-t border-slate-200 pt-5">
           <h2 className="text-sm font-bold text-slate-900">Advertising Pricing &amp; Duration Rules</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Standard Sponsored / 24h (₦)</span>
+              <span className="font-semibold text-slate-700">Unified Advert Price / 24h (₦)</span>
               <input
                 type="number"
                 min={100}
                 value={form.standard_daily_price_ngn}
-                onChange={(e) => setForm({ ...form, standard_daily_price_ngn: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Full-Screen Launch / 24h (₦)</span>
-              <input
-                type="number"
-                min={500}
-                value={form.fullscreen_daily_price_ngn}
-                onChange={(e) => setForm({ ...form, fullscreen_daily_price_ngn: e.target.value })}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    standard_daily_price_ngn: e.target.value,
+                    fullscreen_daily_price_ngn: e.target.value,
+                  })
+                }
                 className="w-full rounded-xl border border-slate-200 px-3 py-2"
               />
             </label>

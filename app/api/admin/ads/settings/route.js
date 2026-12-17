@@ -36,17 +36,13 @@ export async function PATCH(request) {
   }
 
   const standardDaily = Math.floor(Number(body.standard_daily_price_ngn));
-  const fullscreenDaily = Math.floor(Number(body.fullscreen_daily_price_ngn));
   const minDays = Math.floor(Number(body.min_duration_days));
   const maxDays = Math.floor(Number(body.max_duration_days));
   const freqHours = Math.floor(Number(body.launch_frequency_hours));
   const countdownSec = Math.floor(Number(body.launch_countdown_seconds));
 
   if (!Number.isFinite(standardDaily) || standardDaily < 100) {
-    return NextResponse.json({ error: "Standard daily price must be at least ₦100." }, { status: 400 });
-  }
-  if (!Number.isFinite(fullscreenDaily) || fullscreenDaily < 500) {
-    return NextResponse.json({ error: "Full-screen daily price must be at least ₦500." }, { status: 400 });
+    return NextResponse.json({ error: "Daily advert price must be at least ₦100." }, { status: 400 });
   }
   if (!Number.isFinite(minDays) || minDays < 1 || !Number.isFinite(maxDays) || maxDays < minDays || maxDays > 90) {
     return NextResponse.json({ error: "Duration bounds must be between 1 and 90 days." }, { status: 400 });
@@ -61,7 +57,7 @@ export async function PATCH(request) {
   const payload = {
     id: 1,
     standard_daily_price_ngn: standardDaily,
-    fullscreen_daily_price_ngn: fullscreenDaily,
+    fullscreen_daily_price_ngn: Math.max(500, standardDaily),
     min_duration_days: minDays,
     max_duration_days: maxDays,
     launch_frequency_hours: freqHours,

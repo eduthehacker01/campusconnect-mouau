@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/layout/PageHeader";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
-import { PersonCard } from "@/components/cards/PublicCards";
+import { PeopleDiscoveryGrid } from "@/components/people/PeopleDiscoveryGrid";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SponsoredAdSection } from "@/components/ads/SponsoredAdSection";
 import { getPeople } from "@/lib/data/publicQueries";
@@ -56,11 +56,7 @@ export default async function PeoplePage({ searchParams }) {
           resetHref="/people"
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {people.map((person) => (
-            <PersonCard key={person.id} person={person} />
-          ))}
-        </div>
+        <PeopleDiscoveryGrid people={people} />
       )}
 
       <SponsoredAdSection placement="explore" compact />

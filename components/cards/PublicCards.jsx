@@ -597,12 +597,24 @@ export function CommunityCard({ community, onMembershipChange }) {
   );
 }
 
-export function PersonCard({ person }) {
+export function PersonCard({ person, matchReasons = [] }) {
   if (!person?.username) return null;
   const profileHref = `/people/${encodeURIComponent(person.username)}`;
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
+        {Array.isArray(matchReasons) && matchReasons.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {matchReasons.map((reason) => (
+              <span
+                key={reason}
+                className="rounded-md border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[10px] font-semibold text-brand-300"
+              >
+                {reason}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <Link href={profileHref} className="shrink-0">
             {person.avatar_url ? (

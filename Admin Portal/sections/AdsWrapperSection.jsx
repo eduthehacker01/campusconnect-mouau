@@ -15,7 +15,7 @@ export function AdsWrapperSection() {
           <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p>
             Signed in as <strong>{roleMeta.label}</strong>: you can inspect and moderate active
-            campaigns, while global ad pricing changes (₦1,000 Standard &amp; ₦5,000 Launch) are
+            campaigns, while global ad pricing changes (₦1,000 / 24h unified plan) are
             enforced server-side for <strong>Super Admins</strong> only.
           </p>
         </div>

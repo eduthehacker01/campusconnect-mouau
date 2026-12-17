@@ -129,7 +129,7 @@ export function AdvertiserDashboard() {
             Your Advertising Campaigns
           </h1>
           <p className="mt-1 text-xs text-slate-300">
-            Standard Sponsored from {formatNaira(settings.standard_daily_price_ngn)}/24h · Full-Screen Launch from {formatNaira(settings.fullscreen_daily_price_ngn)}/24h.
+            All placements — Feed Sponsored &amp; Full-Screen Launch — from {formatNaira(settings.standard_daily_price_ngn)}/24h.
           </p>
         </div>
 
@@ -238,7 +238,11 @@ export function AdvertiserDashboard() {
                           {meta.label}
                         </span>
                         <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                          {camp.format === "fullscreen" ? "Full-Screen Launch" : "Standard Sponsored"}
+                          {camp.format === "fullscreen"
+                            ? "Full-Screen Launch"
+                            : Array.isArray(camp.placements) && camp.placements.includes("launch")
+                            ? "Feeds + Full-Screen Launch"
+                            : "Sponsored Feeds"}
                         </span>
                         <span className="text-[11px] font-semibold text-gold-300">
                           {formatNaira(camp.amount_ngn || 0)} · {camp.duration_days}d

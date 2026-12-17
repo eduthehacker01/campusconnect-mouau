@@ -79,14 +79,16 @@ export function CampaignCreatorWizard({
   );
   const [uploadingField, setUploadingField] = useState("");
 
-  const [format, setFormat] = useState(
-    initialCampaign?.format === "fullscreen" ? "fullscreen" : "standard"
-  );
-  const [placements, setPlacements] = useState(
-    Array.isArray(initialCampaign?.placements) && initialCampaign.placements.length > 0
-      ? initialCampaign.placements
-      : ["homepage", "marketplace", "food", "services", "events", "explore"]
-  );
+  const [format, setFormat] = useState("standard");
+  const [placements, setPlacements] = useState(() => {
+    if (Array.isArray(initialCampaign?.placements) && initialCampaign.placements.length > 0) {
+      return initialCampaign.placements;
+    }
+    if (initialCampaign?.format === "fullscreen") {
+      return ["launch"];
+    }
+    return ["homepage", "marketplace", "food", "services", "events", "explore", "launch"];
+  });
 
   const [targetAudience, setTargetAudience] = useState(
     initialCampaign?.target_audience || AD_AUDIENCES[0]
@@ -177,7 +179,7 @@ export function CampaignCreatorWizard({
       if (!imageUrl) return "Upload a main advertisement image before continuing.";
     }
     if (targetStep === 3) {
-      if (format === "standard" && placements.length === 0) {
+      if (placements.length === 0) {
         return "Select at least one placement for your sponsored advert.";
       }
     }
@@ -204,14 +206,17 @@ export function CampaignCreatorWizard({
     setStep((s) => Math.min(STEPS.length, s + 1));
   };
 
+  const effectiveFormat =
+    placements.length === 1 && placements[0] === "launch" ? "fullscreen" : "standard";
+
   const buildPreviewCampaign = () => ({
     id: initialCampaign?.id || "preview",
     title: title.trim() || "Your Campaign Title",
     advertiser_name: advertiserName.trim() || "Your Business",
     description: description.trim() || "Campaign description preview.",
     category,
-    format,
-    placements: format === "fullscreen" ? ["launch"] : placements,
+    format: effectiveFormat,
+    placements,
     target_locations: targetLocations,
     target_audience: targetAudience,
     cta_label: ctaLabel,
@@ -247,7 +252,7 @@ export function CampaignCreatorWizard({
       advertiserName,
       description,
       category,
-      format,
+      format: effectiveFormat,
       placements,
       targetLocations,
       targetAudience,
@@ -617,77 +622,55 @@ export function CampaignCreatorWizard({
         </div>
       )}
 
-      {/* STEP 3: Advertising Placement */}
+      {/* STEP 3: Advertising Placement (Unified ₦1,000/24h Plan) */}
       {step === 3 && (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {AD_FORMATS.map((fmt) => {
-              const rate = getAdDailyRateNgn(fmt.value, settings);
-              const selected = format === fmt.value;
-              return (
-                <button
-                  key={fmt.value}
-                  type="button"
-                  disabled={isPaidAlready}
-                  onClick={() => setFormat(fmt.value)}
-                  className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
-                    selected
-                      ? "border-gold-500 bg-gold-500/10"
-                      : "border-white/[0.1] bg-forest-950/60 hover:border-white/25"
-                  } ${isPaidAlready ? "cursor-not-allowed opacity-75" : ""}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-white sm:text-sm">
-                        {fmt.label}
-                      </span>
-                      <span className="shrink-0 text-xs font-extrabold text-gold-300">
-                        {formatNaira(rate)}/24h
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                      {fmt.summary}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="rounded-xl border border-gold-500/40 bg-gold-500/10 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-white sm:text-sm">
+                {AD_FORMATS[0].label}
+              </span>
+              <span className="shrink-0 text-xs font-extrabold text-gold-300">
+                {formatNaira(dailyRate)}/24h
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+              {AD_FORMATS[0].summary}
+            </p>
           </div>
 
-          {format === "standard" && (
-            <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
-              <p className="text-xs font-semibold text-white">
-                Where should your Standard Sponsored advert appear?
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {AD_PLACEMENTS.map((p) => {
-                  const checked = placements.includes(p.key);
-                  return (
-                    <label
-                      key={p.key}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
-                        checked
-                          ? "border-brand-500/45 bg-brand-600/15"
-                          : "border-white/[0.08] bg-white/[0.02]"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={isPaidAlready}
-                        onChange={() => togglePlacement(p.key)}
-                        className="mt-0.5 accent-brand-500"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white">{p.label}</p>
-                        <p className="text-[11px] text-slate-400">{p.description}</p>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
+          <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
+            <p className="text-xs font-semibold text-white">
+              Select where your advert should appear (all included for {formatNaira(dailyRate)}/24h):
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {AD_PLACEMENTS.map((p) => {
+                const checked = placements.includes(p.key);
+                return (
+                  <label
+                    key={p.key}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
+                      checked
+                        ? "border-brand-500/45 bg-brand-600/15"
+                        : "border-white/[0.08] bg-white/[0.02]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={isPaidAlready}
+                      onChange={() => togglePlacement(p.key)}
+                      className="mt-0.5 accent-brand-500"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white">{p.label}</p>
+                      <p className="text-[11px] text-slate-400">{p.description}</p>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -830,7 +813,7 @@ export function CampaignCreatorWizard({
         <div className="space-y-5">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-brand-400">
-              Live User Preview ({format === "fullscreen" ? "Full-Screen Launch" : "Standard Sponsored"})
+              Live User Preview ({effectiveFormat === "fullscreen" ? "Full-Screen Launch" : placements.includes("launch") ? "Sponsored Feeds + Full-Screen Launch" : "Sponsored Feeds"})
             </p>
             <div className="mx-auto max-w-md">
               <SponsoredAdCard ad={previewAd} preview />

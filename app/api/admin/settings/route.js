@@ -94,11 +94,15 @@ export async function PATCH(request) {
   ) {
     const adCurrRes = await service.from("ad_settings").select("*").eq("id", 1).maybeSingle();
     const curAd = normalizeAdSettings(adCurrRes.data);
+    const nextDailyPrice = Math.max(
+      100,
+      Number(body.standard_daily_price_ngn) || curAd.standard_daily_price_ngn
+    );
     await service.from("ad_settings").upsert(
       {
         id: 1,
-        standard_daily_price_ngn: Math.max(100, Number(body.standard_daily_price_ngn) || curAd.standard_daily_price_ngn),
-        fullscreen_daily_price_ngn: Math.max(500, Number(body.fullscreen_daily_price_ngn) || curAd.fullscreen_daily_price_ngn),
+        standard_daily_price_ngn: nextDailyPrice,
+        fullscreen_daily_price_ngn: Math.max(500, nextDailyPrice),
         min_duration_days: Math.max(1, Number(body.min_duration_days) || curAd.min_duration_days),
         max_duration_days: Math.min(90, Math.max(1, Number(body.max_duration_days) || curAd.max_duration_days)),
         launch_frequency_hours: Math.max(1, Number(body.launch_frequency_hours) || curAd.launch_frequency_hours),
