@@ -31,7 +31,6 @@ export function ArticleEngagementSection({
   const [comments, setComments] = useState([]);
   const [likedCommentIds, setLikedCommentIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
-  const [needsMigration, setNeedsMigration] = useState(false);
 
   const [commentText, setCommentText] = useState("");
   const [replyingTo, setReplyingTo] = useState(null);
@@ -55,17 +54,12 @@ export function ArticleEngagementSection({
       );
       const json = await res.json();
       if (!res.ok) return;
-      if (json.needsMigration) {
-        setNeedsMigration(true);
-      } else {
-        setNeedsMigration(false);
-        setLikesCount(Number(json.likesCount || 0));
-        setArticleLiked(Boolean(json.articleLikedByMe));
-        setComments(Array.isArray(json.comments) ? json.comments : []);
-        setLikedCommentIds(
-          new Set(Array.isArray(json.likedCommentIds) ? json.likedCommentIds : [])
-        );
-      }
+      setLikesCount(Number(json.likesCount || 0));
+      setArticleLiked(Boolean(json.articleLikedByMe));
+      setComments(Array.isArray(json.comments) ? json.comments : []);
+      setLikedCommentIds(
+        new Set(Array.isArray(json.likedCommentIds) ? json.likedCommentIds : [])
+      );
     } catch {
       // Keep UI functional even if transient fetch fails.
     } finally {
@@ -272,6 +266,7 @@ export function ArticleEngagementSection({
         },
         body: JSON.stringify({
           action: "toggle_comment_like",
+          articleId,
           commentId,
         }),
       });
@@ -323,6 +318,7 @@ export function ArticleEngagementSection({
         },
         body: JSON.stringify({
           action: "delete_comment",
+          articleId,
           commentId,
         }),
       });
@@ -369,7 +365,7 @@ export function ArticleEngagementSection({
             />
             <span>{articleLiked ? "Liked" : "Like"}</span>
             <span className="tabular-nums text-[11px] opacity-85">
-              ({likesCount})
+              {likesCount}
             </span>
           </button>
 
@@ -381,7 +377,7 @@ export function ArticleEngagementSection({
             <MessageSquareIcon className="h-4 w-4 text-brand-400" />
             <span>Write a Comment</span>
             <span className="tabular-nums text-[11px] text-slate-400">
-              ({commentCountDisplay})
+              {commentCountDisplay}
             </span>
           </button>
         </div>
@@ -390,12 +386,6 @@ export function ArticleEngagementSection({
           Have thoughts on this article?
         </p>
       </div>
-
-      {needsMigration && (
-        <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          Blog likes and comments are ready to use once migration 058 is enabled in Supabase.
-        </p>
-      )}
 
       {/* Comment / Reply Form */}
       <form onSubmit={handleSubmitComment} className="space-y-2.5">
@@ -455,7 +445,7 @@ export function ArticleEngagementSection({
       {/* Comments & Nested Replies List */}
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-white">
-          Comments ({commentCountDisplay})
+          Comments {commentCountDisplay}
         </h3>
 
         {loading ? (
@@ -537,7 +527,7 @@ export function ArticleEngagementSection({
                         }`}
                       />
                       <span>{isLiked ? "Liked" : "Like"}</span>
-                      <span className="tabular-nums">({c.likes_count || 0})</span>
+                      <span className="tabular-nums">{c.likes_count || 0}</span>
                     </button>
 
                     <button

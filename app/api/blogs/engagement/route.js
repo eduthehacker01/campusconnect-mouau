@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import crypto from "node:crypto";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
 
 export const dynamic = "force-dynamic";
+
+const ENGAGEMENT_BUCKET = "blog-engagement";
 
 function isMissingTableError(error) {
   if (!error) return false;
@@ -45,6 +48,97 @@ async function safeInsertNotification(supabase, { recipientId, type, title, body
   }
 }
 
+async function ensureEngagementBucket(supabase) {
+  const { data: buckets } = await supabase.storage.listBuckets();
+  const exists = Array.isArray(buckets) && buckets.some((b) => b.name === ENGAGEMENT_BUCKET);
+  if (!exists) {
+    await supabase.storage.createBucket(ENGAGEMENT_BUCKET, {
+      public: false,
+    });
+  }
+}
+
+function sanitizeArticleKey(articleId) {
+  return String(articleId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+}
+
+async function readStoreDoc(supabase, articleId) {
+  const safeId = sanitizeArticleKey(articleId);
+  if (!safeId) return { articleLikeUserIds: [], comments: [] };
+  const path = `articles/${safeId}.json`;
+  const { data, error } = await supabase.storage.from(ENGAGEMENT_BUCKET).download(path);
+  if (error || !data) {
+    return { articleLikeUserIds: [], comments: [] };
+  }
+  try {
+    const text = await data.text();
+    const parsed = JSON.parse(text);
+    return {
+      articleLikeUserIds: Array.isArray(parsed?.articleLikeUserIds)
+        ? parsed.articleLikeUserIds
+        : [],
+      comments: Array.isArray(parsed?.comments) ? parsed.comments : [],
+    };
+  } catch {
+    return { articleLikeUserIds: [], comments: [] };
+  }
+}
+
+async function writeStoreDoc(supabase, articleId, doc) {
+  const safeId = sanitizeArticleKey(articleId);
+  if (!safeId) return { error: "Invalid articleId." };
+  await ensureEngagementBucket(supabase);
+  const path = `articles/${safeId}.json`;
+  const blob = Buffer.from(JSON.stringify(doc), "utf-8");
+  const { error } = await supabase.storage.from(ENGAGEMENT_BUCKET).upload(path, blob, {
+    contentType: "application/json",
+    upsert: true,
+    cacheControl: "0",
+  });
+  return { error: error?.message || null };
+}
+
+async function findCommentArticleViaStore(supabase, commentId) {
+  await ensureEngagementBucket(supabase);
+  const { data: files } = await supabase.storage
+    .from(ENGAGEMENT_BUCKET)
+    .list("articles", { limit: 1000 });
+  if (!Array.isArray(files)) return null;
+  for (const f of files) {
+    if (!f.name?.endsWith(".json")) continue;
+    const articleId = f.name.slice(0, -5);
+    const doc = await readStoreDoc(supabase, articleId);
+    const idx = doc.comments.findIndex((c) => c.id === commentId);
+    if (idx !== -1) {
+      return { articleId, doc, idx };
+    }
+  }
+  return null;
+}
+
+function buildClientPayloadFromStore(doc, callerId = null) {
+  const likeSet = new Set(doc.articleLikeUserIds || []);
+  const likedCommentIds = [];
+  const comments = (doc.comments || []).map((c) => {
+    const cLikes = Array.isArray(c.likedUserIds) ? c.likedUserIds : [];
+    if (callerId && cLikes.includes(callerId)) {
+      likedCommentIds.push(c.id);
+    }
+    const { likedUserIds: _omit, ...publicComment } = c;
+    return {
+      ...publicComment,
+      likes_count: cLikes.length,
+    };
+  });
+
+  return {
+    likesCount: likeSet.size,
+    articleLikedByMe: Boolean(callerId && likeSet.has(callerId)),
+    comments,
+    likedCommentIds,
+  };
+}
+
 export async function GET(request) {
   const supabase = getServiceClient();
   if (!supabase) {
@@ -75,13 +169,8 @@ export async function GET(request) {
   ]);
 
   if (isMissingTableError(likesRes.error) || isMissingTableError(commentsRes.error)) {
-    return NextResponse.json({
-      likesCount: 0,
-      articleLikedByMe: false,
-      comments: [],
-      likedCommentIds: [],
-      needsMigration: true,
-    });
+    const doc = await readStoreDoc(supabase, articleId);
+    return NextResponse.json(buildClientPayloadFromStore(doc, caller?.id || null));
   }
 
   if (likesRes.error || commentsRes.error) {
@@ -137,7 +226,6 @@ export async function GET(request) {
     articleLikedByMe,
     comments,
     likedCommentIds,
-    needsMigration: false,
   });
 }
 
@@ -198,11 +286,36 @@ export async function POST(request) {
       .maybeSingle();
 
     if (isMissingTableError(fetchErr)) {
-      return NextResponse.json(
-        { error: "Blog likes table needs migration 058 in Supabase." },
-        { status: 503 }
-      );
+      const doc = await readStoreDoc(supabase, articleId);
+      const set = new Set(doc.articleLikeUserIds || []);
+      let liked = false;
+      if (set.has(caller.id)) {
+        set.delete(caller.id);
+        liked = false;
+      } else {
+        set.add(caller.id);
+        liked = true;
+      }
+      doc.articleLikeUserIds = Array.from(set);
+      const { error: saveErr } = await writeStoreDoc(supabase, articleId, doc);
+      if (saveErr) {
+        return NextResponse.json({ error: saveErr }, { status: 500 });
+      }
+      if (liked && article.author_id && article.author_id !== caller.id) {
+        await safeInsertNotification(supabase, {
+          recipientId: article.author_id,
+          type: "blog_like",
+          title: `${actorName} liked your blog post`,
+          body: article.title,
+          href: `/bloggers/articles/${article.slug}`,
+        });
+      }
+      return NextResponse.json({
+        liked,
+        likesCount: doc.articleLikeUserIds.length,
+      });
     }
+
     if (fetchErr) {
       return NextResponse.json({ error: fetchErr.message }, { status: 500 });
     }
@@ -275,19 +388,32 @@ export async function POST(request) {
 
     let parentComment = null;
     if (parentCommentId) {
-      const { data: pRow } = await supabase
+      const { data: pRow, error: pErr } = await supabase
         .from("blog_article_comments")
         .select("id, author_id, author_name, article_id")
         .eq("id", parentCommentId)
         .eq("article_id", articleId)
         .maybeSingle();
-      if (!pRow) {
-        return NextResponse.json(
-          { error: "Parent comment not found." },
-          { status: 404 }
-        );
+
+      if (isMissingTableError(pErr)) {
+        const doc = await readStoreDoc(supabase, articleId);
+        const foundParent = doc.comments.find((c) => c.id === parentCommentId);
+        if (!foundParent) {
+          return NextResponse.json(
+            { error: "Parent comment not found." },
+            { status: 404 }
+          );
+        }
+        parentComment = foundParent;
+      } else {
+        if (!pRow) {
+          return NextResponse.json(
+            { error: "Parent comment not found." },
+            { status: 404 }
+          );
+        }
+        parentComment = pRow;
       }
-      parentComment = pRow;
     }
 
     const { data: created, error: insErr } = await supabase
@@ -304,11 +430,51 @@ export async function POST(request) {
       .single();
 
     if (isMissingTableError(insErr)) {
-      return NextResponse.json(
-        { error: "Blog comments table needs migration 058 in Supabase." },
-        { status: 503 }
-      );
+      const doc = await readStoreDoc(supabase, articleId);
+      const newComment = {
+        id: crypto.randomUUID(),
+        article_id: articleId,
+        author_id: caller.id,
+        author_name: actorName,
+        author_username: actorUsername,
+        parent_comment_id: parentComment ? parentComment.id : null,
+        content,
+        likedUserIds: [],
+        created_at: new Date().toISOString(),
+      };
+      doc.comments.push(newComment);
+      const { error: saveErr } = await writeStoreDoc(supabase, articleId, doc);
+      if (saveErr) {
+        return NextResponse.json({ error: saveErr }, { status: 500 });
+      }
+
+      const notifiedIds = new Set([caller.id]);
+      if (parentComment?.author_id && !notifiedIds.has(parentComment.author_id)) {
+        notifiedIds.add(parentComment.author_id);
+        await safeInsertNotification(supabase, {
+          recipientId: parentComment.author_id,
+          type: "blog_reply",
+          title: `${actorName} replied to your comment`,
+          body: content.slice(0, 120),
+          href: `/bloggers/articles/${article.slug}`,
+        });
+      }
+      if (article.author_id && !notifiedIds.has(article.author_id)) {
+        await safeInsertNotification(supabase, {
+          recipientId: article.author_id,
+          type: "blog_comment",
+          title: `${actorName} commented on your blog post`,
+          body: content.slice(0, 120),
+          href: `/bloggers/articles/${article.slug}`,
+        });
+      }
+
+      const { likedUserIds: _omit, ...publicComment } = newComment;
+      return NextResponse.json({
+        comment: { ...publicComment, likes_count: 0 },
+      });
     }
+
     if (insErr || !created) {
       return NextResponse.json(
         { error: insErr?.message || "Could not post comment." },
@@ -355,11 +521,63 @@ export async function POST(request) {
       .maybeSingle();
 
     if (isMissingTableError(cErr)) {
-      return NextResponse.json(
-        { error: "Blog comment likes table needs migration 058 in Supabase." },
-        { status: 503 }
+      const targetArticleId = articleId;
+      let storeFound = null;
+      if (targetArticleId) {
+        const doc = await readStoreDoc(supabase, targetArticleId);
+        const idx = doc.comments.findIndex((c) => c.id === commentId);
+        if (idx !== -1) storeFound = { articleId: targetArticleId, doc, idx };
+      }
+      if (!storeFound) {
+        storeFound = await findCommentArticleViaStore(supabase, commentId);
+      }
+      if (!storeFound) {
+        return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+      }
+
+      const targetComment = storeFound.doc.comments[storeFound.idx];
+      const set = new Set(
+        Array.isArray(targetComment.likedUserIds) ? targetComment.likedUserIds : []
       );
+      let liked = false;
+      if (set.has(caller.id)) {
+        set.delete(caller.id);
+        liked = false;
+      } else {
+        set.add(caller.id);
+        liked = true;
+      }
+      targetComment.likedUserIds = Array.from(set);
+      const { error: saveErr } = await writeStoreDoc(
+        supabase,
+        storeFound.articleId,
+        storeFound.doc
+      );
+      if (saveErr) {
+        return NextResponse.json({ error: saveErr }, { status: 500 });
+      }
+
+      if (liked && targetComment.author_id && targetComment.author_id !== caller.id) {
+        const { data: article } = await supabase
+          .from("blog_articles")
+          .select("slug")
+          .eq("id", storeFound.articleId)
+          .maybeSingle();
+        await safeInsertNotification(supabase, {
+          recipientId: targetComment.author_id,
+          type: "blog_comment_like",
+          title: `${actorName} liked your comment`,
+          body: String(targetComment.content || "").slice(0, 120),
+          href: article?.slug ? `/bloggers/articles/${article.slug}` : "/bloggers",
+        });
+      }
+
+      return NextResponse.json({
+        liked,
+        likesCount: targetComment.likedUserIds.length,
+      });
     }
+
     if (cErr || !comment) {
       return NextResponse.json({ error: "Comment not found." }, { status: 404 });
     }
@@ -427,11 +645,60 @@ export async function POST(request) {
       return NextResponse.json({ error: "Missing commentId." }, { status: 400 });
     }
 
-    const { data: comment } = await supabase
+    const { data: comment, error: cErr } = await supabase
       .from("blog_article_comments")
       .select("id, article_id, author_id")
       .eq("id", commentId)
       .maybeSingle();
+
+    if (isMissingTableError(cErr)) {
+      let storeFound = null;
+      if (articleId) {
+        const doc = await readStoreDoc(supabase, articleId);
+        const idx = doc.comments.findIndex((c) => c.id === commentId);
+        if (idx !== -1) storeFound = { articleId, doc, idx };
+      }
+      if (!storeFound) {
+        storeFound = await findCommentArticleViaStore(supabase, commentId);
+      }
+      if (!storeFound) {
+        return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+      }
+      const targetComment = storeFound.doc.comments[storeFound.idx];
+      const { data: article } = await supabase
+        .from("blog_articles")
+        .select("author_id")
+        .eq("id", storeFound.articleId)
+        .maybeSingle();
+      if (targetComment.author_id !== caller.id && article?.author_id !== caller.id) {
+        return NextResponse.json(
+          { error: "You can only delete your own comment." },
+          { status: 403 }
+        );
+      }
+      const toRemove = new Set([commentId]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const c of storeFound.doc.comments) {
+          if (c.parent_comment_id && toRemove.has(c.parent_comment_id) && !toRemove.has(c.id)) {
+            toRemove.add(c.id);
+            changed = true;
+          }
+        }
+      }
+      storeFound.doc.comments = storeFound.doc.comments.filter((c) => !toRemove.has(c.id));
+      const { error: saveErr } = await writeStoreDoc(
+        supabase,
+        storeFound.articleId,
+        storeFound.doc
+      );
+      if (saveErr) {
+        return NextResponse.json({ error: saveErr }, { status: 500 });
+      }
+      return NextResponse.json({ deleted: true });
+    }
+
     if (!comment) {
       return NextResponse.json({ error: "Comment not found." }, { status: 404 });
     }
