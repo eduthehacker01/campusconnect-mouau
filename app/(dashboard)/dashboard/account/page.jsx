@@ -20,6 +20,7 @@ import { INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
 import { PushNotificationSettings } from "@/components/account/PushNotificationSettings";
 import { ModerationAppealsPanel } from "@/components/account/ModerationAppealsPanel";
+import { CommunityVerificationPanel } from "@/components/account/CommunityVerificationPanel";
 
 function ToggleRow({ id, label, description, checked, onChange }) {
   return (
@@ -639,137 +640,13 @@ export default function DashboardAccountPage() {
         </div>
       </section>
 
-      {/* User Verification Foundation */}
-      <section className="surface-panel space-y-4 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldIcon className="h-4 w-4 text-brand-400" />
-            <h2 className="text-sm font-semibold text-white">
-              Community Verification
-            </h2>
-          </div>
-          <Badge
-            variant={
-              profile?.kyc_status === "approved"
-                ? "verified"
-                : verifRequests.some((r) => r.status === "pending" || r.status === "under_review")
-                ? "gold"
-                : "subtle"
-            }
-          >
-            {profile?.kyc_status === "approved"
-              ? "Verified Member"
-              : verifRequests.some((r) => r.status === "pending" || r.status === "under_review")
-              ? "Pending Manual Review"
-              : "Unverified"}
-          </Badge>
-        </div>
-
-        <p className="text-xs leading-relaxed text-slate-400">
-          Verification badges are never awarded automatically. Submit your
-          community category and supporting details below for manual review by
-          the MOUAU Connect moderation team.
-        </p>
-
-        {profile?.kyc_status !== "approved" && (
-          <form onSubmit={handleSubmitVerification} className="space-y-3.5">
-            <div>
-              <label
-                htmlFor="verif-category"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Verification Category
-              </label>
-              <select
-                id="verif-category"
-                value={verifCategory}
-                onChange={(e) => setVerifCategory(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                {VERIFICATION_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="verif-info"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Supporting Details
-              </label>
-              <textarea
-                id="verif-info"
-                rows={3}
-                value={verifInfo}
-                onChange={(e) => setVerifInfo(e.target.value)}
-                placeholder="e.g. MOUAU Matric Number & Department, Graduation Year, Business Name & Umudike Address, or Service Portfolio…"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            {verifError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
-              >
-                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{verifError}</span>
-              </div>
-            )}
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={verifLoading}
-                className="btn-secondary"
-              >
-                {verifLoading ? "Submitting…" : "Submit Verification Request"}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {verifRequests.length > 0 && (
-          <div className="border-t border-white/[0.06] pt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Recent Verification Requests
-            </p>
-            <ul className="mt-2 space-y-2">
-              {verifRequests.map((req) => (
-                <li
-                  key={req.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-forest-950/60 px-3.5 py-2.5 text-xs"
-                >
-                  <div>
-                    <p className="font-medium text-white">{req.category}</p>
-                    <p className="text-[11px] text-slate-400">
-                      Submitted{" "}
-                      {new Date(req.created_at).toLocaleDateString("en-NG", {
-                        dateStyle: "medium",
-                      })}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={
-                      req.status === "approved"
-                        ? "verified"
-                        : req.status === "rejected"
-                        ? "danger"
-                        : "gold"
-                    }
-                  >
-                    {req.status}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
+      {/* Community Verification (Student School ID + Face / Non-Student Gov ID + Face) */}
+      <CommunityVerificationPanel
+        verifRequests={verifRequests}
+        onSubmitted={(created) => {
+          if (created) setVerifRequests((prev) => [created, ...prev]);
+        }}
+      />
 
       {/* Account Deletion Request */}
       <section className="surface-panel space-y-4 border-rose-500/20 p-6">

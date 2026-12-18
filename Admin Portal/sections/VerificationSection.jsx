@@ -95,12 +95,60 @@ export function VerificationSection() {
                   <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
                     {r.category}
                   </span>
+                  {r.applicant_type && (
+                    <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                      {r.applicant_type === "student" ? "Student" : "Non-Student"}
+                    </span>
+                  )}
+                  {r.id_document_type && (
+                    <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                      {r.id_document_type}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-500">
                   @{r.applicant?.username || "none"} · {r.applicant?.email || r.user_id}
                   {r.applicant?.matric_number ? ` · Matric: ${r.applicant.matric_number}` : ""}
                 </p>
                 <p className="rounded-xl bg-slate-50 p-2.5 text-slate-700">{r.supporting_info}</p>
+                {(r.id_document_signed_url || r.face_photo_signed_url) && (
+                  <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
+                    {r.id_document_signed_url && (
+                      <a
+                        href={r.id_document_signed_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                      >
+                        <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          {r.id_document_type || "ID Document"} (click to enlarge)
+                        </p>
+                        <img
+                          src={r.id_document_signed_url}
+                          alt={r.id_document_type || "ID document"}
+                          className="h-36 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                      </a>
+                    )}
+                    {r.face_photo_signed_url && (
+                      <a
+                        href={r.face_photo_signed_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                      >
+                        <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          Live Face Verification (click to enlarge)
+                        </p>
+                        <img
+                          src={r.face_photo_signed_url}
+                          alt="Live face verification selfie"
+                          className="h-36 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                      </a>
+                    )}
+                  </div>
+                )}
                 {r.reviewer_notes && (
                   <p className="text-[11px] font-medium text-[#177e1a]">Reviewer note: {r.reviewer_notes}</p>
                 )}

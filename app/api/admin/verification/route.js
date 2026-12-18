@@ -39,12 +39,34 @@ export async function GET(request) {
     for (const p of profs || []) profileMap.set(p.id, p);
   }
 
+  const enriched = await Promise.all(
+    (requests || []).map(async (r) => {
+      let idDocumentSignedUrl = null;
+      let facePhotoSignedUrl = null;
+      if (r.id_document_path) {
+        const { data: signed } = await service.storage
+          .from("verification-docs")
+          .createSignedUrl(r.id_document_path, 900);
+        idDocumentSignedUrl = signed?.signedUrl || null;
+      }
+      if (r.face_photo_path) {
+        const { data: signed } = await service.storage
+          .from("verification-docs")
+          .createSignedUrl(r.face_photo_path, 900);
+        facePhotoSignedUrl = signed?.signedUrl || null;
+      }
+      return {
+        ...r,
+        applicant: profileMap.get(r.user_id) || null,
+        id_document_signed_url: idDocumentSignedUrl,
+        face_photo_signed_url: facePhotoSignedUrl,
+      };
+    })
+  );
+
   return NextResponse.json({
     ok: true,
-    requests: (requests || []).map((r) => ({
-      ...r,
-      applicant: profileMap.get(r.user_id) || null,
-    })),
+    requests: enriched,
   });
 }
 
