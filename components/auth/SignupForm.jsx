@@ -295,13 +295,10 @@ export function SignupForm() {
             type="button"
             onClick={handleResendVerification}
             disabled={resending}
-            className="btn-secondary flex-1"
+            className={isGmail ? "btn-secondary flex-1" : "btn-primary flex-1"}
           >
             {resending ? "Resending…" : "Resend Link"}
           </button>
-          <Link href="/login" className={isGmail ? "btn-secondary flex-1" : "btn-primary flex-1"}>
-            Go to Log In
-          </Link>
         </div>
       </div>
     );
