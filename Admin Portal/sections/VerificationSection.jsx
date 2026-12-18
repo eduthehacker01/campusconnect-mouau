@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AdminEmptyState,
   AdminErrorCard,
@@ -9,12 +10,20 @@ import {
   AdminStatusBadge,
   useAdminApi,
 } from "@admin/components/AdminUiPrimitives";
+import { SearchIcon } from "@/components/ui/Icons";
 
 export function VerificationSection() {
+  const sp = useSearchParams();
+  const initialSearch = sp.get("search") || "";
   const [statusFilter, setStatusFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const { data, loading, error, reload, mutate } = useAdminApi(
     `/api/admin/verification?status=${encodeURIComponent(statusFilter)}`
   );
+
+  useEffect(() => {
+    setSearchQuery(initialSearch);
+  }, [initialSearch]);
 
   const [selected, setSelected] = useState(null);
   const [action, setAction] = useState("approve");
@@ -22,7 +31,36 @@ export function VerificationSection() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState("");
 
-  const requests = Array.isArray(data?.requests) ? data.requests : [];
+  const requests = useMemo(
+    () => (Array.isArray(data?.requests) ? data.requests : []),
+    [data]
+  );
+
+  const filteredRequests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return requests;
+    return requests.filter((r) => {
+      const haystack = [
+        r.id,
+        r.user_id,
+        r.category,
+        r.applicant_type,
+        r.id_document_type,
+        r.supporting_info,
+        r.reviewer_notes,
+        r.status,
+        r.applicant?.full_name,
+        r.applicant?.username,
+        r.applicant?.email,
+        r.applicant?.matric_number,
+        r.applicant?.department,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [requests, searchQuery]);
 
   const handleDecision = async (e) => {
     e.preventDefault();
@@ -48,40 +86,65 @@ export function VerificationSection() {
         description="Approve, reject, request additional details, or revoke Student, Graduate, Business, Service Provider, and Blogger verifications."
       />
 
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        {[
-          { k: "all", l: "All Requests" },
-          { k: "pending", l: "Pending" },
-          { k: "under_review", l: "Under Review" },
-          { k: "info_requested", l: "Info Requested" },
-          { k: "approved", l: "Approved" },
-          { k: "rejected", l: "Rejected" },
-          { k: "revoked", l: "Revoked" },
-        ].map((s) => (
-          <button
-            key={s.k}
-            type="button"
-            onClick={() => setStatusFilter(s.k)}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
-              statusFilter === s.k
-                ? "bg-[#1D9D21] text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {s.l}
-          </button>
-        ))}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search requests by name, @username, email, matric number, category, ID type, or note…"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-[#1D9D21] focus:bg-white"
+            />
+          </div>
+          <span className="shrink-0 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-[#177e1a] sm:self-auto">
+            {filteredRequests.length} matching {filteredRequests.length === 1 ? "request" : "requests"}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { k: "all", l: "All Requests" },
+            { k: "pending", l: "Pending" },
+            { k: "under_review", l: "Under Review" },
+            { k: "info_requested", l: "Info Requested" },
+            { k: "approved", l: "Approved" },
+            { k: "rejected", l: "Rejected" },
+            { k: "revoked", l: "Revoked" },
+          ].map((s) => (
+            <button
+              key={s.k}
+              type="button"
+              onClick={() => setStatusFilter(s.k)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                statusFilter === s.k
+                  ? "bg-[#1D9D21] text-white"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {s.l}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (
         <AdminLoadingSkeleton rows={5} />
       ) : error ? (
         <AdminErrorCard error={error} onRetry={() => reload()} />
-      ) : requests.length === 0 ? (
-        <AdminEmptyState title="No verification requests" description="No submissions match the selected status." />
+      ) : filteredRequests.length === 0 ? (
+        <AdminEmptyState
+          title="No verification requests"
+          description={
+            searchQuery.trim()
+              ? `No verification requests matched "${searchQuery.trim()}".`
+              : "No submissions match the selected status."
+          }
+        />
       ) : (
         <div className="space-y-3">
-          {requests.map((r) => (
+          {filteredRequests.map((r) => (
             <div
               key={r.id}
               className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"

@@ -124,6 +124,7 @@ export function LaunchAdOverlay() {
   const checkingRef = useRef(false);
   const recentSubmitUntilRef = useRef(0);
   const initializedUserRef = useRef("");
+  const pendingSwipeAdRef = useRef(false);
   const ownUsername = profile?.username || user?.user_metadata?.username || "";
 
   // Track form submissions so an advert never interrupts someone submitting a form
@@ -138,13 +139,19 @@ export function LaunchAdOverlay() {
     const onAdPublished = () => {
       setScheduleTick((t) => t + 1);
     };
+    const onDatingSwipeAd = () => {
+      pendingSwipeAdRef.current = true;
+      setScheduleTick((t) => t + 1);
+    };
     document.addEventListener("submit", onSubmit, true);
     window.addEventListener("mouau-chat-state-change", onChatState);
     window.addEventListener("mouau-ad-published", onAdPublished);
+    window.addEventListener("mouau-dating-swipe-ad", onDatingSwipeAd);
     return () => {
       document.removeEventListener("submit", onSubmit, true);
       window.removeEventListener("mouau-chat-state-change", onChatState);
       window.removeEventListener("mouau-ad-published", onAdPublished);
+      window.removeEventListener("mouau-dating-swipe-ad", onDatingSwipeAd);
     };
   }, []);
 
@@ -240,30 +247,39 @@ export function LaunchAdOverlay() {
       return;
     }
 
-    if (!schedule || !Number.isFinite(schedule.nextDueAt) || now < schedule.nextDueAt) {
+    const isSwipeTriggered = pendingSwipeAdRef.current;
+    if (
+      !isSwipeTriggered &&
+      (!schedule || !Number.isFinite(schedule.nextDueAt) || now < schedule.nextDueAt)
+    ) {
       return;
     }
 
     checkingRef.current = true;
     try {
       const settings = await fetchAdSettingsClient();
-      if (!settings.fullscreen_enabled) return;
+      if (!settings.fullscreen_enabled && !isSwipeTriggered) return;
 
-      const ads = await fetchActiveAdsForClient({ format: "fullscreen" });
+      let ads = await fetchActiveAdsForClient({ format: "fullscreen" });
+      if ((!ads || ads.length === 0) && isSwipeTriggered) {
+        ads = await fetchActiveAdsForClient({ format: "standard" });
+      }
       if (!ads || ads.length === 0) {
+        pendingSwipeAdRef.current = false;
         writeSchedule(userId, {
           nextDueAt: Date.now() + AD_INTERVAL_MS,
-          lastAdId: schedule.lastAdId,
-          nextIndex: schedule.nextIndex,
+          lastAdId: schedule?.lastAdId || null,
+          nextIndex: schedule?.nextIndex || 0,
         });
         return;
       }
 
       if (isPathExcluded(pathname, ownUsername) || isUserBusyInFlow()) {
-        // Pause until user leaves chat/profile — keep nextDueAt due
+        // Pause until user leaves chat/profile — keep pending trigger / nextDueAt due
         return;
       }
 
+      pendingSwipeAdRef.current = false;
       const { chosen, nextIndex } = pickNextChronologicalAd(ads, schedule);
       if (!chosen) return;
 

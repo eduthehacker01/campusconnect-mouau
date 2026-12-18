@@ -95,6 +95,54 @@ export function DatingDiscover({
   const dragXRef = useRef(0);
   const pointerIdRef = useRef(null);
   const movedRef = useRef(false);
+  const swipeCounterRef = useRef({ likes: 0, rejects: 0 });
+
+  useEffect(() => {
+    if (!userId || typeof window === "undefined") return;
+    try {
+      const raw = window.sessionStorage.getItem(`mouau_dating_swipe_counts_${userId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        swipeCounterRef.current = {
+          likes: Math.max(0, Number(parsed?.likes || 0)),
+          rejects: Math.max(0, Number(parsed?.rejects || 0)),
+        };
+      }
+    } catch {}
+  }, [userId]);
+
+  const recordSwipeTrigger = (kind) => {
+    const cur = swipeCounterRef.current;
+    let shouldTrigger = false;
+    if (kind === "like") {
+      cur.likes += 1;
+      if (cur.likes >= 5) {
+        cur.likes = 0;
+        shouldTrigger = true;
+      }
+    } else if (kind === "reject") {
+      cur.rejects += 1;
+      if (cur.rejects >= 5) {
+        cur.rejects = 0;
+        shouldTrigger = true;
+      }
+    } else if (kind === "rewind") {
+      cur.rejects = Math.max(0, cur.rejects - 1);
+    }
+    if (userId && typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          `mouau_dating_swipe_counts_${userId}`,
+          JSON.stringify(cur)
+        );
+      } catch {}
+    }
+    if (shouldTrigger && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("mouau-dating-swipe-ad", { detail: { trigger: kind } })
+      );
+    }
+  };
   const viewedSetRef = useRef(new Set());
   const likingIdsRef = useRef(new Set());
   const likesLeftRef = useRef(likesLeft);
@@ -219,6 +267,7 @@ export function DatingDiscover({
     removeProfile(target.user_id);
     onLikeSent?.();
     showToast(`You liked ${target.display_name} ❤️`);
+    recordSwipeTrigger("like");
 
     const { matched, limitReached, error } = await likeDatingProfile(
       userId,
@@ -254,12 +303,14 @@ export function DatingDiscover({
   const handleSkip = () => {
     if (!current || busy) return;
     removeProfile(current.user_id, true);
+    recordSwipeTrigger("reject");
   };
 
   const handleRewind = () => {
     if (skippedHistory.length === 0 || busy) return;
     const [lastSkipped, ...rest] = skippedHistory;
     setSkippedHistory(rest);
+    recordSwipeTrigger("rewind");
     setAllProfiles((prev) => [
       lastSkipped,
       ...prev.filter((p) => p.user_id !== lastSkipped.user_id),

@@ -188,33 +188,62 @@ export function GlobalSearchSection() {
   const initialQ = sp.get("q") || "";
   const [input, setInput] = useState(initialQ);
   const [queryTerm, setQueryTerm] = useState(initialQ);
+  const [activeGroup, setActiveGroup] = useState("all");
   const { data, loading, error, reload } = useAdminApi(
     `/api/admin/search?q=${encodeURIComponent(queryTerm)}`
   );
 
   useEffect(() => {
-    if (initialQ && initialQ !== queryTerm) {
-      setInput(initialQ);
-      setQueryTerm(initialQ);
-    }
-  }, [initialQ, queryTerm]);
+    setInput(initialQ);
+    setQueryTerm(initialQ);
+    setActiveGroup("all");
+  }, [initialQ]);
 
-  const results = Array.isArray(data?.results) ? data.results : [];
+  useEffect(() => {
+    const trimmed = input.trim();
+    const t = setTimeout(() => {
+      if (trimmed.length >= 2) {
+        setQueryTerm(trimmed);
+      } else if (trimmed.length === 0 && queryTerm !== "") {
+        setQueryTerm("");
+      }
+    }, 280);
+    return () => clearTimeout(t);
+  }, [input, queryTerm]);
+
+  const results = useMemo(
+    () => (Array.isArray(data?.results) ? data.results : []),
+    [data]
+  );
+
+  const groupCounts = useMemo(() => {
+    const map = new Map();
+    for (const r of results) {
+      map.set(r.group, (map.get(r.group) || 0) + 1);
+    }
+    return Array.from(map.entries());
+  }, [results]);
+
+  const visibleResults = useMemo(() => {
+    if (activeGroup === "all") return results;
+    return results.filter((r) => r.group === activeGroup);
+  }, [results, activeGroup]);
 
   return (
     <div className="space-y-6">
       <AdminSectionHeader
         eyebrow="Cross-Platform Lookup"
         title="Global Administrative Search"
-        description="Search names, @usernames, emails, user IDs, report IDs, posts, events, communities, ads, businesses, and listings."
+        description="Search everything in the Admin Portal: users, matric numbers, verification requests, reports, appeals, events, ads, payments, listings, jobs, dating, services, accommodation, blogs, lost & found, businesses, logs, and pages."
       />
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          setActiveGroup("all");
           setQueryTerm(input.trim());
         }}
-        className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+        className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row"
       >
         <div className="relative flex-1">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -222,8 +251,8 @@ export function GlobalSearchSection() {
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Enter at least 2 characters (name, @username, email, UUID, title)…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs text-slate-900"
+            placeholder="Search anything (name, @username, email, matric no, payment ref, title, UUID)…"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-[#1D9D21] focus:bg-white"
           />
         </div>
         <button
@@ -234,17 +263,50 @@ export function GlobalSearchSection() {
         </button>
       </form>
 
+      {groupCounts.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveGroup("all")}
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+              activeGroup === "all"
+                ? "bg-[#1D9D21] text-white"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            All ({results.length})
+          </button>
+          {groupCounts.map(([group, count]) => (
+            <button
+              key={group}
+              type="button"
+              onClick={() => setActiveGroup(group)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                activeGroup === group
+                  ? "bg-[#1D9D21] text-white"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {group} ({count})
+            </button>
+          ))}
+        </div>
+      )}
+
       {!queryTerm || queryTerm.length < 2 ? (
-        <AdminEmptyState title="Enter a search query" description="Results respect your administrator role permissions." />
+        <AdminEmptyState
+          title="Enter a search query"
+          description="Type at least 2 characters to search users, verifications, reports, ads, payments, content, and Admin Portal pages."
+        />
       ) : loading ? (
         <AdminLoadingSkeleton rows={5} />
       ) : error ? (
         <AdminErrorCard error={error} onRetry={() => reload()} />
-      ) : results.length === 0 ? (
+      ) : visibleResults.length === 0 ? (
         <AdminEmptyState title="No matching records found" description={`No platform records matched "${queryTerm}".`} />
       ) : (
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs">
-          {results.map((r, idx) => (
+          {visibleResults.map((r, idx) => (
             <Link
               key={`${r.group}-${r.id}-${idx}`}
               href={r.href}

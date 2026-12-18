@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ADMIN_NAV_GROUPS } from "@admin/constants/roles";
@@ -17,6 +17,10 @@ export function AdminShell({ activeSection = "overview", children }) {
     system: false,
   });
   const [quickQuery, setQuickQuery] = useState("");
+  const [liveResults, setLiveResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchBoxRef = useRef(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
 
   useEffect(() => {
@@ -32,6 +36,57 @@ export function AdminShell({ activeSection = "overview", children }) {
       .catch(() => {});
   }, [accessToken, activeSection]);
 
+  useEffect(() => {
+    const trimmed = quickQuery.trim();
+    if (!accessToken || trimmed.length < 2) {
+      setLiveResults([]);
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/admin/search?q=${encodeURIComponent(trimmed)}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled) return;
+          setLiveResults(Array.isArray(j?.results) ? j.results : []);
+        })
+        .catch(() => {
+          if (!cancelled) setLiveResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [accessToken, quickQuery]);
+
+  useEffect(() => {
+    const handlePointerDown = (e) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   const toggleGroup = (id) => {
     setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -40,6 +95,7 @@ export function AdminShell({ activeSection = "overview", children }) {
     e.preventDefault();
     const q = quickQuery.trim();
     if (!q) return;
+    setDropdownOpen(false);
     setMobileNavOpen(false);
     router.push(`/admin-portal/search?q=${encodeURIComponent(q)}`);
   };
@@ -151,8 +207,8 @@ export function AdminShell({ activeSection = "overview", children }) {
     <div className="min-h-screen bg-[#f4f8f5] text-slate-900">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap sm:px-6">
+          <div className="order-1 flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -178,20 +234,119 @@ export function AdminShell({ activeSection = "overview", children }) {
             </Link>
           </div>
 
-          <form onSubmit={handleQuickSearch} className="hidden max-w-sm flex-1 md:block">
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Global search: name, @username, email, report ID…"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-xs text-slate-900 outline-none transition focus:border-[#1D9D21] focus:bg-white"
-              />
-            </div>
-          </form>
+          <div
+            ref={searchBoxRef}
+            className="relative order-3 w-full min-w-0 sm:order-2 sm:max-w-md sm:flex-1"
+          >
+            <form onSubmit={handleQuickSearch}>
+              <div className="relative">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={quickQuery}
+                  onFocus={() => {
+                    if (quickQuery.trim().length >= 2) setDropdownOpen(true);
+                  }}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setQuickQuery(nextVal);
+                    setDropdownOpen(nextVal.trim().length >= 2);
+                  }}
+                  placeholder="Search everything: users, verification, reports, ads, events, listings…"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-14 text-xs text-slate-900 outline-none transition focus:border-[#1D9D21] focus:bg-white"
+                />
+                {quickQuery.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickQuery("");
+                      setLiveResults([]);
+                      setDropdownOpen(false);
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                  >
+                    <CloseIcon className="h-3 w-3" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  aria-label="Open full search results"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#1D9D21]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#177e1a] hover:bg-[#1D9D21]/20"
+                >
+                  Go
+                </button>
+              </div>
+            </form>
 
-          <div className="flex items-center gap-2">
+            {dropdownOpen && quickQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
+                <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white/95 px-3 py-2 text-[11px] backdrop-blur-xs">
+                  <span className="font-semibold text-slate-600">
+                    {searching
+                      ? "Searching all Admin Portal records…"
+                      : `${liveResults.length} match${liveResults.length === 1 ? "" : "es"} across Admin Portal`}
+                  </span>
+                  <Link
+                    href={`/admin-portal/search?q=${encodeURIComponent(quickQuery.trim())}`}
+                    onClick={() => setDropdownOpen(false)}
+                    className="font-bold text-[#177e1a] hover:underline"
+                  >
+                    Full search →
+                  </Link>
+                </div>
+
+                {searching && liveResults.length === 0 ? (
+                  <p className="px-3 py-4 text-center text-xs text-slate-500">
+                    Searching users, verifications, reports, ads, listings & logs…
+                  </p>
+                ) : liveResults.length === 0 ? (
+                  <p className="px-3 py-4 text-center text-xs text-slate-500">
+                    No records matched &ldquo;{quickQuery.trim()}&rdquo;.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {liveResults.slice(0, 18).map((r, idx) => (
+                      <Link
+                        key={`${r.group}-${r.id}-${idx}`}
+                        href={r.href}
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs transition hover:bg-slate-50"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="inline-block shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#177e1a]">
+                              {r.group}
+                            </span>
+                            <p className="truncate font-bold text-slate-900">{r.title}</p>
+                          </div>
+                          {r.subtitle && (
+                            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                              {r.subtitle}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#177e1a]">
+                          Open →
+                        </span>
+                      </Link>
+                    ))}
+                    {liveResults.length > 18 && (
+                      <Link
+                        href={`/admin-portal/search?q=${encodeURIComponent(quickQuery.trim())}`}
+                        onClick={() => setDropdownOpen(false)}
+                        className="block bg-slate-50 px-3 py-2 text-center text-[11px] font-bold text-[#177e1a] hover:bg-slate-100"
+                      >
+                        View all {liveResults.length} results →
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="order-2 flex items-center gap-2 sm:order-3">
             <Link
               href="/admin-portal/notifications"
               aria-label="Admin notifications"
