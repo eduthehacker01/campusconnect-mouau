@@ -6,6 +6,10 @@ import { AlertIcon } from "@/components/ui/Icons";
 
 const ADMIN_API_CACHE = new Map();
 
+export function clearAdminApiCache() {
+  ADMIN_API_CACHE.clear();
+}
+
 export function useAdminApi(url) {
   const { accessToken } = useAdminPortal();
   const cachedEntry = url ? ADMIN_API_CACHE.get(url) : null;
@@ -20,10 +24,13 @@ export function useAdminApi(url) {
       const hasCached = Boolean(targetUrl && ADMIN_API_CACHE.has(targetUrl));
       if (!silent && !hasCached) setLoading(true);
       setError("");
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
       try {
         const res = await fetch(targetUrl, {
           headers: { Authorization: `Bearer ${accessToken}` },
           cache: "no-store",
+          ...(controller ? { signal: controller.signal } : {}),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -33,8 +40,11 @@ export function useAdminApi(url) {
           setData(json);
         }
       } catch {
-        if (!hasCached) setError("Network error while communicating with Admin Portal server.");
+        if (!hasCached) {
+          setError("Network error while communicating with Admin Portal server.");
+        }
       } finally {
+        if (timeoutId) clearTimeout(timeoutId);
         setLoading(false);
       }
     },

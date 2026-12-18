@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { clearAdminApiCache } from "@admin/components/AdminUiPrimitives";
 import { ADMIN_ROLE_META, hasAdminPermission } from "@admin/constants/roles";
 import { AdminLoginCard } from "@admin/components/AdminLoginCard";
 import { ArrowLeftIcon, ShieldIcon } from "@/components/ui/Icons";
@@ -13,41 +15,48 @@ export function useAdminPortal() {
   return useContext(AdminPortalContext);
 }
 
-const ADMIN_SESSION_CACHE_KEY = "mouau_admin_session_cache_v1";
-const ADMIN_SESSION_CACHE_TTL_MS = 10 * 60 * 1000;
+const ADMIN_SESSION_CACHE_KEY = "mouau_admin_session_cache_v2";
+const ADMIN_SESSION_CACHE_TTL_MS = 15 * 60 * 1000;
 
 function readCachedAdminSession() {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(ADMIN_SESSION_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.authorized || !parsed?.accessToken || !parsed?.cachedAt) return null;
-    if (Date.now() - Number(parsed.cachedAt) > ADMIN_SESSION_CACHE_TTL_MS) {
-      window.localStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
-      return null;
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    try {
+      const raw = store?.getItem(ADMIN_SESSION_CACHE_KEY);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!parsed?.authorized || !parsed?.accessToken || !parsed?.cachedAt) continue;
+      if (Date.now() - Number(parsed.cachedAt) > ADMIN_SESSION_CACHE_TTL_MS) {
+        store.removeItem(ADMIN_SESSION_CACHE_KEY);
+        continue;
+      }
+      return parsed;
+    } catch {
+      // Ignore storage read errors.
     }
-    return parsed;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 function writeCachedAdminSession(state) {
   if (typeof window === "undefined") return;
-  try {
-    if (!state?.authorized || !state?.accessToken) {
-      window.localStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
-      return;
-    }
-    window.localStorage.setItem(
-      ADMIN_SESSION_CACHE_KEY,
-      JSON.stringify({ ...state, cachedAt: Date.now() })
-    );
-  } catch {}
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    try {
+      if (!state?.authorized || !state?.accessToken) {
+        store?.removeItem(ADMIN_SESSION_CACHE_KEY);
+      } else {
+        store?.setItem(
+          ADMIN_SESSION_CACHE_KEY,
+          JSON.stringify({ ...state, cachedAt: Date.now() })
+        );
+      }
+    } catch {}
+  }
 }
 
 export function AdminAuthGate({ children }) {
+  const authGate = useAuthGate();
+  const sharedSession = authGate?.session || null;
   const [checking, setChecking] = useState(true);
   const [sessionState, setSessionState] = useState({
     authenticated: false,
@@ -74,10 +83,26 @@ export function AdminAuthGate({ children }) {
     }
 
     if (!silent) setChecking(true);
-    const current =
-      explicitSession !== undefined
-        ? explicitSession
-        : (await supabase.auth.getSession()).data?.session || null;
+    let current = explicitSession !== undefined ? explicitSession : null;
+    if (explicitSession === undefined) {
+      if (sharedSession?.access_token) {
+        current = sharedSession;
+      } else if (authGate?.sessionChecked && !sharedSession) {
+        current = null;
+      } else {
+        try {
+          const sessionRes = await Promise.race([
+            supabase.auth.getSession(),
+            new Promise((resolve) =>
+              setTimeout(() => resolve({ data: { session: null } }), 4500)
+            ),
+          ]);
+          current = sessionRes?.data?.session || null;
+        } catch {
+          current = null;
+        }
+      }
+    }
 
     if (!current?.access_token) {
       writeCachedAdminSession(null);
@@ -95,10 +120,16 @@ export function AdminAuthGate({ children }) {
       return;
     }
 
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), 8000)
+      : null;
+
     try {
       const res = await fetch("/api/admin/session", {
         headers: { Authorization: `Bearer ${current.access_token}` },
         cache: "no-store",
+        ...(controller ? { signal: controller.signal } : {}),
       });
       const json = await res.json().catch(() => ({}));
 
@@ -137,23 +168,33 @@ export function AdminAuthGate({ children }) {
           ...prev,
           authenticated: true,
           authorized: false,
-          error: "Unable to verify administrator session. Check your connection.",
+          error: "Unable to verify administrator session. Check your connection and retry.",
         }));
       }
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       setChecking(false);
     }
-  }, []);
+  }, [sharedSession]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     const cached = readCachedAdminSession();
-    if (cached) {
-      setSessionState(cached);
+    const sameUser =
+      !sharedSession?.user?.id ||
+      !cached?.admin?.id ||
+      cached.admin.id === sharedSession.user.id;
+
+    if (cached && sameUser) {
+      setSessionState(
+        sharedSession?.access_token
+          ? { ...cached, accessToken: sharedSession.access_token }
+          : cached
+      );
       setChecking(false);
-      verifyAdminSession(undefined, { silent: true });
+      verifyAdminSession(sharedSession || undefined, { silent: true });
     } else {
-      verifyAdminSession();
+      verifyAdminSession(sharedSession || undefined);
     }
     if (!supabase) return;
     const {
@@ -163,10 +204,11 @@ export function AdminAuthGate({ children }) {
       verifyAdminSession(nextSession, { silent: Boolean(readCachedAdminSession()) });
     });
     return () => subscription?.unsubscribe();
-  }, [verifyAdminSession]);
+  }, [verifyAdminSession, sharedSession]);
 
   const handleSignOut = async () => {
     writeCachedAdminSession(null);
+    clearAdminApiCache();
     const supabase = getSupabaseBrowserClient();
     await supabase?.auth.signOut();
     await verifyAdminSession(null);
@@ -209,9 +251,18 @@ export function AdminAuthGate({ children }) {
               : "This restricted area is limited to explicitly authorised administrators."}
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+            {sessionState.error !== "You are not authorised to access the Admin Portal." && (
+              <button
+                type="button"
+                onClick={() => verifyAdminSession()}
+                className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
+              >
+                Retry
+              </button>
+            )}
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5" />
               <span>Return to MOUAU Connect</span>
