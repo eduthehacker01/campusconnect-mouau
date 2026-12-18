@@ -143,37 +143,52 @@ export async function computeQualifyingReportMap(service) {
       .limit(1000),
   ]);
 
-  const registerIncident = (reportedUserId, dedupeKey, reportObj) => {
+  const registerIncident = (reportedUserId, reporterKey, dedupeKey, reportObj) => {
     if (!reportedUserId) return;
     if (!userBuckets.has(reportedUserId)) {
       userBuckets.set(reportedUserId, {
-        qualifyingCount: 0,
+        qualifyingCount: 0, // Distinct reporters (used for 1-3 / 4-6 / 7-9 / 10+ thresholds)
+        distinctIncidentCount: 0,
         totalCount: 0,
+        seenReporters: new Set(),
         seenKeys: new Set(),
+        reasons: new Set(),
         reports: [],
       });
     }
     const entry = userBuckets.get(reportedUserId);
     entry.totalCount += 1;
     entry.reports.push(reportObj);
+    if (reportObj.reason) entry.reasons.add(reportObj.reason);
     const st = String(reportObj.status || "pending").toLowerCase();
-    if (!IGNORED_STATUSES.has(st) && !entry.seenKeys.has(dedupeKey)) {
-      entry.seenKeys.add(dedupeKey);
-      entry.qualifyingCount += 1;
+    if (!IGNORED_STATUSES.has(st)) {
+      if (!entry.seenKeys.has(dedupeKey)) {
+        entry.seenKeys.add(dedupeKey);
+        entry.distinctIncidentCount += 1;
+      }
+      if (reporterKey && !entry.seenReporters.has(reporterKey)) {
+        entry.seenReporters.add(reporterKey);
+        entry.qualifyingCount += 1;
+      }
     }
   };
 
   for (const r of stdRes.data || []) {
     if (!r.reported_user_id) continue;
-    const reporterKey = r.reporter_id || r.reporter_fingerprint || r.id;
+    const reporterKey = r.reporter_id
+      ? `u:${r.reporter_id}`
+      : r.reporter_fingerprint
+      ? `g:${r.reporter_fingerprint}`
+      : `r:${r.id}`;
     const dedupeKey = `${reporterKey}::${r.target_type}::${r.target_id}`;
-    registerIncident(r.reported_user_id, dedupeKey, { ...r, source: "reports" });
+    registerIncident(r.reported_user_id, reporterKey, dedupeKey, { ...r, source: "reports" });
   }
 
   for (const dr of datingRes.data || []) {
     if (!dr.reported_user) continue;
-    const dedupeKey = `${dr.reporter_id}::dating_profile::${dr.reported_user}`;
-    registerIncident(dr.reported_user, dedupeKey, {
+    const reporterKey = dr.reporter_id ? `u:${dr.reporter_id}` : `dr:${dr.id}`;
+    const dedupeKey = `${reporterKey}::dating_profile::${dr.reported_user}`;
+    registerIncident(dr.reported_user, reporterKey, dedupeKey, {
       ...dr,
       reported_user_id: dr.reported_user,
       target_type: "dating_profile",

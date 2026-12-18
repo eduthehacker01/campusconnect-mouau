@@ -68,6 +68,7 @@ export function ReportsSection() {
 
   const reports = Array.isArray(data?.reports) ? data.reports : [];
   const thresholdAccounts = Array.isArray(data?.thresholdAccounts) ? data.thresholdAccounts : [];
+  const fraudAlerts = Array.isArray(data?.fraudAlerts) ? data.fraudAlerts : [];
   const admins = Array.isArray(data?.admins) ? data.admins : [];
   const canResolve = can("reports:moderate");
 
@@ -119,6 +120,82 @@ export function ReportsSection() {
                 <AdminStatusBadge status={acc.severity?.tier} />
                 <span className="font-extrabold">{acc.qualifyingCount}</span>
               </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Marketplace Suspicious Activity & Fraud Detection Alerts (Human Review Only) */}
+      {fraudAlerts.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertIcon className="h-4 w-4 text-rose-600" />
+              <p className="text-xs font-bold text-slate-900">
+                Marketplace Suspicious Activity &amp; Fraud Signals ({fraudAlerts.length})
+              </p>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500">
+              Automated flags require admin verification — never auto-banned
+            </span>
+          </div>
+
+          <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+            {fraudAlerts.slice(0, 10).map((alert) => (
+              <div
+                key={alert.sellerId}
+                className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900">
+                        {alert.sellerName}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {alert.username ? `@${alert.username}` : alert.sellerId.slice(0, 8)} ·{" "}
+                        {alert.activeListingCount} active listings ·{" "}
+                        {alert.distinctReporters} distinct report(s)
+                      </p>
+                    </div>
+                    <AdminStatusBadge status={alert.topSeverity} />
+                  </div>
+
+                  <ul className="space-y-1 pt-1 text-[11px] text-slate-700">
+                    {alert.signals.map((sig) => (
+                      <li key={sig.code} className="rounded-lg bg-slate-50 px-2.5 py-1.5">
+                        <span className="font-semibold text-slate-900">{sig.label}:</span>{" "}
+                        {sig.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportedUserFilter(alert.sellerId)}
+                    className="rounded-lg bg-[#1D9D21] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#177e1a]"
+                  >
+                    View Reports
+                  </button>
+                  <Link
+                    href={`/admin-portal/users?q=${encodeURIComponent(alert.username || alert.email || alert.sellerId)}`}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Inspect Account
+                  </Link>
+                  {alert.sampleListings?.[0]?.slug && (
+                    <Link
+                      href={`/marketplace/${alert.sampleListings[0].slug}`}
+                      target="_blank"
+                      className="text-[11px] font-semibold text-[#177e1a] hover:underline"
+                    >
+                      Open Listing →
+                    </Link>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
         </div>

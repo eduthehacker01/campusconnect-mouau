@@ -153,7 +153,7 @@ export function VerificationSection() {
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Reviewer Notes {action === "revoke" ? "(Required)" : "(Optional)"}
+                  Reviewer Notes {action === "revoke" || action === "reject" ? "(Required)" : "(Optional)"}
                 </label>
                 <textarea
                   rows={3}

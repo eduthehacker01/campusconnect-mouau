@@ -17,6 +17,7 @@ import {
   MessageSquareIcon,
   ShareIcon,
 } from "@/components/ui/Icons";
+import { MarketplaceSafetyNotice } from "@/components/marketplace/MarketplaceSafetyNotice";
 
 const REPORT_REASONS = [
   "Fraudulent listing",
@@ -242,6 +243,10 @@ export function ProductDetailActions({ item }) {
           <span>Share</span>
         </button>
       </div>
+
+      {!isOwnListing && !isSold && (
+        <MarketplaceSafetyNotice variant="contact" className="mt-1" />
+      )}
 
       {!isOwnListing && (
         <button

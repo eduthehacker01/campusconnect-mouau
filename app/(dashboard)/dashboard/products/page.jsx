@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { MarketplaceBackButton } from "@/components/marketplace/MarketplaceBackButton";
+import { SellerVerificationPanel } from "@/components/marketplace/SellerVerificationPanel";
 import {
   publishProductListing,
   updateProductListing,
@@ -352,6 +353,15 @@ function ProductsManagerContent() {
       setError("Please upload at least 1 product photo before publishing.");
       return;
     }
+    const isPublishingNow =
+      targetStatus === "published" &&
+      (!editingListing || editingListing.status === "draft");
+    if (isPublishingNow && !profile?.phone_verified) {
+      setError(
+        "Please verify your phone number via OTP above before publishing a Marketplace listing (you can still save as a draft)."
+      );
+      return;
+    }
 
     submittingRef.current = true;
     setPublishing(true);
@@ -589,6 +599,9 @@ function ProductsManagerContent() {
           </span>
         </button>
       </div>
+
+      {/* Phone Verification (OTP) & Admin Seller Verification */}
+      <SellerVerificationPanel />
 
       {/* Publish / Edit Product Form */}
       {showForm && (

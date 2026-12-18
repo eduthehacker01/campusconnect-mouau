@@ -17,7 +17,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const viewport = {
-  themeColor: "#060c07",
+  themeColor: "#f4f8f5",
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
@@ -71,11 +71,11 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`bg-forest-950 ${jakarta.variable}`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`light bg-forest-950 ${jakarta.variable}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('mouau_theme');if(t!=='light'&&t!=='dark'){t='dark';}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('light',t==='light');r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;}catch(e){}try{window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__mouauDeferredPrompt=e;window.__mouauAppInstalled=false;window.dispatchEvent(new Event('mouau-pwa-state'));});window.addEventListener('appinstalled',function(){window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=true;window.dispatchEvent(new Event('mouau-pwa-state'));});}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('mouau_theme');if(t!=='light'&&t!=='dark'){t='light';}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('light',t==='light');r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;}catch(e){}try{window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__mouauDeferredPrompt=e;window.__mouauAppInstalled=false;window.dispatchEvent(new Event('mouau-pwa-state'));});window.addEventListener('appinstalled',function(){window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=true;window.dispatchEvent(new Event('mouau-pwa-state'));});}catch(e){}})();`,
           }}
         />
       </head>

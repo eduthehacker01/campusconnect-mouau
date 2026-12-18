@@ -6,6 +6,7 @@ import {
   getPlatformSettings,
   logAdminAction,
 } from "@admin/server/auditAndAlerts";
+import { detectMarketplaceFraudSignals } from "@admin/server/marketplaceFraudDetector";
 
 const ALL_ADMIN_ROLES = [
   ADMIN_ROLES.SUPER_ADMIN,
@@ -35,6 +36,7 @@ export async function GET(request) {
 
   const settings = await getPlatformSettings(service);
   const qualifyingMap = await computeQualifyingReportMap(service);
+  const fraudAlerts = await detectMarketplaceFraudSignals(service, qualifyingMap);
 
   const [stdRes, datingRes, adminsRes] = await Promise.all([
     service.from("reports").select("*").order("created_at", { ascending: false }).limit(500),
@@ -145,6 +147,7 @@ export async function GET(request) {
         user: profileMap.get(uid) || { id: uid },
         qualifyingCount: bucket.qualifyingCount,
         totalCount: bucket.totalCount,
+        reasons: Array.from(bucket.reasons || []).slice(0, 5),
         severity: classifyReportSeverity(bucket.qualifyingCount, settings),
       });
     }
@@ -155,6 +158,7 @@ export async function GET(request) {
     ok: true,
     reports: filtered,
     thresholdAccounts,
+    fraudAlerts,
     thresholds: {
       elevated: settings.elevated_report_threshold,
       high: settings.high_priority_report_threshold,

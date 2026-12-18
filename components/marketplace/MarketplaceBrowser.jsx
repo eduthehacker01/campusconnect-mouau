@@ -9,6 +9,7 @@ import { INPUT_CLASS } from "@/lib/utils/format";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PublishProductTrigger } from "@/components/marketplace/PublishProductTrigger";
 import { MarketplaceGridCard } from "@/components/marketplace/MarketplaceGridCard";
+import { MarketplaceSafetyNotice } from "@/components/marketplace/MarketplaceSafetyNotice";
 import {
   MarketplaceBackButton,
   rememberMarketplaceUrl,
@@ -1147,6 +1148,9 @@ export function MarketplaceBrowser({
             </div>
           )}
         </div>
+
+        {/* Marketplace Safety Notice (dismissible, non-intrusive) */}
+        <MarketplaceSafetyNotice variant="banner" />
 
         {/* Load Error Banner */}
         {loadError && (

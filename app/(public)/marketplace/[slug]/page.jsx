@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { SafetyBanner } from "@/components/ui/SafetyBanner";
+import { MarketplaceSafetyNotice } from "@/components/marketplace/MarketplaceSafetyNotice";
 import { ProductCard } from "@/components/cards/PublicCards";
 import { ProductMediaGallery } from "@/components/marketplace/ProductMediaGallery";
 import { ProductDetailActions } from "@/components/marketplace/ProductDetailActions";
@@ -108,9 +108,10 @@ export default async function ProductDetailPage({ params }) {
             </p>
           </div>
 
-          <SafetyBanner
-            title={safety.title}
-            message={safety.message}
+          <MarketplaceSafetyNotice
+            variant="detail"
+            categoryTitle={safety.title}
+            categoryMessage={safety.message}
           />
         </article>
 

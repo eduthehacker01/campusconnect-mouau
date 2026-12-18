@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 const STORAGE_KEY = "mouau_theme";
 
 const ThemeContext = createContext({
-  theme: "dark",
+  theme: "light",
   setTheme: () => {},
   toggleTheme: () => {},
 });
@@ -29,16 +29,16 @@ function applyThemeToDocument(nextTheme) {
 }
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState("dark");
+  const [theme, setThemeState] = useState("light");
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      const initial = saved === "light" || saved === "dark" ? saved : "dark";
+      const initial = saved === "light" || saved === "dark" ? saved : "light";
       setThemeState(initial);
       applyThemeToDocument(initial);
     } catch {
-      applyThemeToDocument("dark");
+      applyThemeToDocument("light");
     }
   }, []);
 

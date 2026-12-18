@@ -84,8 +84,23 @@ export async function PATCH(request) {
   };
   const nextStatus = statusMap[action];
 
-  if (action === "revoke" && !notes) {
-    return NextResponse.json({ error: "Provide a justification reason when revoking verification." }, { status: 400 });
+  if (action === "approve" && existing.user_id === adminUser.id) {
+    return NextResponse.json(
+      { error: "Administrators cannot approve their own verification request." },
+      { status: 403 }
+    );
+  }
+
+  if ((action === "revoke" || action === "reject") && !notes) {
+    return NextResponse.json(
+      {
+        error:
+          action === "reject"
+            ? "Provide a clear rejection reason before rejecting a verification request."
+            : "Provide a justification reason when revoking verification.",
+      },
+      { status: 400 }
+    );
   }
 
   const reqPatch = {
@@ -128,23 +143,36 @@ export async function PATCH(request) {
   }
 
   // Update applicant's authoritative profile badge status on approve / reject / revoke
+  // and sync marketplace_listings.seller_verified so badges update immediately
   if (action === "approve") {
     const profUpdate = { kyc_status: "approved", updated_at: nowIso };
     if (String(existing.category || "").toLowerCase().includes("blogger")) {
       profUpdate.is_verified_blogger = true;
     }
-    await service.from("profiles").update(profUpdate).eq("id", existing.user_id);
+    await Promise.all([
+      service.from("profiles").update(profUpdate).eq("id", existing.user_id),
+      service
+        .from("marketplace_listings")
+        .update({ seller_verified: true })
+        .eq("seller_id", existing.user_id),
+    ]);
   } else if (action === "reject" || action === "revoke") {
-    await service
-      .from("profiles")
-      .update({
-        kyc_status: action === "reject" ? "rejected" : "unverified",
-        ...(String(existing.category || "").toLowerCase().includes("blogger")
-          ? { is_verified_blogger: false }
-          : {}),
-        updated_at: nowIso,
-      })
-      .eq("id", existing.user_id);
+    await Promise.all([
+      service
+        .from("profiles")
+        .update({
+          kyc_status: action === "reject" ? "rejected" : "unverified",
+          ...(String(existing.category || "").toLowerCase().includes("blogger")
+            ? { is_verified_blogger: false }
+            : {}),
+          updated_at: nowIso,
+        })
+        .eq("id", existing.user_id),
+      service
+        .from("marketplace_listings")
+        .update({ seller_verified: false })
+        .eq("seller_id", existing.user_id),
+    ]);
   }
 
   const notifCopy = {
