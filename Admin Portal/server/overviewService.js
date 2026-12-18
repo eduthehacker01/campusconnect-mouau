@@ -70,7 +70,7 @@ function buildMonthlySeries(months, buckets) {
 }
 
 export async function fetchAdminOverviewData(service) {
-  await autoRestoreExpiredSuspensions(service);
+  autoRestoreExpiredSuspensions(service).catch(() => {});
 
   const sinceIso = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const nowIso = new Date().toISOString();

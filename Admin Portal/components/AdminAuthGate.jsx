@@ -19,12 +19,12 @@ const ADMIN_SESSION_CACHE_TTL_MS = 10 * 60 * 1000;
 function readCachedAdminSession() {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(ADMIN_SESSION_CACHE_KEY);
+    const raw = window.localStorage.getItem(ADMIN_SESSION_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.authorized || !parsed?.accessToken || !parsed?.cachedAt) return null;
     if (Date.now() - Number(parsed.cachedAt) > ADMIN_SESSION_CACHE_TTL_MS) {
-      window.sessionStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
+      window.localStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
       return null;
     }
     return parsed;
@@ -37,10 +37,10 @@ function writeCachedAdminSession(state) {
   if (typeof window === "undefined") return;
   try {
     if (!state?.authorized || !state?.accessToken) {
-      window.sessionStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
+      window.localStorage.removeItem(ADMIN_SESSION_CACHE_KEY);
       return;
     }
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       ADMIN_SESSION_CACHE_KEY,
       JSON.stringify({ ...state, cachedAt: Date.now() })
     );

@@ -4,30 +4,36 @@ import { useCallback, useEffect, useState } from "react";
 import { useAdminPortal } from "@admin/components/AdminAuthGate";
 import { AlertIcon } from "@/components/ui/Icons";
 
+const ADMIN_API_CACHE = new Map();
+
 export function useAdminApi(url) {
   const { accessToken } = useAdminPortal();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedEntry = url ? ADMIN_API_CACHE.get(url) : null;
+  const [data, setData] = useState(cachedEntry || null);
+  const [loading, setLoading] = useState(!cachedEntry);
   const [error, setError] = useState("");
 
   const reload = useCallback(
-    async (overrideUrl = null) => {
+    async (overrideUrl = null, { silent = false } = {}) => {
       if (!accessToken) return;
-      setLoading(true);
+      const targetUrl = overrideUrl || url;
+      const hasCached = Boolean(targetUrl && ADMIN_API_CACHE.has(targetUrl));
+      if (!silent && !hasCached) setLoading(true);
       setError("");
       try {
-        const res = await fetch(overrideUrl || url, {
+        const res = await fetch(targetUrl, {
           headers: { Authorization: `Bearer ${accessToken}` },
           cache: "no-store",
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setError(json?.error || "Failed to load data.");
+          if (!hasCached) setError(json?.error || "Failed to load data.");
         } else {
+          if (targetUrl) ADMIN_API_CACHE.set(targetUrl, json);
           setData(json);
         }
       } catch {
-        setError("Network error while communicating with Admin Portal server.");
+        if (!hasCached) setError("Network error while communicating with Admin Portal server.");
       } finally {
         setLoading(false);
       }
@@ -36,8 +42,15 @@ export function useAdminApi(url) {
   );
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    const cached = url ? ADMIN_API_CACHE.get(url) : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+      reload(null, { silent: true });
+    } else {
+      reload();
+    }
+  }, [reload, url]);
 
   const mutate = useCallback(
     async (endpoint, { method = "PATCH", body = {} } = {}) => {
