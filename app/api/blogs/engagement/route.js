@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
@@ -238,9 +239,6 @@ export async function POST(request) {
     );
   }
 
-  const { user: caller, errorResponse } = await requireAuthenticatedUser(request);
-  if (errorResponse) return errorResponse;
-
   let body = {};
   try {
     body = await request.json();
@@ -250,6 +248,37 @@ export async function POST(request) {
 
   const action = String(body.action || "").trim();
   const articleId = String(body.articleId || "").trim();
+
+  if (action === "track_read") {
+    if (!articleId) {
+      return NextResponse.json({ error: "Missing articleId." }, { status: 400 });
+    }
+    const { data: article } = await supabase
+      .from("blog_articles")
+      .select("id, slug, read_count")
+      .eq("id", articleId)
+      .maybeSingle();
+    if (!article) {
+      return NextResponse.json({ error: "Article not found." }, { status: 404 });
+    }
+    const nextReadCount = Number(article.read_count || 0) + 1;
+    const { error: updErr } = await supabase
+      .from("blog_articles")
+      .update({ read_count: nextReadCount })
+      .eq("id", articleId);
+    if (!updErr) {
+      try {
+        revalidatePath("/bloggers");
+        if (article.slug) revalidatePath(`/bloggers/articles/${article.slug}`);
+      } catch {}
+    }
+    return NextResponse.json({
+      readCount: updErr ? Number(article.read_count || 0) : nextReadCount,
+    });
+  }
+
+  const { user: caller, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
 
   const { data: callerProfile } = await supabase
     .from("profiles")

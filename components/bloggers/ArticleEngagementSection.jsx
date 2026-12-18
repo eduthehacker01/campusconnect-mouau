@@ -15,6 +15,52 @@ async function getAccessToken() {
   return data?.session?.access_token || "";
 }
 
+export function ArticleReadCounter({
+  articleId,
+  readTimeMins = 1,
+  initialReadCount = 0,
+}) {
+  const [readCount, setReadCount] = useState(Number(initialReadCount || 0));
+
+  useEffect(() => {
+    setReadCount(Number(initialReadCount || 0));
+  }, [initialReadCount]);
+
+  useEffect(() => {
+    if (!articleId || typeof window === "undefined") return;
+    const key = `mouau_blog_read_${articleId}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {}
+
+    let active = true;
+    fetch("/api/blogs/engagement", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "track_read", articleId }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && typeof json?.readCount === "number") {
+          setReadCount(json.readCount);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [articleId]);
+
+  return (
+    <span className="text-xs text-slate-400">
+      {readTimeMins} min read • {readCount.toLocaleString()}{" "}
+      {readCount === 1 ? "read" : "reads"}
+    </span>
+  );
+}
+
 export function ArticleEngagementSection({
   articleId,
   articleSlug,

@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
@@ -29,13 +28,6 @@ export default async function BloggerProfilePage({ params }) {
   return (
     <div className="space-y-8">
       <ExploreBackButton fallbackHref="/bloggers" label="Back to Bloggers" />
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Bloggers", href: "/bloggers" },
-          { label: blogger.full_name },
-        ]}
-      />
 
       <section className="surface-panel p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">

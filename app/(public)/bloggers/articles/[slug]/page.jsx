@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
-import { ArticleEngagementSection } from "@/components/bloggers/ArticleEngagementSection";
+import {
+  ArticleEngagementSection,
+  ArticleReadCounter,
+} from "@/components/bloggers/ArticleEngagementSection";
 import { ArticleCard } from "@/components/cards/PublicCards";
 import { getArticleBySlug } from "@/lib/data/publicQueries";
 import { formatDateShort } from "@/lib/utils/format";
@@ -35,13 +37,6 @@ export default async function BlogArticleDetailPage({ params }) {
   return (
     <div className="space-y-8">
       <ExploreBackButton fallbackHref="/bloggers" label="Back to Bloggers" />
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Bloggers", href: "/bloggers" },
-          { label: article.title },
-        ]}
-      />
 
       <article className="mx-auto max-w-3xl space-y-6 rounded-3xl border border-white/[0.08] bg-forest-900/90 p-6 sm:p-10 shadow-xl">
         <div className="flex flex-wrap items-center gap-2">
@@ -49,10 +44,11 @@ export default async function BlogArticleDetailPage({ params }) {
           <Badge variant={article.author_verified ? "verified" : "brand"}>
             {article.author_verified && "✔ "}{article.author_verified ? "Verified Blogger" : "Blogger"}
           </Badge>
-          <span className="text-xs text-slate-400">
-            {article.read_time_mins} min read •{" "}
-            {Number(article.read_count).toLocaleString()} reads
-          </span>
+          <ArticleReadCounter
+            articleId={article.id}
+            readTimeMins={article.read_time_mins}
+            initialReadCount={article.read_count}
+          />
         </div>
 
         <h1 className="text-2xl font-black leading-tight text-white sm:text-4xl">
