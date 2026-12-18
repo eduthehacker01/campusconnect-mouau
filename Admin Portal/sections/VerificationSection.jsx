@@ -111,8 +111,12 @@ export function VerificationSection() {
                   {r.applicant?.matric_number ? ` · Matric: ${r.applicant.matric_number}` : ""}
                 </p>
                 <p className="rounded-xl bg-slate-50 p-2.5 text-slate-700">{r.supporting_info}</p>
-                {(r.id_document_signed_url || r.face_photo_signed_url) && (
-                  <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
+                {(r.id_document_signed_url ||
+                  r.liveness_nod_signed_url ||
+                  r.liveness_mouth_signed_url ||
+                  r.liveness_smile_signed_url ||
+                  r.face_photo_signed_url) && (
+                  <div className="grid gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-4">
                     {r.id_document_signed_url && (
                       <a
                         href={r.id_document_signed_url}
@@ -121,7 +125,7 @@ export function VerificationSection() {
                         className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
                       >
                         <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                          {r.id_document_type || "ID Document"} (click to enlarge)
+                          {r.id_document_type || "ID Document"}
                         </p>
                         <img
                           src={r.id_document_signed_url}
@@ -130,19 +134,53 @@ export function VerificationSection() {
                         />
                       </a>
                     )}
-                    {r.face_photo_signed_url && (
+                    {r.liveness_nod_signed_url && (
                       <a
-                        href={r.face_photo_signed_url}
+                        href={r.liveness_nod_signed_url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
                       >
                         <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                          Live Face Verification (click to enlarge)
+                          Face 1: Nod Head
                         </p>
                         <img
-                          src={r.face_photo_signed_url}
-                          alt="Live face verification selfie"
+                          src={r.liveness_nod_signed_url}
+                          alt="Face liveness nod"
+                          className="h-36 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                      </a>
+                    )}
+                    {r.liveness_mouth_signed_url && (
+                      <a
+                        href={r.liveness_mouth_signed_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                      >
+                        <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          Face 2: Open Mouth
+                        </p>
+                        <img
+                          src={r.liveness_mouth_signed_url}
+                          alt="Face liveness open mouth"
+                          className="h-36 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                      </a>
+                    )}
+                    {(r.liveness_smile_signed_url || r.face_photo_signed_url) && (
+                      <a
+                        href={r.liveness_smile_signed_url || r.face_photo_signed_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                      >
+                        <p className="border-b border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          {r.liveness_smile_signed_url ? "Face 3: Smile" : "Live Face Selfie"}
+                        </p>
+                        <img
+                          src={r.liveness_smile_signed_url || r.face_photo_signed_url}
+                          alt="Face liveness smile"
                           className="h-36 w-full object-cover transition group-hover:scale-[1.02]"
                         />
                       </a>

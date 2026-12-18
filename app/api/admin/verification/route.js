@@ -39,27 +39,37 @@ export async function GET(request) {
     for (const p of profs || []) profileMap.set(p.id, p);
   }
 
+  const signPath = async (p) => {
+    if (!p) return null;
+    const { data: signed } = await service.storage
+      .from("verification-docs")
+      .createSignedUrl(p, 900);
+    return signed?.signedUrl || null;
+  };
+
   const enriched = await Promise.all(
     (requests || []).map(async (r) => {
-      let idDocumentSignedUrl = null;
-      let facePhotoSignedUrl = null;
-      if (r.id_document_path) {
-        const { data: signed } = await service.storage
-          .from("verification-docs")
-          .createSignedUrl(r.id_document_path, 900);
-        idDocumentSignedUrl = signed?.signedUrl || null;
-      }
-      if (r.face_photo_path) {
-        const { data: signed } = await service.storage
-          .from("verification-docs")
-          .createSignedUrl(r.face_photo_path, 900);
-        facePhotoSignedUrl = signed?.signedUrl || null;
-      }
+      const [
+        idDocumentSignedUrl,
+        facePhotoSignedUrl,
+        livenessNodSignedUrl,
+        livenessMouthSignedUrl,
+        livenessSmileSignedUrl,
+      ] = await Promise.all([
+        signPath(r.id_document_path),
+        signPath(r.face_photo_path),
+        signPath(r.liveness_nod_path),
+        signPath(r.liveness_mouth_path),
+        signPath(r.liveness_smile_path),
+      ]);
       return {
         ...r,
         applicant: profileMap.get(r.user_id) || null,
         id_document_signed_url: idDocumentSignedUrl,
         face_photo_signed_url: facePhotoSignedUrl,
+        liveness_nod_signed_url: livenessNodSignedUrl,
+        liveness_mouth_signed_url: livenessMouthSignedUrl,
+        liveness_smile_signed_url: livenessSmileSignedUrl,
       };
     })
   );
