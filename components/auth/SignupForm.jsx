@@ -224,6 +224,19 @@ export function SignupForm() {
     const createdUser = signUpData?.user;
     const activeSession = signUpData?.session;
 
+    // Supabase returns a 200 with an empty identities array (and sends NO email)
+    // when someone tries to sign up with an already-registered email address.
+    if (
+      createdUser &&
+      Array.isArray(createdUser.identities) &&
+      createdUser.identities.length === 0
+    ) {
+      setLoading(false);
+      return setError(
+        "An account with this email already exists. Please log in instead, or use Forgot Password to reset it."
+      );
+    }
+
     if (createdUser && activeSession) {
       await supabase.from("profiles").upsert(
         {
