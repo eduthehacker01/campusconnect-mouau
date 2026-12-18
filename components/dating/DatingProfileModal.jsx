@@ -37,6 +37,7 @@ export function DatingProfileModal({
   onOpenChat,
   onBlocked,
   isMatched = false,
+  allowReport = false,
   canLike = true,
   likeLabel = "Like",
   showToast,
@@ -523,7 +524,7 @@ export function DatingProfileModal({
                 )
               )}
 
-              {currentUserId && p.user_id !== currentUserId && (
+              {allowReport && isMatched && currentUserId && p.user_id !== currentUserId && (
                 <button
                   type="button"
                   onClick={() => setReporting(true)}

@@ -5,7 +5,6 @@ import {
   DATING_FEE_NGN,
   DATING_INTERESTED_IN,
   DATING_LOOKING_FOR,
-  DATING_REPORT_REASONS,
   FREE_DAILY_LIKES,
   getActiveLabel,
   getCompatibilitySummary,
@@ -19,7 +18,6 @@ import {
   fetchWhoViewedMe,
   likeDatingProfile,
   recordDatingView,
-  reportDatingUser,
   unlikeDatingProfile,
   updateDatingInterestedIn,
 } from "@/lib/data/datingClient";
@@ -33,7 +31,6 @@ import {
   CheckCircleIcon,
   CloseIcon,
   EyeIcon,
-  FlagIcon,
   VerifiedBadgeIcon,
   HeartIcon,
   LockIcon,
@@ -87,7 +84,6 @@ export function DatingDiscover({
   const [updatingMeet, setUpdatingMeet] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const [inspecting, setInspecting] = useState(null);
   const [cardMediaIdx, setCardMediaIdx] = useState(0);
 
@@ -194,7 +190,6 @@ export function DatingDiscover({
   }, [current?.user_id, userId]);
 
   const removeProfile = (targetId, saveToSkipped = false) => {
-    setReporting(false);
     setDragX(0);
     setDragging(false);
     setAllProfiles((prev) => {
@@ -284,7 +279,7 @@ export function DatingDiscover({
 
   /* Pointer swipe handlers (works on phone touch & laptop mouse!) */
   const onPointerDown = (e) => {
-    if (reporting || busy) return;
+    if (busy) return;
     startXRef.current = e.clientX;
     startTimeRef.current = Date.now();
     dragXRef.current = 0;
@@ -330,12 +325,6 @@ export function DatingDiscover({
     } else {
       setDragX(0);
     }
-  };
-
-  const handleReport = async (reason) => {
-    const { error } = await reportDatingUser(userId, current.user_id, reason);
-    showToast(error ? error : "Thanks. Our team will review this profile.");
-    removeProfile(current.user_id);
   };
 
   if (loading) {
@@ -820,77 +809,41 @@ export function DatingDiscover({
               </div>
             )}
 
-            {reporting ? (
-              <div className="rounded-xl border border-white/[0.08] bg-forest-950/70 p-3">
-                <p className="mb-2 text-xs font-semibold text-white">
-                  Why are you reporting?
-                </p>
-                <div className="flex flex-col gap-1.5">
-                  {DATING_REPORT_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => handleReport(reason)}
-                      className="rounded-lg bg-white/[0.04] px-3 py-2 text-left text-xs text-slate-200 transition hover:bg-white/[0.09]"
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setReporting(false)}
-                    className="px-3 py-1.5 text-left text-[11px] text-slate-400 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                className="flex items-center justify-center gap-3 border-t border-white/[0.06] pt-2.5"
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-3 border-t border-white/[0.06] pt-2.5"
+            >
+              <button
+                type="button"
+                onClick={handleRewind}
+                disabled={skippedHistory.length === 0 || busy}
+                aria-label="Rewind last skip"
+                title="Undo last pass"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/10 text-sm font-bold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-30"
               >
-                <button
-                  type="button"
-                  onClick={handleRewind}
-                  disabled={skippedHistory.length === 0 || busy}
-                  aria-label="Rewind last skip"
-                  title="Undo last pass"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/10 text-sm font-bold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-30"
-                >
-                  ↺
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSkip}
-                  disabled={busy}
-                  aria-label="Skip this profile"
-                  title="Pass"
-                  className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95"
-                >
-                  <CloseIcon className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => likeTarget(current)}
-                  disabled={busy}
-                  aria-label="Like this profile"
-                  title="Like"
-                  className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xl shadow-rose-950/60 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
-                >
-                  <HeartIcon className="h-6 w-6" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReporting(true)}
-                  aria-label="Report this profile"
-                  title="Report"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.03] text-slate-400 transition hover:border-rose-400/40 hover:text-rose-300"
-                >
-                  <FlagIcon className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+                ↺
+              </button>
+              <button
+                type="button"
+                onClick={handleSkip}
+                disabled={busy}
+                aria-label="Skip this profile"
+                title="Pass"
+                className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => likeTarget(current)}
+                disabled={busy}
+                aria-label="Like this profile"
+                title="Like"
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xl shadow-rose-950/60 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
+              >
+                <HeartIcon className="h-6 w-6" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

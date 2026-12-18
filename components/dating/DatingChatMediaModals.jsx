@@ -92,6 +92,7 @@ export function DatingChatMediaModals({
   onClosePeer,
   onBlocked,
   showToast,
+  canReport = false,
   reportOpen,
   onCloseReport,
   onSubmitReport,
@@ -111,6 +112,7 @@ export function DatingChatMediaModals({
           me={me}
           currentUserId={userId}
           isMatched
+          allowReport={canReport}
           canLike={false}
           onClose={onClosePeer}
           onBlocked={onBlocked}

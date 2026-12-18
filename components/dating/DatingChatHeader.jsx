@@ -20,6 +20,7 @@ export function DatingChatHeader({
   onViewPeer,
   onCall,
   onUnmatch,
+  canReport = false,
   onOpenReport,
   onToggleBlock,
 }) {
@@ -200,16 +201,18 @@ export function DatingChatHeader({
               >
                 Unmatch
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onCloseMenu();
-                  onOpenReport();
-                }}
-                className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-amber-500/10"
-              >
-                Report user
-              </button>
+              {canReport && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseMenu();
+                    onOpenReport();
+                  }}
+                  className="block w-full px-3.5 py-2 text-left text-xs text-amber-300 hover:bg-amber-500/10"
+                >
+                  Report user
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onToggleBlock}

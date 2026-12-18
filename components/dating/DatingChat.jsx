@@ -995,6 +995,7 @@ export function DatingChat({
         onViewPeer={() => setViewingPeer(true)}
         onCall={handleDatingCall}
         onUnmatch={handleUnmatch}
+        canReport={visibleMessages.length > 0}
         onOpenReport={() => setReportOpen(true)}
         onToggleBlock={handleBlock}
       />
@@ -1103,6 +1104,7 @@ export function DatingChat({
         onClosePeer={() => setViewingPeer(false)}
         onBlocked={() => setIsBlocked(true)}
         showToast={showToast}
+        canReport={visibleMessages.length > 0}
         reportOpen={reportOpen}
         onCloseReport={() => setReportOpen(false)}
         onSubmitReport={async ({ formattedReason }) => {
