@@ -260,10 +260,10 @@ export function UrlFilterBar({
   );
 
   return (
-    <div className="space-y-3.5">
+    <div className="min-w-0 w-full space-y-3.5">
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-white/[0.08] bg-forest-900/80 p-3.5 sm:p-4"
+        className="min-w-0 max-w-full rounded-xl border border-white/[0.08] bg-forest-900/80 p-3.5 sm:p-4"
       >
         {collapsibleFilters ? (
           <>
@@ -478,8 +478,8 @@ export function UrlFilterBar({
           </>
         ) : (
           <>
-            <div className="grid gap-3 md:grid-cols-12">
-              <div className={showLocation ? "md:col-span-5" : "md:col-span-9"}>
+            <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-12">
+              <div className={`min-w-0 ${showLocation ? "md:col-span-5" : "md:col-span-9"}`}>
                 <label htmlFor="filter-q" className="sr-only">
                   Search
                 </label>
@@ -493,9 +493,9 @@ export function UrlFilterBar({
                 />
               </div>
 
-              {showLocation && <div className="md:col-span-4">{locationField}</div>}
+              {showLocation && <div className="min-w-0 md:col-span-4">{locationField}</div>}
 
-              <div className="flex gap-2 md:col-span-3">
+              <div className="flex min-w-0 gap-2 md:col-span-3">
                 <button type="submit" className="btn-primary flex-1">
                   Apply Filters
                 </button>
@@ -585,9 +585,9 @@ export function UrlFilterBar({
         )}
 
         {extraFilters.length > 0 && (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {extraFilters.map((filter) => (
-              <div key={filter.param}>
+              <div key={filter.param} className="min-w-0">
                 <label htmlFor={`filter-${filter.param}`} className="mb-1 block text-[11px] font-medium text-slate-400">
                   {filter.label}
                 </label>
@@ -595,7 +595,7 @@ export function UrlFilterBar({
                   id={`filter-${filter.param}`}
                   value={extraValues[filter.param] ?? filter.value ?? "All"}
                   onChange={(event) => pushParams({ extraFilters: { [filter.param]: event.target.value } })}
-                  className={INPUT_CLASS}
+                  className={`${INPUT_CLASS} min-w-0 max-w-full truncate`}
                 >
                   <option value="All">All {filter.label}s</option>
                   {filter.options.map((option) => (

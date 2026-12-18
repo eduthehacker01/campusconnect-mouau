@@ -177,15 +177,15 @@ export function PeopleDiscoveryGrid({ people }) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 w-full space-y-4">
       {hasPersonalizedMatches && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3.5 py-2 text-xs text-brand-300">
-          <span>
+        <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3.5 py-2 text-xs text-brand-300">
+          <span className="break-words">
             Prioritizing people in your department, with shared interests, and mutual connections first.
           </span>
         </div>
       )}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
         {ranked.map(({ person, matchReasons }) => (
           <PersonCard key={person.id} person={person} matchReasons={matchReasons} />
         ))}

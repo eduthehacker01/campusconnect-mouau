@@ -592,21 +592,21 @@ export function PersonCard({ person, matchReasons = [] }) {
   if (!person?.username) return null;
   const profileHref = `/people/${encodeURIComponent(person.username)}`;
   return (
-    <article className="surface-card flex flex-col justify-between p-5">
-      <div>
+    <article className="surface-card flex min-w-0 w-full flex-col justify-between overflow-hidden p-4 sm:p-5">
+      <div className="min-w-0">
         {Array.isArray(matchReasons) && matchReasons.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-1.5">
             {matchReasons.map((reason) => (
               <span
                 key={reason}
-                className="rounded-md border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[10px] font-semibold text-brand-300"
+                className="max-w-full truncate rounded-md border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[10px] font-semibold text-brand-300"
               >
                 {reason}
               </span>
             ))}
           </div>
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link href={profileHref} className="shrink-0">
             {person.avatar_url ? (
               <img
@@ -620,10 +620,10 @@ export function PersonCard({ person, matchReasons = [] }) {
               </div>
             )}
           </Link>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <Link
               href={profileHref}
-              className="group flex items-center gap-1.5"
+              className="group flex min-w-0 items-center gap-1.5"
             >
               <h3 className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300">
                 {person.full_name}
@@ -658,7 +658,7 @@ export function PersonCard({ person, matchReasons = [] }) {
             {person.interests.map((tag) => (
               <span
                 key={tag}
-                className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300"
+                className="max-w-full truncate rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300"
               >
                 #{tag}
               </span>
@@ -667,21 +667,21 @@ export function PersonCard({ person, matchReasons = [] }) {
         )}
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex min-w-0 gap-2">
         <Link
           href={profileHref}
-          className="btn-secondary flex-1 py-2"
+          className="btn-secondary min-w-0 flex-1 px-3 py-2"
         >
-          View Profile
+          <span className="truncate">View Profile</span>
         </Link>
         <ProtectedActionButton
           href={profileHref}
           promptTitle={`Connect with ${person.full_name}`}
           promptMessage="Join MOUAU Connect to follow people, send direct messages, and build your campus network."
-          className="btn-primary flex-1 py-2"
+          className="btn-primary min-w-0 flex-1 px-3 py-2"
         >
-          <PlusIcon className="h-3.5 w-3.5" />
-          <span>Follow</span>
+          <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Follow</span>
         </ProtectedActionButton>
       </div>
     </article>

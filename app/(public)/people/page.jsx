@@ -28,7 +28,7 @@ export default async function PeoplePage({ searchParams }) {
   const interests = ["All", ...new Set(allPeople.flatMap((person) => person.interests || []).filter(Boolean))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b));
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 w-full space-y-6">
       <PageHeader
         eyebrow="Social Discovery"
         title="People Around MOUAU, Umudike & Umuahia"
