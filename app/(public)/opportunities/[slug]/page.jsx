@@ -71,7 +71,7 @@ export default async function OpportunityDetailPage({ params }) {
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Eligibility Requirements
             </h2>
-            <p className="mt-1.5 text-sm text-slate-300">
+            <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-300">
               {item.eligibility}
             </p>
           </div>

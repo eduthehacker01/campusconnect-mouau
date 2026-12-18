@@ -1507,29 +1507,28 @@ function PublishHubContent() {
                 className={`${INPUT_CLASS} min-h-[84px] resize-y`}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Eligibility Requirements <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  value={opportunityForm.eligibility}
-                  onChange={(e) => setOpportunityForm((p) => ({ ...p, eligibility: e.target.value }))}
-                  placeholder="e.g. 200L–400L Nigerian undergraduates, 3.5+ CGPA"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Official Application Link (Optional)
-                </label>
-                <input
-                  value={opportunityForm.officialUrl}
-                  onChange={(e) => setOpportunityForm((p) => ({ ...p, officialUrl: e.target.value }))}
-                  placeholder="https://apply.example.com"
-                  className={INPUT_CLASS}
-                />
-              </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Eligibility Requirements <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={opportunityForm.eligibility}
+                onChange={(e) => setOpportunityForm((p) => ({ ...p, eligibility: e.target.value }))}
+                placeholder={"Press Enter after each requirement to list them on separate lines, e.g.\n- Must be a current 200L–400L student\n- Available for the duration of the programme"}
+                className={`${INPUT_CLASS} min-h-[84px] resize-y`}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Official Application Link (Optional)
+              </label>
+              <input
+                value={opportunityForm.officialUrl}
+                onChange={(e) => setOpportunityForm((p) => ({ ...p, officialUrl: e.target.value }))}
+                placeholder="https://apply.example.com"
+                className={INPUT_CLASS}
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
@@ -1539,8 +1538,8 @@ function PublishHubContent() {
                 rows={4}
                 value={opportunityForm.description}
                 onChange={(e) => setOpportunityForm((p) => ({ ...p, description: e.target.value }))}
-                placeholder="Explain required documents, selection stages, and helpful tips for applicants…"
-                className={INPUT_CLASS}
+                placeholder="Press Enter to add multiple lines. List all required documents, selection stages, and tips for applicants…"
+                className={`${INPUT_CLASS} min-h-[100px] resize-y`}
               />
             </div>
           </>
