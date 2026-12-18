@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAdminPortal } from "@admin/components/AdminAuthGate";
 import {
   AdminEmptyState,
@@ -27,6 +27,9 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState(null);
+  const [detailError, setDetailError] = useState("");
+  const detailCacheRef = useRef(new Map());
+  const activeInspectIdRef = useRef(null);
 
   const [actionType, setActionType] = useState("warn");
   const [actionReason, setActionReason] = useState(MODERATION_REASONS[0]);
@@ -36,24 +39,74 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
-  const openInspector = async (uid) => {
+  const allUsers = Array.isArray(data?.users) ? data.users : [];
+
+  const openInspector = async (uOrId, forceRefresh = false) => {
+    const rowUser =
+      typeof uOrId === "object" && uOrId !== null
+        ? uOrId
+        : allUsers.find((item) => item.id === uOrId) || null;
+    const uid = typeof uOrId === "string" ? uOrId : rowUser?.id;
+    if (!uid) return;
+
+    activeInspectIdRef.current = uid;
     setSelectedUserId(uid);
-    setDetailLoading(true);
+    setDetailError("");
     setFeedback({ type: "", text: "" });
     setDeleteConfirm("");
     setActionNotes("");
+    setDurationHours(data?.defaultSuspensionHours || 48);
+
+    const cached = !forceRefresh ? detailCacheRef.current.get(uid) : null;
+    if (cached) {
+      setDetailData(cached);
+      setDetailLoading(false);
+    } else if (rowUser) {
+      setDetailData({
+        ok: true,
+        user: rowUser,
+        warnings: [],
+        reports: [],
+        moderationHistory: [],
+        verificationRequests: [],
+        appeals: [],
+        publishedContent: {
+          posts: [],
+          marketplace: [],
+          events: [],
+          jobs: [],
+          ads: [],
+        },
+        isPartial: true,
+      });
+      setDetailLoading(true);
+    } else {
+      setDetailData(null);
+      setDetailLoading(true);
+    }
+
     try {
       const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(uid)}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: "no-store",
       });
       const json = await res.json().catch(() => null);
+      if (activeInspectIdRef.current !== uid) return;
       if (res.ok && json?.ok) {
+        detailCacheRef.current.set(uid, json);
         setDetailData(json);
         setDurationHours(data?.defaultSuspensionHours || 48);
+      } else if (!rowUser && !cached) {
+        setDetailError(json?.error || "Could not load user record.");
+      }
+    } catch {
+      if (activeInspectIdRef.current === uid && !rowUser && !cached) {
+        setDetailError("Network error while loading user record.");
       }
     } finally {
-      setDetailLoading(false);
+      if (activeInspectIdRef.current === uid) {
+        setDetailLoading(false);
+      }
     }
   };
 
@@ -79,10 +132,8 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
     }
     setFeedback({ type: "ok", text: res.data?.message || "Action completed." });
     setDeleteConfirm("");
-    await Promise.all([reload(), openInspector(selectedUserId)]);
+    await Promise.all([reload(), openInspector(selectedUserId, true)]);
   };
-
-  const allUsers = Array.isArray(data?.users) ? data.users : [];
   const users = useMemo(() => {
     const q = (search || queryTerm).trim().toLowerCase();
     const isDemoEmail = (email) => {
@@ -293,7 +344,7 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => openInspector(u.id)}
+                      onClick={() => openInspector(u)}
                       className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                     >
                       Inspect
@@ -312,13 +363,27 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          onClick={() => setSelectedUserId(null)}
+          onClick={() => {
+            activeInspectIdRef.current = null;
+            setSelectedUserId(null);
+          }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
           >
-            {detailLoading || !detailData ? (
+            {detailError && !detailData ? (
+              <div className="space-y-3 py-6 text-center text-xs">
+                <p className="font-medium text-rose-600">{detailError}</p>
+                <button
+                  type="button"
+                  onClick={() => openInspector(selectedUserId, true)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : !detailData ? (
               <p className="py-8 text-center text-xs text-slate-500">Loading user record…</p>
             ) : (
               <div className="space-y-5">
@@ -337,7 +402,10 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedUserId(null)}
+                    onClick={() => {
+                      activeInspectIdRef.current = null;
+                      setSelectedUserId(null);
+                    }}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
                     Close
@@ -355,20 +423,27 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[10px] font-bold uppercase text-slate-500">Qualifying Reports</p>
                     <p className="mt-1 font-semibold text-slate-900">
-                      {detailData.user.qualifyingReports} ({detailData.user.reportSeverity?.label})
+                      {detailData.user.qualifyingReports ?? 0}
+                      {detailData.user.reportSeverity?.label
+                        ? ` (${detailData.user.reportSeverity.label})`
+                        : ""}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[10px] font-bold uppercase text-slate-500">Warnings Received</p>
-                    <p className="mt-1 font-semibold text-slate-900">{detailData.warnings.length}</p>
+                    <p className="mt-1 font-semibold text-slate-900">
+                      {detailData.isPartial && detailLoading ? "…" : detailData.warnings.length}
+                    </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[10px] font-bold uppercase text-slate-500">Published Items</p>
                     <p className="mt-1 font-semibold text-slate-900">
-                      {detailData.publishedContent.posts.length +
-                        detailData.publishedContent.marketplace.length +
-                        detailData.publishedContent.events.length +
-                        detailData.publishedContent.jobs.length}
+                      {detailData.isPartial && detailLoading
+                        ? "…"
+                        : detailData.publishedContent.posts.length +
+                          detailData.publishedContent.marketplace.length +
+                          detailData.publishedContent.events.length +
+                          detailData.publishedContent.jobs.length}
                     </p>
                   </div>
                 </div>
@@ -426,7 +501,7 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                             setSubmitting(false);
                             if (!res.ok) return setFeedback({ type: "error", text: res.error });
                             setFeedback({ type: "ok", text: res.data?.message || "User verified." });
-                            await Promise.all([reload(), openInspector(selectedUserId)]);
+                            await Promise.all([reload(), openInspector(selectedUserId, true)]);
                           }}
                           className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a] disabled:opacity-60"
                         >
@@ -450,7 +525,7 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                             setSubmitting(false);
                             if (!res.ok) return setFeedback({ type: "error", text: res.error });
                             setFeedback({ type: "ok", text: res.data?.message || "Verification removed." });
-                            await Promise.all([reload(), openInspector(selectedUserId)]);
+                            await Promise.all([reload(), openInspector(selectedUserId, true)]);
                           }}
                           className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                         >
@@ -580,7 +655,9 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   <div className="rounded-xl border border-slate-200 p-3">
                     <p className="font-bold text-slate-900">Warnings History ({detailData.warnings.length})</p>
                     <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-                      {detailData.warnings.length === 0 ? (
+                      {detailData.isPartial && detailLoading ? (
+                        <p className="text-slate-400">Syncing history…</p>
+                      ) : detailData.warnings.length === 0 ? (
                         <p className="text-slate-400">No warnings recorded.</p>
                       ) : (
                         detailData.warnings.map((w) => (
@@ -596,7 +673,9 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   <div className="rounded-xl border border-slate-200 p-3">
                     <p className="font-bold text-slate-900">Moderation Log ({detailData.moderationHistory.length})</p>
                     <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-                      {detailData.moderationHistory.length === 0 ? (
+                      {detailData.isPartial && detailLoading ? (
+                        <p className="text-slate-400">Syncing history…</p>
+                      ) : detailData.moderationHistory.length === 0 ? (
                         <p className="text-slate-400">No admin actions against this account.</p>
                       ) : (
                         detailData.moderationHistory.map((h) => (

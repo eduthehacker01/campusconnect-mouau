@@ -124,24 +124,30 @@ export async function autoRestoreExpiredSuspensions(service, specificUserId = nu
  * Computes deduplicated qualifying report counts per reported user across both
  * `reports` and `dating_reports` (excluding dismissed/rejected reports).
  */
-export async function computeQualifyingReportMap(service) {
+export async function computeQualifyingReportMap(service, specificUserId = null) {
   const userBuckets = new Map();
   if (!service) return userBuckets;
 
   const IGNORED_STATUSES = new Set(["rejected", "dismissed"]);
 
-  const [stdRes, datingRes] = await Promise.all([
-    service
-      .from("reports")
-      .select("id, reporter_id, reporter_fingerprint, reported_user_id, target_type, target_id, reason, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(2000),
-    service
-      .from("dating_reports")
-      .select("id, reporter_id, reported_user, reason, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(1000),
-  ]);
+  let stdQuery = service
+    .from("reports")
+    .select("id, reporter_id, reporter_fingerprint, reported_user_id, target_type, target_id, reason, status, created_at")
+    .order("created_at", { ascending: false });
+  let datingQuery = service
+    .from("dating_reports")
+    .select("id, reporter_id, reported_user, reason, status, created_at")
+    .order("created_at", { ascending: false });
+
+  if (specificUserId) {
+    stdQuery = stdQuery.eq("reported_user_id", specificUserId).limit(200);
+    datingQuery = datingQuery.eq("reported_user", specificUserId).limit(200);
+  } else {
+    stdQuery = stdQuery.limit(2000);
+    datingQuery = datingQuery.limit(1000);
+  }
+
+  const [stdRes, datingRes] = await Promise.all([stdQuery, datingQuery]);
 
   const registerIncident = (reportedUserId, reporterKey, dedupeKey, reportObj) => {
     if (!reportedUserId) return;

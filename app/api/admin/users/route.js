@@ -30,26 +30,12 @@ export async function GET(request) {
   const accountType = (searchParams.get("accountType") || "all").trim().toLowerCase();
   const search = (searchParams.get("search") || "").trim().slice(0, 120);
 
-  // Detailed single-user inspection
+  // Detailed single-user inspection (all queries in one parallel round trip)
   if (userId) {
-    await autoRestoreExpiredSuspensions(service, userId);
-    const [settings, reportMap, profileRes] = await Promise.all([
-      getPlatformSettings(service),
-      computeQualifyingReportMap(service),
-      service.from("profiles").select("*").eq("id", userId).maybeSingle(),
-    ]);
-
-    if (profileRes.error || !profileRes.data) {
-      return NextResponse.json({ error: "User not found." }, { status: 404 });
-    }
-
-    const userBucket = reportMap.get(userId) || {
-      qualifyingCount: 0,
-      totalCount: 0,
-      reports: [],
-    };
-
     const [
+      settings,
+      reportMap,
+      profileRes,
       warningsRes,
       logsRes,
       postsRes,
@@ -60,6 +46,9 @@ export async function GET(request) {
       verifRes,
       appealsRes,
     ] = await Promise.all([
+      getPlatformSettings(service),
+      computeQualifyingReportMap(service, userId),
+      service.from("profiles").select("*").eq("id", userId).maybeSingle(),
       service.from("user_warnings").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
       service.from("admin_activity_logs").select("*").eq("target_id", userId).order("created_at", { ascending: false }).limit(30),
       service.from("community_posts").select("id, title, community_name, created_at").eq("author_id", userId).order("created_at", { ascending: false }).limit(10),
@@ -71,11 +60,36 @@ export async function GET(request) {
       service.from("moderation_appeals").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
     ]);
 
+    if (profileRes.error || !profileRes.data) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+
+    let profileRow = profileRes.data;
+    if (
+      profileRow.account_status === "suspended" &&
+      profileRow.suspended_until &&
+      Date.parse(profileRow.suspended_until) <= Date.now()
+    ) {
+      await autoRestoreExpiredSuspensions(service, userId);
+      profileRow = {
+        ...profileRow,
+        account_status: "active",
+        suspended_until: null,
+        suspension_reason: null,
+      };
+    }
+
+    const userBucket = reportMap.get(userId) || {
+      qualifyingCount: 0,
+      totalCount: 0,
+      reports: [],
+    };
+
     return NextResponse.json({
       ok: true,
       user: {
-        ...profileRes.data,
-        account_status: profileRes.data.account_status || "active",
+        ...profileRow,
+        account_status: profileRow.account_status || "active",
         qualifyingReports: userBucket.qualifyingCount,
         totalReports: userBucket.totalCount,
         reportSeverity: classifyReportSeverity(userBucket.qualifyingCount, settings),
