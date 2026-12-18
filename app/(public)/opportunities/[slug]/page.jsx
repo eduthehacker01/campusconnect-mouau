@@ -48,16 +48,21 @@ export default async function OpportunityDetailPage({ params }) {
           {item.title}
         </h1>
 
-        <p className="text-lg font-black text-gold-400">
-          Award / Benefit: {item.benefit_text}
-        </p>
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-400/90">
+            Award / Benefit
+          </p>
+          <p className="whitespace-pre-line text-base font-bold leading-relaxed text-gold-400 sm:text-lg">
+            {item.benefit_text}
+          </p>
+        </div>
 
         <div className="space-y-4 border-t border-white/[0.08] pt-5">
           <div>
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Overview
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
               {item.description}
             </p>
           </div>

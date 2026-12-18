@@ -1471,7 +1471,7 @@ function PublishHubContent() {
                 )}
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
                   Organisation / Source <span className="text-rose-400">*</span>
@@ -1480,17 +1480,6 @@ function PublishHubContent() {
                   value={opportunityForm.sourceName}
                   onChange={(e) => setOpportunityForm((p) => ({ ...p, sourceName: e.target.value }))}
                   placeholder="e.g. MTN Foundation / Google"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Award / Benefit <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  value={opportunityForm.benefitText}
-                  onChange={(e) => setOpportunityForm((p) => ({ ...p, benefitText: e.target.value }))}
-                  placeholder="e.g. ₦300,000/yr or Paid Stipend"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -1505,6 +1494,18 @@ function PublishHubContent() {
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Award / Benefit <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={opportunityForm.benefitText}
+                onChange={(e) => setOpportunityForm((p) => ({ ...p, benefitText: e.target.value }))}
+                placeholder={"Press Enter after each benefit to list them on separate lines, e.g.\n• Practical industry experience\n• Hands-on technical mentorship\n• Monthly stipend"}
+                className={`${INPUT_CLASS} min-h-[84px] resize-y`}
+              />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

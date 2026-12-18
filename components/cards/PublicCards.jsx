@@ -780,7 +780,7 @@ export function OpportunityCard({ item }) {
           <strong className="font-medium text-slate-300">Eligibility:</strong>{" "}
           {item.eligibility}
         </p>
-        <p className="mt-3 text-sm font-semibold text-brand-300">
+        <p className="mt-3 whitespace-pre-line line-clamp-3 text-sm font-semibold text-brand-300">
           {item.benefit_text}
         </p>
       </div>
