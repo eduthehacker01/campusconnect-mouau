@@ -555,24 +555,23 @@ export function ArticleEngagementSection({
                     {c.content}
                   </p>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => handleToggleCommentLike(c.id)}
                       aria-label={isLiked ? "Unlike comment" : "Like comment"}
                       aria-pressed={isLiked}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                         isLiked
                           ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
                           : "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white"
                       }`}
                     >
                       <HeartIcon
-                        className={`h-3 w-3 ${
+                        className={`h-3.5 w-3.5 ${
                           isLiked ? "fill-rose-500 text-rose-500" : "text-slate-400"
                         }`}
                       />
-                      <span>{isLiked ? "Liked" : "Like"}</span>
                       <span className="tabular-nums">{c.likes_count || 0}</span>
                     </button>
 
@@ -612,8 +611,10 @@ export function ArticleEngagementSection({
                       targetType="blog_comment"
                       targetId={c.id}
                       targetTitle={c.content?.slice(0, 80) || "Blog Comment"}
-                      label="Report"
-                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-slate-400 transition hover:border-rose-500/30 hover:text-rose-300"
+                      label="Report comment"
+                      dialogTitle="Report This Comment"
+                      iconOnly
+                      className="ml-auto inline-flex items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-slate-400 transition hover:border-rose-500/30 hover:text-rose-300"
                     />
                   </div>
                 </li>
