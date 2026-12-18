@@ -819,9 +819,21 @@ export function DatingDiscover({
                 disabled={skippedHistory.length === 0 || busy}
                 aria-label="Rewind last skip"
                 title="Undo last pass"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/10 text-sm font-bold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-500/60 bg-amber-500/15 text-amber-300 shadow-sm transition hover:bg-amber-500/25 active:scale-95 disabled:cursor-not-allowed disabled:border-slate-300/60 disabled:bg-white/[0.06] disabled:text-slate-400 disabled:opacity-75"
               >
-                ↺
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
               </button>
               <button
                 type="button"

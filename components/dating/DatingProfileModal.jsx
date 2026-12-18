@@ -116,6 +116,7 @@ export function DatingProfileModal({
       <div
         role="dialog"
         aria-label={`${p.display_name} photo`}
+        data-keep-dark="true"
         onClick={() => setZoomed(false)}
         className="fixed inset-0 z-[110] flex flex-col items-center justify-center bg-black/95 p-4"
       >

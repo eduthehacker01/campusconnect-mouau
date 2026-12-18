@@ -384,6 +384,7 @@ function FullscreenVideoModal({ src, label, initialDuration, filename, onClose }
       role="dialog"
       aria-modal="true"
       aria-label="Video player"
+      data-keep-dark="true"
       className="fixed inset-0 z-[9999] flex h-[100dvh] w-full flex-col bg-black select-none"
     >
       {/* Top Bar */}
@@ -415,7 +416,7 @@ function FullscreenVideoModal({ src, label, initialDuration, filename, onClose }
             disabled={downloading}
             aria-label="Download video"
             title="Download video"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white disabled:opacity-50"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-50"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -428,7 +429,7 @@ function FullscreenVideoModal({ src, label, initialDuration, filename, onClose }
             onClick={onClose}
             aria-label="Close video"
             title="Exit video"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition hover:bg-white/25"
           >
             ✕
           </button>
@@ -575,6 +576,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
           <div
             role="dialog"
             aria-label={`View once ${mediaWord.toLowerCase()}`}
+            data-keep-dark="true"
             onContextMenu={(e) => e.preventDefault()}
             className="fixed inset-0 z-[98] flex flex-col items-center justify-center bg-black/95 p-4 select-none"
           >
@@ -643,6 +645,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
             <div
               role="dialog"
               aria-label="Photo preview"
+              data-keep-dark="true"
               onClick={() => setLightbox(false)}
               className="fixed inset-0 z-[9999] flex h-[100dvh] w-full items-center justify-center bg-black/95 p-4"
             >
@@ -668,7 +671,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
                   }
                   aria-label="Download photo"
                   title="Download photo"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur hover:bg-white/25"
                 >
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -680,7 +683,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
                   type="button"
                   onClick={() => setLightbox(false)}
                   aria-label="Close preview"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur hover:bg-white/25"
                 >
                   ✕
                 </button>
