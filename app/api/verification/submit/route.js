@@ -102,39 +102,81 @@ export async function POST(request) {
   }
 
   const idFile = formData.get("idFile");
+  const selfieFile = formData.get("selfieFile");
   const nodFile = formData.get("nodFile");
   const mouthFile = formData.get("mouthFile");
   const smileFile = formData.get("smileFile");
 
-  if (!idFile || !nodFile || !mouthFile || !smileFile) {
+  const hasAiSelfie = Boolean(
+    selfieFile &&
+      Array.isArray(livenessChecks?.checks_passed) &&
+      livenessChecks.checks_passed.length >= 3
+  );
+  const hasLegacyThree = Boolean(nodFile && mouthFile && smileFile);
+
+  if (!idFile || (!hasAiSelfie && !hasLegacyThree)) {
     return NextResponse.json(
       {
         error:
-          "Please upload your ID document and complete all 3 face verification steps (Nod Head, Open Mouth, and Smile).",
+          "Please upload your ID document and complete the on-device AI Face Liveness Verification.",
       },
       { status: 400 }
     );
   }
 
-  const [idUp, nodUp, mouthUp, smileUp] = await Promise.all([
-    uploadToPrivateBucket(service, auth.user.id, idFile, "id"),
-    uploadToPrivateBucket(service, auth.user.id, nodFile, "face-nod"),
-    uploadToPrivateBucket(service, auth.user.id, mouthFile, "face-mouth"),
-    uploadToPrivateBucket(service, auth.user.id, smileFile, "face-smile"),
-  ]);
-
-  const firstErr = idUp.error || nodUp.error || mouthUp.error || smileUp.error;
-  if (firstErr) {
-    return NextResponse.json({ error: firstErr }, { status: 400 });
+  const idUp = await uploadToPrivateBucket(service, auth.user.id, idFile, "id");
+  if (idUp.error) {
+    return NextResponse.json({ error: idUp.error }, { status: 400 });
   }
 
-  const checksPayload = {
-    nod: true,
-    open_mouth: true,
-    smile: true,
-    motion_detected: Boolean(livenessChecks?.motion_detected),
-    captured_at: new Date().toISOString(),
-  };
+  let facePhotoPath = null;
+  let livenessNodPath = null;
+  let livenessMouthPath = null;
+  let livenessSmilePath = null;
+
+  if (hasAiSelfie) {
+    const selfieUp = await uploadToPrivateBucket(
+      service,
+      auth.user.id,
+      selfieFile,
+      "liveness-selfie"
+    );
+    if (selfieUp.error) {
+      return NextResponse.json({ error: selfieUp.error }, { status: 400 });
+    }
+    facePhotoPath = selfieUp.path;
+  } else {
+    const [nodUp, mouthUp, smileUp] = await Promise.all([
+      uploadToPrivateBucket(service, auth.user.id, nodFile, "face-nod"),
+      uploadToPrivateBucket(service, auth.user.id, mouthFile, "face-mouth"),
+      uploadToPrivateBucket(service, auth.user.id, smileFile, "face-smile"),
+    ]);
+    const legacyErr = nodUp.error || mouthUp.error || smileUp.error;
+    if (legacyErr) {
+      return NextResponse.json({ error: legacyErr }, { status: 400 });
+    }
+    facePhotoPath = smileUp.path;
+    livenessNodPath = nodUp.path;
+    livenessMouthPath = mouthUp.path;
+    livenessSmilePath = smileUp.path;
+  }
+
+  const nowIso = new Date().toISOString();
+  const checksPayload = hasAiSelfie
+    ? {
+        engine: String(livenessChecks?.engine || "mediapipe_face_landmarker"),
+        checks_passed: livenessChecks.checks_passed.slice(0, 6),
+        nod_reset_rule_enforced: Boolean(livenessChecks?.nod_reset_rule_enforced),
+        restarts: Number(livenessChecks?.restarts || 0),
+        passed_at: nowIso,
+      }
+    : {
+        nod: true,
+        open_mouth: true,
+        smile: true,
+        motion_detected: Boolean(livenessChecks?.motion_detected),
+        captured_at: nowIso,
+      };
 
   const { data: created, error: insertErr } = await service
     .from("verification_requests")
@@ -144,11 +186,12 @@ export async function POST(request) {
       applicant_type: applicantType,
       id_document_type: idDocumentType,
       id_document_path: idUp.path,
-      face_photo_path: smileUp.path,
-      liveness_nod_path: nodUp.path,
-      liveness_mouth_path: mouthUp.path,
-      liveness_smile_path: smileUp.path,
+      face_photo_path: facePhotoPath,
+      liveness_nod_path: livenessNodPath,
+      liveness_mouth_path: livenessMouthPath,
+      liveness_smile_path: livenessSmilePath,
       liveness_checks: checksPayload,
+      liveness_passed_at: nowIso,
       supporting_info: supportingInfo,
       status: "pending",
       reviewer_notes: null,
