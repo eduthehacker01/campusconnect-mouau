@@ -828,7 +828,7 @@ export function MarketplaceBrowser({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() =>
@@ -856,20 +856,6 @@ export function MarketplaceBrowser({
             >
               <WrenchIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
               <span className="truncate">My Listings</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleProtectedNav(
-                  "/dashboard/messages?from=marketplace",
-                  "Marketplace Inbox",
-                  "Sign in to message sellers, reply to buyers, and manage your Marketplace enquiries."
-                )
-              }
-              className="flex min-h-[38px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] active:scale-95"
-            >
-              <MessageSquareIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
-              <span className="truncate">Inbox</span>
             </button>
           </div>
 

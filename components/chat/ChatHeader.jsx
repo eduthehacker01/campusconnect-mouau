@@ -27,12 +27,16 @@ export function ChatHeader({
   setReportModalOpen,
   enquiryContext,
   setEnquiryContext,
+  onDismissProductBanner,
   activePeer,
   ChatAvatar,
   extractConversationProduct,
 }) {
   const activeAvatarUrl =
     avatarMap[currentConversation.username?.toLowerCase()]?.avatar_url;
+  const profileFromChatHref = `/people/${encodeURIComponent(
+    currentConversation.username || ""
+  )}?from=chat&peer=${encodeURIComponent(currentConversation.username || "")}`;
   const isOnline =
     !currentConversation.isSelf &&
     onlineUsernames.has(normalizeUsername(currentConversation.username));
@@ -143,12 +147,15 @@ export function ChatHeader({
             )}
 
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">
+              <Link
+                href={profileFromChatHref}
+                className="block truncate text-sm font-semibold text-white hover:underline"
+              >
                 {currentConversation.name}
-              </p>
+              </Link>
               <div className="flex items-center gap-1.5 truncate text-[11px]">
                 <Link
-                  href={`/people/${currentConversation.username}`}
+                  href={profileFromChatHref}
                   className="truncate text-brand-400 hover:underline"
                 >
                   @{currentConversation.username}
@@ -228,7 +235,7 @@ export function ChatHeader({
                   />
                   <div className="surface-panel absolute right-0 top-11 z-30 w-44 overflow-hidden border border-white/[0.12] py-1 shadow-2xl">
                     <Link
-                      href={`/people/${currentConversation.username}`}
+                      href={profileFromChatHref}
                       onClick={() => setHeaderMenuOpen(false)}
                       className="block w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-white/[0.06]"
                     >
@@ -292,16 +299,21 @@ export function ChatHeader({
                 View Product
               </Link>
             )}
-            {activeConvProduct.fromUrl && enquiryContext && (
-              <button
-                type="button"
-                onClick={() => setEnquiryContext(null)}
-                aria-label="Dismiss listing context"
-                className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
-              >
-                <CloseIcon className="h-3.5 w-3.5" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (onDismissProductBanner) {
+                  onDismissProductBanner(activeConvProduct);
+                } else {
+                  setEnquiryContext?.(null);
+                }
+              }}
+              aria-label="Dismiss listing context"
+              title="Remove listing banner"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/15 hover:text-white"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}

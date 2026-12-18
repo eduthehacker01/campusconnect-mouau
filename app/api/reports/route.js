@@ -112,6 +112,7 @@ async function resolveTargetOwner(service, targetType, targetId, explicitReporte
     community_post: { table: "community_posts", ownerCol: "author_id", slugCol: null },
     post: { table: "community_posts", ownerCol: "author_id", slugCol: null },
     community_comment: { table: "community_post_comments", ownerCol: "author_id", slugCol: null },
+    blog_comment: { table: "blog_article_comments", ownerCol: "author_id", slugCol: null },
     comment: { table: "community_post_comments", ownerCol: "author_id", slugCol: null },
     advertisement: { table: "advertisements", ownerCol: "advertiser_id", slugCol: null },
   };

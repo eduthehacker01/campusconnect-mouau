@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertIcon, CloseIcon } from "@/components/ui/Icons";
 
 export function ChatMessageInput({
@@ -35,6 +36,13 @@ export function ChatMessageInput({
   sending,
   handleMicToggle,
 }) {
+  useEffect(() => {
+    const el = inputRef?.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [draft, inputRef]);
+
   return (
     <>
       {sendError && (
@@ -277,7 +285,7 @@ export function ChatMessageInput({
               }}
               onKeyDown={handleKeyDown}
               placeholder="Message"
-              className="max-h-24 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-xs text-white placeholder-slate-400 focus:outline-none sm:text-sm"
+              className="max-h-[168px] min-h-[28px] flex-1 resize-none overflow-y-auto bg-transparent py-1 text-xs leading-5 text-white placeholder-slate-400 focus:outline-none sm:text-sm sm:leading-5"
             />
             <div className="ml-1 flex shrink-0 items-center gap-0.5 pb-0.5">
               <button

@@ -3,10 +3,18 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon } from "@/components/ui/Icons";
 
-export function ExploreBackButton({ fallbackHref, label = "Back" }) {
+export function ExploreBackButton({
+  fallbackHref,
+  forceHref = "",
+  label = "Back",
+}) {
   const router = useRouter();
 
   const handleBack = () => {
+    if (forceHref) {
+      router.push(forceHref);
+      return;
+    }
     if (typeof window !== "undefined" && document.referrer) {
       try {
         const previous = new URL(document.referrer);

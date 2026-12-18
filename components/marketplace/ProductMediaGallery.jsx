@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -52,6 +52,7 @@ export function ProductMediaGallery({
   ];
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const swipeRef = useRef({ x: 0, y: 0, active: false });
 
   if (slides.length === 0) {
     return (
@@ -79,9 +80,73 @@ export function ProductMediaGallery({
   const goNext = () =>
     setActiveIndex((prev) => (prev + 1) % slides.length);
 
+  const handleTouchStart = (e) => {
+    if (slides.length <= 1 || e.touches.length !== 1) return;
+    if (activeSlide.kind === "video") {
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (e.touches[0].clientY > rect.bottom - 56) return;
+    }
+    swipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      active: true,
+    };
+  };
+
+  const handleTouchEnd = (e) => {
+    if (slides.length <= 1 || !swipeRef.current.active) return;
+    swipeRef.current.active = false;
+    const touch = e.changedTouches?.[0];
+    if (!touch) return;
+    const dx = touch.clientX - swipeRef.current.x;
+    const dy = touch.clientY - swipeRef.current.y;
+    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
+
+  const handlePointerDown = (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || slides.length <= 1) return;
+    if (activeSlide.kind === "video") return;
+    swipeRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      active: true,
+    };
+  };
+
+  const handlePointerUp = (e) => {
+    if (e.pointerType !== "mouse" || !swipeRef.current.active) return;
+    swipeRef.current.active = false;
+    const dx = e.clientX - swipeRef.current.x;
+    const dy = e.clientY - swipeRef.current.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
+
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-black/50">
+      <div
+        tabIndex={slides.length > 1 ? 0 : undefined}
+        onKeyDown={(e) => {
+          if (slides.length <= 1) return;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            goPrev();
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            goNext();
+          }
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        className="relative touch-pan-y select-none overflow-hidden rounded-xl border border-white/[0.08] bg-black/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      >
         {activeSlide.kind === "video" ? (
           <video
             key={activeSlide.url}
@@ -95,6 +160,7 @@ export function ProductMediaGallery({
           <img
             src={activeSlide.url}
             alt={activeSlide.label}
+            draggable={false}
             fetchPriority={safeIndex === 0 ? "high" : undefined}
             decoding="async"
             className="max-h-[420px] w-full bg-forest-950 object-contain sm:object-cover"

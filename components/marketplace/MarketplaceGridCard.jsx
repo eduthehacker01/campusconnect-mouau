@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
+import { ProductCardMedia } from "@/components/marketplace/ProductCardMedia";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import { formatNaira } from "@/lib/utils/format";
 import {
-  ShoppingBagIcon,
   StarIcon,
   VerifiedBadgeIcon,
 } from "@/components/ui/Icons";
@@ -11,7 +11,7 @@ import {
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
-  const { images, videoUrl, coverImage } = extractProductMedia(item);
+  const { images, videoUrl } = extractProductMedia(item);
 
   const createdMs = item.created_at ? Date.parse(item.created_at) : NaN;
   const isJustListed =
@@ -26,73 +26,68 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
   return (
     <article className="group relative flex flex-col">
       {/* Top-right floating Save button kept outside the card Link for clean accessibility */}
-      <div className="absolute right-2 top-2 z-10">
+      <div className="absolute right-2 top-2 z-20">
         <SaveProductButton item={item} variant="overlay" />
       </div>
+
+      <ProductCardMedia
+        slug={item.slug}
+        title={item.title}
+        category={item.category}
+        condition={item.condition}
+        images={images}
+        videoUrl={videoUrl}
+        placeholderPadding="px-3"
+        containerClassName="aspect-square w-full rounded-xl border border-white/[0.08] transition duration-200 group-hover:border-brand-500/40"
+        topLeftSlot={
+          item.status === "sold" ? (
+            <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md border border-gold-400/50 bg-black/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm">
+              Sold
+            </span>
+          ) : isJustListed ? (
+            <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold tracking-tight text-slate-900 shadow-sm">
+              Just listed
+            </span>
+          ) : item.is_featured ? (
+            <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md border border-amber-400/40 bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+              Featured
+            </span>
+          ) : null
+        }
+        bottomRightSlot={
+          item.condition || photoCount > 1 || videoUrl ? (
+            <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-10 flex items-center justify-between gap-1">
+              {item.condition ? (
+                <span className="truncate rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+                  {item.condition}
+                </span>
+              ) : (
+                <span />
+              )}
+
+              {(photoCount > 1 || videoUrl) && (
+                <div className="flex shrink-0 items-center gap-1">
+                  {photoCount > 1 && (
+                    <span className="rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+                      {photoCount} photos
+                    </span>
+                  )}
+                  {videoUrl && (
+                    <span className="rounded-md bg-brand-600/85 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                      ▶ Video
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null
+        }
+      />
 
       <Link
         href={`/marketplace/${item.slug}`}
         className="flex flex-1 flex-col focus-visible:rounded-xl"
       >
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70 transition duration-200 group-hover:border-brand-500/40">
-          {coverImage ? (
-            <img
-              src={coverImage}
-              alt={item.title}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-3 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-600/15 text-brand-300 transition group-hover:bg-brand-600 group-hover:text-white">
-                <ShoppingBagIcon className="h-5 w-5" />
-              </span>
-              <span className="text-[11px] font-medium text-slate-400">
-                {item.category} · {item.condition}
-              </span>
-            </div>
-          )}
-
-          {item.status === "sold" ? (
-            <span className="absolute left-2 top-2 rounded-md border border-gold-400/50 bg-black/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm">
-              Sold
-            </span>
-          ) : isJustListed ? (
-            <span className="absolute left-2 top-2 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold tracking-tight text-slate-900 shadow-sm">
-              Just listed
-            </span>
-          ) : item.is_featured ? (
-            <span className="absolute left-2 top-2 rounded-md border border-amber-400/40 bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
-              Featured
-            </span>
-          ) : null}
-
-          <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
-            {item.condition ? (
-              <span className="truncate rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
-                {item.condition}
-              </span>
-            ) : (
-              <span />
-            )}
-
-            {(photoCount > 1 || videoUrl) && (
-              <div className="flex shrink-0 items-center gap-1">
-                {photoCount > 1 && (
-                  <span className="rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
-                    {photoCount} photos
-                  </span>
-                )}
-                {videoUrl && (
-                  <span className="rounded-md bg-brand-600/85 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                    ▶ Video
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
 
         <div className="px-0.5 pt-2">
           <div className="flex items-baseline justify-between gap-1.5">

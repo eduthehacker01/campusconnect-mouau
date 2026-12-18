@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
-import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { BloggerFollowButton } from "@/components/bloggers/BloggerFollowButton";
+import { ArticleEngagementSection } from "@/components/bloggers/ArticleEngagementSection";
 import { ArticleCard } from "@/components/cards/PublicCards";
 import { getArticleBySlug } from "@/lib/data/publicQueries";
 import { formatDateShort } from "@/lib/utils/format";
@@ -101,18 +101,13 @@ export default async function BlogArticleDetailPage({ params }) {
           ))}
         </div>
 
-        <div className="border-t border-white/[0.08] pt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-400">
-            Have thoughts on this article?
-          </p>
-          <ProtectedActionButton
-            promptTitle="Comment on This Article"
-            promptMessage="Create a free MOUAU Connect account to write comments and join the conversation."
-            className="rounded-xl border border-white/[0.12] bg-forest-950/80 px-4 py-2 text-xs font-bold text-brand-100 transition hover:border-white/25 hover:text-white"
-          >
-            💬 Write a Comment
-          </ProtectedActionButton>
-        </div>
+        <ArticleEngagementSection
+          articleId={article.id}
+          articleSlug={article.slug}
+          articleAuthorId={article.author_id}
+          initialLikesCount={article.likes_count || 0}
+          initialCommentsCount={article.comments_count || 0}
+        />
       </article>
 
       {moreArticles.length > 0 && (

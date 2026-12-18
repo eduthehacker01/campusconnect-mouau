@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ProtectedActionButton } from "@/components/auth/ProtectedActionButton";
 import { SellerStarRating } from "@/components/marketplace/SellerStarRating";
 import { SaveProductButton } from "@/components/marketplace/SaveProductButton";
+import { ProductCardMedia } from "@/components/marketplace/ProductCardMedia";
 import { SaveJobButton } from "@/components/jobs/SaveJobButton";
 import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
@@ -26,53 +27,43 @@ import {
 } from "@/components/ui/Icons";
 
 export function ProductCard({ item }) {
-  const { images, videoUrl, coverImage } = extractProductMedia(item);
+  const { images, videoUrl } = extractProductMedia(item);
 
   return (
     <article className="surface-card flex flex-col justify-between overflow-hidden">
       <div>
-        <Link
-          href={`/marketplace/${item.slug}`}
-          className="group relative block h-40 overflow-hidden border-b border-white/[0.06] bg-gradient-to-br from-forest-950 via-[#0d1f0f] to-brand-950/70"
-        >
-          {coverImage ? (
-            <img
-              src={coverImage}
-              alt={item.title}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-600/15 text-brand-300 transition group-hover:bg-brand-600 group-hover:text-white">
-                <ShoppingBagIcon className="h-5 w-5" />
+        <ProductCardMedia
+          slug={item.slug}
+          title={item.title}
+          category={item.category}
+          condition={item.condition}
+          images={images}
+          videoUrl={videoUrl}
+          containerClassName="h-40 w-full border-b border-white/[0.06]"
+          topRightSlot={
+            item.is_featured ? (
+              <span className="pointer-events-none absolute right-3 top-3 z-10">
+                <Badge variant="goldSubtle">Featured</Badge>
               </span>
-              <span className="text-[11px] font-medium text-slate-400">
-                {item.category} · {item.condition}
-              </span>
-            </div>
-          )}
-          {item.is_featured && (
-            <span className="absolute right-3 top-3">
-              <Badge variant="goldSubtle">Featured</Badge>
-            </span>
-          )}
-          {(images.length > 1 || videoUrl) && (
-            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
-              {images.length > 1 && (
-                <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-                  {images.length} photos
-                </span>
-              )}
-              {videoUrl && (
-                <span className="rounded-md bg-brand-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                  ▶ Video
-                </span>
-              )}
-            </div>
-          )}
-        </Link>
+            ) : null
+          }
+          bottomRightSlot={
+            images.length > 1 || videoUrl ? (
+              <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                {images.length > 1 && (
+                  <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                    {images.length} photos
+                  </span>
+                )}
+                {videoUrl && (
+                  <span className="rounded-md bg-brand-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                    ▶ Video
+                  </span>
+                )}
+              </div>
+            ) : null
+          }
+        />
 
         <div className="p-5 pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">

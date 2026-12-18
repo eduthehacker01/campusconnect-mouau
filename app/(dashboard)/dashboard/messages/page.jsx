@@ -67,12 +67,17 @@ import {
   ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
-function extractConversationProduct(conv, enquiryContext, activePeerUsername) {
+function extractConversationProduct(
+  conv,
+  enquiryContext,
+  activePeerUsername,
+  dismissedListingMap = {}
+) {
+  const convKey = normalizeUsername(conv?.username || "");
   if (
     enquiryContext?.itemTitle &&
     (!enquiryContext.recipientTo ||
-      normalizeUsername(enquiryContext.recipientTo) ===
-        normalizeUsername(conv?.username || ""))
+      normalizeUsername(enquiryContext.recipientTo) === convKey)
   ) {
     return {
       title: enquiryContext.itemTitle,
@@ -81,25 +86,49 @@ function extractConversationProduct(conv, enquiryContext, activePeerUsername) {
       fromUrl: true,
     };
   }
+  const dismissedEntry = dismissedListingMap?.[convKey];
+  const dismissedIds = new Set(
+    Array.isArray(dismissedEntry?.ids) ? dismissedEntry.ids : []
+  );
+  const dismissedAtMs =
+    typeof dismissedEntry === "number"
+      ? dismissedEntry
+      : Number(dismissedEntry?.atMs || 0);
   const msgs = conv?.messages || [];
-  for (let i = msgs.length - 1; i >= 0; i--) {
+  let latestMatch = null;
+  let latestMatchMs = -1;
+  for (let i = 0; i < msgs.length; i++) {
     const body = msgs[i]?.body || "";
     const match = body.match(
       /enquiring about "([^"]+)"(?:\s*\((₦[\d,]+)\))? on MOUAU Connect(?:\s*\((\/marketplace\/[a-z0-9-]+)\))?/i
     );
     if (match) {
-      return {
-        title: match[1],
-        price: match[2] || "",
-        url: match[3] || "",
-        fromUrl: false,
-      };
+      const msgId = msgs[i]?.id || "";
+      const msgMs = Date.parse(msgs[i]?.created_at || "") || 0;
+      if (msgId && dismissedIds.has(msgId)) continue;
+      if (dismissedIds.size === 0 && dismissedAtMs > 0 && msgMs <= dismissedAtMs) {
+        continue;
+      }
+      if (msgMs >= latestMatchMs) {
+        latestMatchMs = msgMs;
+        latestMatch = {
+          title: match[1],
+          price: match[2] || "",
+          url: match[3] || "",
+          fromUrl: false,
+          messageId: msgId,
+          messageCreatedAtMs: msgMs,
+        };
+      }
     }
+  }
+  if (latestMatch) {
+    return latestMatch;
   }
   if (
     enquiryContext?.itemTitle &&
     activePeerUsername &&
-    normalizeUsername(activePeerUsername) === normalizeUsername(conv?.username || "")
+    normalizeUsername(activePeerUsername) === convKey
   ) {
     return {
       title: enquiryContext.itemTitle,
@@ -422,6 +451,82 @@ function MessagesContent() {
   const threadListRef = useRef(null);
   const inputRef = useRef(null);
   const appliedContextKeyRef = useRef("");
+
+  // Per-conversation permanently dismissed listing banner map (peerUsername -> timestamp ms)
+  const [dismissedListingMap, setDismissedListingMap] = useState({});
+
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(`mouau_dismissed_conv_listing_${user.id}`);
+      const parsed = raw ? JSON.parse(raw) : {};
+      if (parsed && typeof parsed === "object") {
+        setDismissedListingMap(parsed);
+      }
+    } catch {}
+  }, [user?.id]);
+
+  const handleDismissProductBanner = () => {
+    const peerKey = normalizeUsername(
+      currentConversation?.username || enquiryContext?.recipientTo || ""
+    );
+    const msgs = currentConversation?.messages || [];
+    const enquiryIds = [];
+    let maxMsgMs = 0;
+    for (const m of msgs) {
+      const body = m?.body || "";
+      if (/enquiring about "([^"]+)"/i.test(body)) {
+        if (m?.id) enquiryIds.push(m.id);
+        const ms = Date.parse(m?.created_at || "") || 0;
+        if (ms > maxMsgMs) maxMsgMs = ms;
+      }
+    }
+    if (peerKey) {
+      setDismissedListingMap((prev) => {
+        const prevEntry = prev?.[peerKey];
+        const prevIds = Array.isArray(prevEntry?.ids) ? prevEntry.ids : [];
+        const mergedIds = Array.from(new Set([...prevIds, ...enquiryIds]));
+        const next = {
+          ...prev,
+          [peerKey]: {
+            ids: mergedIds,
+            atMs: maxMsgMs || Date.now(),
+          },
+        };
+        if (user?.id && typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(
+              `mouau_dismissed_conv_listing_${user.id}`,
+              JSON.stringify(next)
+            );
+          } catch {}
+        }
+        return next;
+      });
+    }
+    setEnquiryContext(null);
+    if (
+      searchParams.get("itemTitle") ||
+      searchParams.get("itemPrice") ||
+      searchParams.get("itemUrl")
+    ) {
+      const cleanParams = new URLSearchParams();
+      if (activePeer?.username || searchParams.get("to")) {
+        cleanParams.set("to", activePeer?.username || searchParams.get("to") || "");
+      }
+      if (fromParam) cleanParams.set("from", fromParam);
+      const qs = cleanParams.toString();
+      router.replace(qs ? `/dashboard/messages?${qs}` : "/dashboard/messages", {
+        scroll: false,
+      });
+    }
+  };
+
+  const resolveConvProduct = useMemo(
+    () => (conv, eqCtx, peerNameArg) =>
+      extractConversationProduct(conv, eqCtx, peerNameArg, dismissedListingMap),
+    [dismissedListingMap]
+  );
 
   // Sync incoming URL parameters (to, sellerId, name, itemTitle, itemPrice, itemUrl) and prefill starter draft once
   useEffect(() => {
@@ -1873,7 +1978,7 @@ function MessagesContent() {
           TypingDots={TypingDots}
           SeenEye={SeenEye}
           formatShortTime={formatShortTime}
-          extractConversationProduct={extractConversationProduct}
+          extractConversationProduct={resolveConvProduct}
         />
 
         {/* RIGHT PANE: Active WhatsApp / Messenger Chat */}
@@ -1910,9 +2015,10 @@ function MessagesContent() {
                 setReportModalOpen={setReportModalOpen}
                 enquiryContext={enquiryContext}
                 setEnquiryContext={setEnquiryContext}
+                onDismissProductBanner={handleDismissProductBanner}
                 activePeer={activePeer}
                 ChatAvatar={ChatAvatar}
-                extractConversationProduct={extractConversationProduct}
+                extractConversationProduct={resolveConvProduct}
               />
 
               <ChatMessageList
@@ -2060,7 +2166,11 @@ function MessagesContent() {
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-4 py-2.5">
               <Link
-                href={`/people/${avatarPreview.username}`}
+                href={`/people/${encodeURIComponent(
+                  avatarPreview.username || ""
+                )}?from=chat&peer=${encodeURIComponent(
+                  avatarPreview.username || ""
+                )}`}
                 onClick={() => setAvatarPreview(null)}
                 className="btn-primary px-4 py-1.5 text-xs"
               >
