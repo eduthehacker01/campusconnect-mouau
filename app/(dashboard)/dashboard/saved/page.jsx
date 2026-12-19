@@ -12,7 +12,7 @@ import {
 } from "@/lib/data/marketplaceClient";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import { sanitizeNextUrl } from "@/lib/utils/auth";
-import { formatNaira } from "@/lib/utils/format";
+import { formatNaira, formatNairaText } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { BookmarkIcon, ShoppingBagIcon } from "@/components/ui/Icons";
 
@@ -228,7 +228,9 @@ function DashboardSavedContent() {
             const displayPrice =
               liveProduct?.price_ngn !== undefined && liveProduct?.price_ngn !== null
                 ? formatNaira(liveProduct.price_ngn)
-                : item.item_price_text;
+                : item.item_price_text
+                ? formatNairaText(item.item_price_text, item.item_price_text)
+                : "";
 
             return (
               <div

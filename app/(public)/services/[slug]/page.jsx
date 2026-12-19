@@ -5,7 +5,7 @@ import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getServiceBySlug } from "@/lib/data/publicQueries";
-import { initials } from "@/lib/utils/format";
+import { formatNairaText, initials } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ export default async function ServiceDetailPage({ params }) {
           </h1>
 
           <p className="text-2xl font-black text-emerald-400">
-            {service.price_text}
+            {formatNairaText(service.price_text, "Contact for quote")}
           </p>
 
           <div className="border-t border-white/[0.08] pt-5">
@@ -100,7 +100,7 @@ export default async function ServiceDetailPage({ params }) {
               itemType="service"
               itemSlug={service.slug}
               itemTitle={service.title}
-              itemPriceText={service.price_text || ""}
+              itemPriceText={formatNairaText(service.price_text, "")}
               itemHref={`/services/${service.slug}`}
               contactLabel="Contact Provider"
               contactPromptTitle="Contact Service Provider"

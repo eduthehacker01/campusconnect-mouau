@@ -26,7 +26,7 @@ import {
   getPublishingPlanStatus,
 } from "@/lib/constants/publishingPlan";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
-import { INPUT_CLASS } from "@/lib/utils/format";
+import { formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, ArrowLeftIcon, CheckCircleIcon, CloseIcon, UploadIcon } from "@/components/ui/Icons";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -1158,7 +1158,13 @@ function PublishHubContent() {
                 <input
                   value={serviceForm.priceText}
                   onChange={(e) => setServiceForm((p) => ({ ...p, priceText: e.target.value }))}
-                  placeholder="e.g. Starting from ₦5,000"
+                  onBlur={() =>
+                    setServiceForm((p) => ({
+                      ...p,
+                      priceText: p.priceText.trim() ? formatNairaText(p.priceText, "") : "",
+                    }))
+                  }
+                  placeholder="e.g. 10,000 or Starting from ₦5,000"
                   className={INPUT_CLASS}
                 />
               </div>

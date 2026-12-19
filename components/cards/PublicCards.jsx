@@ -9,7 +9,7 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
-import { formatNaira, formatDateShort, initials } from "@/lib/utils/format";
+import { formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -188,7 +188,7 @@ export function JobCard({ job }) {
             </span>
           </div>
           <p className="font-semibold tabular-nums text-brand-300">
-            {job.salary_text}
+            {formatNairaText(job.salary_text, "Negotiable")}
           </p>
         </div>
       </div>
@@ -366,7 +366,7 @@ export function ServiceCard({ service }) {
         </p>
 
         <p className="mt-3.5 text-sm font-semibold tabular-nums text-white">
-          {service.price_text}
+          {formatNairaText(service.price_text, "Contact for quote")}
         </p>
       </div>
 

@@ -19,7 +19,7 @@ import {
   updatePostedJob,
 } from "@/lib/data/workflowsClient";
 import { isDeadlineExpired } from "@/lib/utils/contentStatus";
-import { INPUT_CLASS } from "@/lib/utils/format";
+import { formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { JobFormWithPreview } from "@/components/jobs/JobFormWithPreview";
 import { ApplicationTimeline } from "@/components/jobs/ApplicationTimeline";
@@ -559,7 +559,7 @@ function MyJobPostsContent() {
                     </Link>
                     <p className="mt-0.5 text-xs text-slate-400">
                       {job.employer_name} · {job.campus_location} ·{" "}
-                      <span className="text-slate-300">{job.salary_text}</span>
+                      <span className="text-slate-300">{formatNairaText(job.salary_text, "Negotiable")}</span>
                     </p>
                   </div>
 

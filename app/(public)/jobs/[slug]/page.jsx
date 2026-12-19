@@ -8,6 +8,7 @@ import { JobCard } from "@/components/cards/PublicCards";
 import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
 import { AlertIcon, ArrowLeftIcon, CheckCircleIcon } from "@/components/ui/Icons";
+import { formatNairaText } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,7 @@ export default async function JobDetailPage({ params }) {
             <div>
               <p className="text-brand-300/70">Compensation</p>
               <p className="mt-1 font-extrabold text-gold-400">
-                {job.salary_text}
+                {formatNairaText(job.salary_text, "Negotiable")}
               </p>
             </div>
             <div>
