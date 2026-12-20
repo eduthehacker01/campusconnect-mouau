@@ -9,7 +9,8 @@ import {
 } from "@/components/bloggers/ArticleEngagementSection";
 import { ArticleCard } from "@/components/cards/PublicCards";
 import { getArticleBySlug } from "@/lib/data/publicQueries";
-import { formatDateShort } from "@/lib/utils/format";
+import { MediaSlideshow } from "@/components/media/MediaSlideshow";
+import { extractBlogMedia, formatDateShort } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +29,10 @@ export default async function BlogArticleDetailPage({ params }) {
   const { article, moreArticles } = await getArticleBySlug(slug);
   if (!article) notFound();
 
+  const { mediaItems, cleanText } = extractBlogMedia(article);
   const paragraphs = Array.isArray(article.content)
     ? article.content
-    : String(article.content || "")
+    : String(cleanText || "")
         .split("\n\n")
         .filter(Boolean);
 
@@ -55,15 +57,13 @@ export default async function BlogArticleDetailPage({ params }) {
           {article.title}
         </h1>
 
-        {article.cover_image_url && (
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-forest-950/60">
-            <img
-              src={article.cover_image_url}
-              alt={article.title}
-              className="max-h-[420px] w-full object-cover"
-            />
-          </div>
-        )}
+        <MediaSlideshow
+          mediaItems={mediaItems}
+          alt={article.title}
+          containerClassName="rounded-2xl border border-white/10 bg-forest-950/60"
+          mediaHeightClass="h-[260px] w-full sm:h-[420px]"
+          imageFitClass="object-cover"
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-4 text-xs">
           <div>

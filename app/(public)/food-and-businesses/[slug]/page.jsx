@@ -4,7 +4,8 @@ import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getBusinessBySlug } from "@/lib/data/publicQueries";
-import { formatNaira } from "@/lib/utils/format";
+import { MediaSlideshow } from "@/components/media/MediaSlideshow";
+import { extractBusinessMedia, formatNaira } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,10 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) return { title: "Business Not Found" };
+  const { cleanText } = extractBusinessMedia(business);
   return {
     title: business.name,
-    description: business.description,
+    description: cleanText,
   };
 }
 
@@ -22,6 +24,7 @@ export default async function BusinessDetailPage({ params }) {
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) notFound();
+  const { mediaItems, cleanText } = extractBusinessMedia(business);
 
   return (
     <div className="space-y-8">
@@ -41,15 +44,13 @@ export default async function BusinessDetailPage({ params }) {
             {business.verified && !business.is_sample && <Badge variant="verified">✔ Verified</Badge>}
           </div>
 
-          {business.image_url && (
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-forest-950/60">
-              <img
-                src={business.image_url}
-                alt={business.name}
-                className="max-h-[380px] w-full object-cover"
-              />
-            </div>
-          )}
+          <MediaSlideshow
+            mediaItems={mediaItems}
+            alt={business.name}
+            containerClassName="rounded-2xl border border-white/10 bg-forest-950/60"
+            mediaHeightClass="h-[240px] w-full sm:h-[380px]"
+            imageFitClass="object-cover"
+          />
 
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -64,7 +65,7 @@ export default async function BusinessDetailPage({ params }) {
           </div>
 
           <p className="text-sm leading-relaxed text-slate-300">
-            {business.description}
+            {cleanText}
           </p>
 
           {/* Menu / Available Services */}

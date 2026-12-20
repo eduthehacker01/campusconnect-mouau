@@ -9,7 +9,8 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
-import { extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
+import { MediaSlideshow } from "@/components/media/MediaSlideshow";
+import { extractBlogMedia, extractBusinessMedia, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -397,20 +398,19 @@ export function ServiceCard({ service }) {
 }
 
 export function ArticleCard({ article }) {
+  const { mediaItems } = extractBlogMedia(article);
+
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
-        {article.cover_image_url && (
-          <Link
+        {mediaItems.length > 0 && (
+          <MediaSlideshow
+            mediaItems={mediaItems}
             href={`/bloggers/articles/${article.slug}`}
-            className="mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/60"
-          >
-            <img
-              src={article.cover_image_url}
-              alt={article.title}
-              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
-            />
-          </Link>
+            alt={article.title}
+            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60"
+            mediaHeightClass="h-40 w-full"
+          />
         )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant={article.author_verified ? "verified" : "brand"}>
@@ -471,20 +471,19 @@ export function ArticleCard({ article }) {
 }
 
 export function BusinessCard({ business }) {
+  const { mediaItems } = extractBusinessMedia(business);
+
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
-        {business.image_url && (
-          <Link
+        {mediaItems.length > 0 && (
+          <MediaSlideshow
+            mediaItems={mediaItems}
             href={`/food-and-businesses/${business.slug}`}
-            className="mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/60"
-          >
-            <img
-              src={business.image_url}
-              alt={business.name}
-              className="h-36 w-full object-cover transition duration-300 hover:scale-[1.03]"
-            />
-          </Link>
+            alt={business.name}
+            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60"
+            mediaHeightClass="h-40 w-full"
+          />
         )}
         <div className="flex items-center justify-between gap-2">
           <Badge variant="subtle">{business.business_type}</Badge>

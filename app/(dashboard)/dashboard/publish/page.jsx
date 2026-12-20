@@ -15,7 +15,9 @@ import {
   publishLostFoundListing,
   updateEventListing,
   uploadBlogImage,
+  uploadBlogMedia,
   uploadBusinessImage,
+  uploadBusinessMedia,
   uploadLostFoundImage,
   uploadOpportunityImage,
 } from "@/lib/data/publishingClient";
@@ -72,6 +74,140 @@ const BLOG_CATS = [
   "Tech & Innovation",
   "Other",
 ];
+
+const MAX_GALLERY_MEDIA_ITEMS = 10;
+const MAX_GALLERY_VIDEOS = 2;
+const MAX_SHORT_VIDEO_SECONDS = 60;
+
+function readVideoDurationSeconds(file) {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (dur) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(objectUrl);
+      resolve(dur);
+    };
+    const timer = setTimeout(() => finish(null), 2500);
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      clearTimeout(timer);
+      const dur = Number.isFinite(video.duration) ? video.duration : null;
+      finish(dur);
+    };
+    video.onerror = () => {
+      clearTimeout(timer);
+      finish(null);
+    };
+    video.src = objectUrl;
+  });
+}
+
+function MediaGalleryPickerField({
+  title,
+  subtitle,
+  items = [],
+  onAddFiles,
+  onRemoveItem,
+  onOpenCamera,
+}) {
+  const videoCount = items.filter((m) => m.kind === "video").length;
+  const imageCount = items.length - videoCount;
+  const remainingSlots = MAX_GALLERY_MEDIA_ITEMS - items.length;
+  const canAddMore = remainingSlots > 0;
+
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold text-white">{title}</p>
+          <p className="text-[11px] text-slate-400">{subtitle}</p>
+          <p className="mt-1 text-[11px] font-medium text-brand-300/90">
+            {items.length}/{MAX_GALLERY_MEDIA_ITEMS} total ({imageCount} photo{imageCount === 1 ? "" : "s"}, {videoCount}/{MAX_GALLERY_VIDEOS} video{videoCount === 1 ? "" : "s"} · max {MAX_SHORT_VIDEO_SECONDS}s per video)
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <label
+          className={`btn-secondary px-3 py-2 text-xs ${
+            !canAddMore ? "pointer-events-none opacity-50" : "cursor-pointer"
+          }`}
+        >
+          <UploadIcon className="h-3.5 w-3.5" />
+          <span>
+            {!canAddMore
+              ? `Limit Reached (${MAX_GALLERY_MEDIA_ITEMS}/${MAX_GALLERY_MEDIA_ITEMS})`
+              : `Add Photos / Videos (${items.length}/${MAX_GALLERY_MEDIA_ITEMS})`}
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+            multiple
+            disabled={!canAddMore}
+            className="hidden"
+            onChange={(e) => {
+              onAddFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!canAddMore}
+          onClick={onOpenCamera}
+          className="btn-secondary px-3 py-2 text-xs disabled:opacity-50"
+        >
+          <span>Snap Photo</span>
+        </button>
+      </div>
+
+      {items.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+          {items.map((item, idx) => (
+            <div
+              key={item.id}
+              className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-forest-900"
+            >
+              {item.kind === "video" ? (
+                <video
+                  src={item.previewUrl}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="h-28 w-full bg-black object-cover"
+                />
+              ) : (
+                <img
+                  src={item.previewUrl}
+                  alt={`Uploaded media ${idx + 1}`}
+                  className="h-28 w-full object-cover"
+                />
+              )}
+              <span className="absolute left-2 top-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                {item.kind === "video"
+                  ? `▶ Video${item.durationSec ? ` · ${Math.round(item.durationSec)}s` : ""}`
+                  : idx === 0 && !items.some((m, i) => i < idx && m.kind === "image")
+                  ? "Cover"
+                  : `#${idx + 1}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemoveItem(item.id)}
+                aria-label={`Remove media ${idx + 1}`}
+                className="absolute right-2 top-2 rounded-full bg-black/75 p-1 text-white hover:bg-rose-600"
+              >
+                <CloseIcon className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PhotoPickerField({ title, subtitle, photo, onChangePhoto, onOpenCamera, altText }) {
   return (
@@ -235,7 +371,7 @@ function PublishHubContent() {
     specialty: "",
     description: "",
   });
-  const [businessPhoto, setBusinessPhoto] = useState(null);
+  const [businessMedia, setBusinessMedia] = useState([]); // [{ id, kind, file, previewUrl, durationSec }], max 10, max 2 videos
 
   const [opportunityForm, setOpportunityForm] = useState({
     title: "",
@@ -302,7 +438,87 @@ function PublishHubContent() {
     excerpt: "",
     content: "",
   });
-  const [blogPhoto, setBlogPhoto] = useState(null);
+  const [blogMedia, setBlogMedia] = useState([]); // [{ id, kind, file, previewUrl, durationSec }], max 10, max 2 videos
+
+  const addGalleryMediaFiles = async (fileList, currentItems, setItems) => {
+    const incoming = Array.from(fileList || []).filter(Boolean);
+    if (incoming.length === 0) return;
+
+    let runningTotal = currentItems.length;
+    let runningVideos = currentItems.filter((m) => m.kind === "video").length;
+    const accepted = [];
+    const errors = [];
+
+    for (const file of incoming) {
+      if (runningTotal >= MAX_GALLERY_MEDIA_ITEMS) {
+        errors.push(`Maximum of ${MAX_GALLERY_MEDIA_ITEMS} media items reached (up to ${MAX_GALLERY_VIDEOS} videos and ${MAX_GALLERY_MEDIA_ITEMS} images total).`);
+        break;
+      }
+
+      const isVideo =
+        String(file.type || "").startsWith("video/") ||
+        /\.(mp4|webm|mov|m4v)$/i.test(file.name || "");
+
+      if (isVideo) {
+        if (runningVideos >= MAX_GALLERY_VIDEOS) {
+          errors.push(`Maximum of ${MAX_GALLERY_VIDEOS} videos allowed per post.`);
+          continue;
+        }
+        if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type) && !/\.(mp4|webm|mov|m4v)$/i.test(file.name || "")) {
+          errors.push("Please upload MP4, WebM, or MOV videos only.");
+          continue;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+          errors.push("Each video must be 25MB or smaller.");
+          continue;
+        }
+        const durationSec = await readVideoDurationSeconds(file);
+        if (durationSec !== null && durationSec > MAX_SHORT_VIDEO_SECONDS) {
+          errors.push(`"${file.name}" is ${Math.round(durationSec)}s long. Videos must be ${MAX_SHORT_VIDEO_SECONDS}s or shorter.`);
+          continue;
+        }
+        accepted.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          kind: "video",
+          file,
+          previewUrl: URL.createObjectURL(file),
+          durationSec,
+        });
+        runningTotal += 1;
+        runningVideos += 1;
+      } else {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          errors.push("Images must be JPG, PNG, or WebP format.");
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          errors.push("Each image must be 5MB or smaller.");
+          continue;
+        }
+        accepted.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          kind: "image",
+          file,
+          previewUrl: URL.createObjectURL(file),
+          durationSec: null,
+        });
+        runningTotal += 1;
+      }
+    }
+
+    if (accepted.length > 0) {
+      setItems((prev) => [...prev, ...accepted].slice(0, MAX_GALLERY_MEDIA_ITEMS));
+    }
+    setError(errors[0] || "");
+  };
+
+  const removeGalleryMediaItem = (itemId, setItems) => {
+    setItems((prev) => {
+      const target = prev.find((m) => m.id === itemId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((m) => m.id !== itemId);
+    });
+  };
 
   const [accomForm, setAccomForm] = useState({
     title: "",
@@ -678,15 +894,15 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please type your business location.");
       }
-      let bizImageUrl = null;
-      if (businessPhoto?.file) {
-        const uploaded = await uploadBusinessImage(user.id, businessPhoto.file);
+      const uploadedBizMedia = [];
+      for (const item of businessMedia.slice(0, MAX_GALLERY_MEDIA_ITEMS)) {
+        const uploaded = await uploadBusinessMedia(user.id, item.file);
         if (uploaded.error) {
           setSubmitting(false);
           setError(uploaded.error);
           return;
         }
-        bizImageUrl = uploaded.url;
+        if (uploaded.url) uploadedBizMedia.push({ url: uploaded.url, type: uploaded.type || item.kind });
       }
       result = await publishBusinessListing({
         userId: user.id,
@@ -700,7 +916,7 @@ function PublishHubContent() {
           businessForm.campusLocation === "Other"
             ? businessForm.customLocation.trim()
             : businessForm.campusLocation,
-        imageUrl: bizImageUrl,
+        mediaItems: uploadedBizMedia,
       });
       href = `/food-and-businesses/${result.item?.slug || ""}`;
     } else if (activeTab === "opportunity") {
@@ -734,15 +950,15 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please enter your blog category.");
       }
-      let coverImageUrl = null;
-      if (blogPhoto?.file) {
-        const uploaded = await uploadBlogImage(user.id, blogPhoto.file);
+      const uploadedBlogMedia = [];
+      for (const item of blogMedia.slice(0, MAX_GALLERY_MEDIA_ITEMS)) {
+        const uploaded = await uploadBlogMedia(user.id, item.file);
         if (uploaded.error) {
           setSubmitting(false);
           setError(uploaded.error);
           return;
         }
-        coverImageUrl = uploaded.url;
+        if (uploaded.url) uploadedBlogMedia.push({ url: uploaded.url, type: uploaded.type || item.kind });
       }
       result = await publishBlogArticle({
         userId: user.id,
@@ -754,7 +970,7 @@ function PublishHubContent() {
           blogForm.category === "Other"
             ? blogForm.customCategory.trim()
             : blogForm.category,
-        coverImageUrl,
+        mediaItems: uploadedBlogMedia,
       });
       href = `/bloggers/articles/${result.item?.slug || ""}`;
     } else if (activeTab === "accommodation") {
@@ -830,8 +1046,8 @@ function PublishHubContent() {
     } else if (activeTab === "service") {
       setServiceForm((p) => ({ ...p, title: "", customCategory: "", customLocation: "", priceText: "", description: "" }));
     } else if (activeTab === "business") {
-      if (businessPhoto?.previewUrl) URL.revokeObjectURL(businessPhoto.previewUrl);
-      setBusinessPhoto(null);
+      businessMedia.forEach((m) => m?.previewUrl && URL.revokeObjectURL(m.previewUrl));
+      setBusinessMedia([]);
       setBusinessForm((p) => ({
         ...p,
         name: "",
@@ -860,8 +1076,8 @@ function PublishHubContent() {
         description: "",
       }));
     } else if (activeTab === "blog") {
-      if (blogPhoto?.previewUrl) URL.revokeObjectURL(blogPhoto.previewUrl);
-      setBlogPhoto(null);
+      blogMedia.forEach((m) => m?.previewUrl && URL.revokeObjectURL(m.previewUrl));
+      setBlogMedia([]);
       setBlogForm((p) => ({
         ...p,
         title: "",
@@ -1492,13 +1708,13 @@ function PublishHubContent() {
               />
             </div>
 
-            <PhotoPickerField
-              title="Restaurant / Business Photo (Optional)"
-              subtitle="Add a photo of your food, restaurant, shopfront, or product so customers trust and notice your listing."
-              photo={businessPhoto}
-              onChangePhoto={setBusinessPhoto}
+            <MediaGalleryPickerField
+              title="Restaurant / Business Photos & Short Videos (Optional)"
+              subtitle="Add up to 10 items total (e.g. 10 photos, 9 photos + 1 video, or 8 photos + 2 short videos). Multiple uploads play as a swipeable slideshow."
+              items={businessMedia}
+              onAddFiles={(files) => addGalleryMediaFiles(files, businessMedia, setBusinessMedia)}
+              onRemoveItem={(id) => removeGalleryMediaItem(id, setBusinessMedia)}
               onOpenCamera={() => setCameraTarget("business")}
-              altText="Business photo preview"
             />
           </>
         )}
@@ -1752,13 +1968,13 @@ function PublishHubContent() {
               />
             </div>
 
-            <PhotoPickerField
-              title="Cover Photo (Optional)"
-              subtitle="Upload or snap a featured image to show at the top of your article."
-              photo={blogPhoto}
-              onChangePhoto={setBlogPhoto}
+            <MediaGalleryPickerField
+              title="Article Photos & Short Videos (Optional)"
+              subtitle="Upload up to 10 items total (max 2 short videos + 8 photos, or 9 photos + 1 video, or 10 photos). Readers see an interactive swipeable slideshow."
+              items={blogMedia}
+              onAddFiles={(files) => addGalleryMediaFiles(files, blogMedia, setBlogMedia)}
+              onRemoveItem={(id) => removeGalleryMediaItem(id, setBlogMedia)}
               onOpenCamera={() => setCameraTarget("blog")}
-              altText="Blog cover photo preview"
             />
           </>
         )}
@@ -1873,17 +2089,17 @@ function PublishHubContent() {
                 addOpportunityPhotos([file]);
                 return;
               }
-              const next = { file, previewUrl: URL.createObjectURL(file) };
               if (cameraTarget === "business") {
-                if (businessPhoto?.previewUrl) URL.revokeObjectURL(businessPhoto.previewUrl);
-                setBusinessPhoto(next);
-              } else if (cameraTarget === "blog") {
-                if (blogPhoto?.previewUrl) URL.revokeObjectURL(blogPhoto.previewUrl);
-                setBlogPhoto(next);
-              } else {
-                if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
-                setLfPhoto(next);
+                addGalleryMediaFiles([file], businessMedia, setBusinessMedia);
+                return;
               }
+              if (cameraTarget === "blog") {
+                addGalleryMediaFiles([file], blogMedia, setBlogMedia);
+                return;
+              }
+              const next = { file, previewUrl: URL.createObjectURL(file) };
+              if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
+              setLfPhoto(next);
             }}
           />
         )}
