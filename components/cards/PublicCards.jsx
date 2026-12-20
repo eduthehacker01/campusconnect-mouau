@@ -9,7 +9,7 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
-import { formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
+import { extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -747,9 +747,30 @@ export function AccommodationCard({ item }) {
 }
 
 export function OpportunityCard({ item }) {
+  const { images } = extractOpportunityMedia(item);
+
   return (
-    <article className="surface-card flex flex-col justify-between p-5">
+    <article className="surface-card flex flex-col justify-between overflow-hidden p-5">
       <div>
+        {images.length > 0 && (
+          <Link
+            href={`/opportunities/${item.slug}`}
+            className="relative mb-3.5 block overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950"
+          >
+            <img
+              src={images[0]}
+              alt={item.title}
+              loading="lazy"
+              decoding="async"
+              className="h-40 w-full object-cover transition duration-300 hover:scale-[1.03]"
+            />
+            {images.length > 1 && (
+              <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                {images.length} photos
+              </span>
+            )}
+          </Link>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Badge variant="brand">{item.opportunity_type}</Badge>
@@ -814,10 +835,12 @@ export function LostFoundCard({ item }) {
           </Link>
         )}
         <div className="flex items-center justify-between gap-2">
-          <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
-            {item.item_status}
-          </Badge>
-          <Badge variant={item.is_resolved ? "subtle" : "brand"}>{item.is_resolved ? "Resolved" : "Active"}</Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant={item.item_status === "LOST" ? "danger" : "brand"}>
+              {item.item_status}
+            </Badge>
+            <Badge variant={item.is_resolved ? "subtle" : "brand"}>{item.is_resolved ? "Resolved" : "Active"}</Badge>
+          </div>
           <span className="text-xs text-slate-400">{item.reported_label}</span>
         </div>
 

@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/Badge";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getOpportunityBySlug } from "@/lib/data/publicQueries";
 import { safeExternalUrl } from "@/lib/utils/events";
+import { extractOpportunityMedia } from "@/lib/utils/format";
+import { OpportunityImageGallery } from "@/components/opportunities/OpportunityImageGallery";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +14,10 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const item = await getOpportunityBySlug(slug);
   if (!item) return { title: "Opportunity Not Found" };
+  const { cleanDescription } = extractOpportunityMedia(item);
   return {
     title: item.title,
-    description: item.description,
+    description: cleanDescription,
   };
 }
 
@@ -22,6 +25,7 @@ export default async function OpportunityDetailPage({ params }) {
   const { slug } = await params;
   const item = await getOpportunityBySlug(slug);
   if (!item) notFound();
+  const { images, cleanDescription } = extractOpportunityMedia(item);
 
   return (
     <div className="space-y-6">
@@ -48,6 +52,8 @@ export default async function OpportunityDetailPage({ params }) {
           {item.title}
         </h1>
 
+        <OpportunityImageGallery images={images} title={item.title} />
+
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-400/90">
             Award / Benefit
@@ -63,7 +69,7 @@ export default async function OpportunityDetailPage({ params }) {
               Overview
             </h2>
             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
-              {item.description}
+              {cleanDescription}
             </p>
           </div>
 

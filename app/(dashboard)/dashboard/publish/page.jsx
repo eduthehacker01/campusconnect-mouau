@@ -17,6 +17,7 @@ import {
   uploadBlogImage,
   uploadBusinessImage,
   uploadLostFoundImage,
+  uploadOpportunityImage,
 } from "@/lib/data/publishingClient";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 import { LostFoundCameraModal } from "@/components/publish/LostFoundCameraModal";
@@ -51,6 +52,7 @@ const BUSINESS_CATS = [
   "Retail & Gadgets",
   "Other",
 ];
+const MAX_OPPORTUNITY_IMAGES = 6;
 const OPPORTUNITY_CATS = [
   "Scholarship",
   "Internship",
@@ -246,6 +248,52 @@ function PublishHubContent() {
     officialUrl: "",
     description: "",
   });
+  const [opportunityPhotos, setOpportunityPhotos] = useState([]); // [{ id, file, previewUrl }], max 6
+
+  const addOpportunityPhotos = (fileList) => {
+    const incoming = Array.from(fileList || []).filter(Boolean);
+    if (incoming.length === 0) return;
+
+    const remaining = MAX_OPPORTUNITY_IMAGES - opportunityPhotos.length;
+    if (remaining <= 0) {
+      setError(`You can upload up to ${MAX_OPPORTUNITY_IMAGES} images for an opportunity.`);
+      return;
+    }
+
+    const accepted = [];
+    for (const file of incoming) {
+      if (accepted.length >= remaining) {
+        setError(`Maximum of ${MAX_OPPORTUNITY_IMAGES} images reached. Extra images were skipped.`);
+        break;
+      }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setError("Please upload JPG, PNG, or WebP images only.");
+        continue;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError("Each image must be 5MB or smaller.");
+        continue;
+      }
+      accepted.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+
+    if (accepted.length > 0) {
+      setError("");
+      setOpportunityPhotos((prev) => [...prev, ...accepted].slice(0, MAX_OPPORTUNITY_IMAGES));
+    }
+  };
+
+  const removeOpportunityPhoto = (photoId) => {
+    setOpportunityPhotos((prev) => {
+      const target = prev.find((item) => item.id === photoId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== photoId);
+    });
+  };
 
   const [blogForm, setBlogForm] = useState({
     title: "",
@@ -660,6 +708,16 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please enter the opportunity type.");
       }
+      const uploadedOpportunityUrls = [];
+      for (const photoItem of opportunityPhotos.slice(0, MAX_OPPORTUNITY_IMAGES)) {
+        const uploaded = await uploadOpportunityImage(user.id, photoItem.file);
+        if (uploaded.error) {
+          setSubmitting(false);
+          setError(uploaded.error);
+          return;
+        }
+        if (uploaded.url) uploadedOpportunityUrls.push(uploaded.url);
+      }
       result = await publishOpportunityListing({
         userId: user.id,
         posterName: displayName,
@@ -668,6 +726,7 @@ function PublishHubContent() {
           opportunityForm.opportunityType === "Other"
             ? opportunityForm.customType.trim()
             : opportunityForm.opportunityType,
+        imageUrls: uploadedOpportunityUrls,
       });
       href = `/opportunities/${result.item?.slug || ""}`;
     } else if (activeTab === "blog") {
@@ -785,6 +844,10 @@ function PublishHubContent() {
         description: "",
       }));
     } else if (activeTab === "opportunity") {
+      opportunityPhotos.forEach((p) => {
+        if (p?.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      });
+      setOpportunityPhotos([]);
       setOpportunityForm((p) => ({
         ...p,
         title: "",
@@ -1548,6 +1611,83 @@ function PublishHubContent() {
                 className={`${INPUT_CLASS} min-h-[100px] resize-y`}
               />
             </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    Opportunity Flyers / Images (Optional, up to {MAX_OPPORTUNITY_IMAGES})
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Add flyers, programme banners, or posters so applicants can view image samples ({opportunityPhotos.length}/{MAX_OPPORTUNITY_IMAGES} added, JPG/PNG/WebP max 5MB each).
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <label
+                  className={`btn-secondary px-3 py-2 text-xs ${
+                    opportunityPhotos.length >= MAX_OPPORTUNITY_IMAGES
+                      ? "pointer-events-none opacity-50"
+                      : "cursor-pointer"
+                  }`}
+                >
+                  <UploadIcon className="h-3.5 w-3.5" />
+                  <span>
+                    {opportunityPhotos.length >= MAX_OPPORTUNITY_IMAGES
+                      ? `Limit Reached (${MAX_OPPORTUNITY_IMAGES}/${MAX_OPPORTUNITY_IMAGES})`
+                      : `Add Images (${opportunityPhotos.length}/${MAX_OPPORTUNITY_IMAGES})`}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={opportunityPhotos.length >= MAX_OPPORTUNITY_IMAGES}
+                    className="hidden"
+                    onChange={(e) => {
+                      addOpportunityPhotos(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={opportunityPhotos.length >= MAX_OPPORTUNITY_IMAGES}
+                  onClick={() => setCameraTarget("opportunity")}
+                  className="btn-secondary px-3 py-2 text-xs disabled:opacity-50"
+                >
+                  <span>Take Photo</span>
+                </button>
+              </div>
+
+              {opportunityPhotos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {opportunityPhotos.map((photoItem, index) => (
+                    <div
+                      key={photoItem.id}
+                      className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-forest-900"
+                    >
+                      <img
+                        src={photoItem.previewUrl}
+                        alt={`Opportunity sample ${index + 1}`}
+                        className="h-28 w-full object-cover"
+                      />
+                      <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {index === 0 ? "Cover" : `#${index + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeOpportunityPhoto(photoItem.id)}
+                        aria-label={`Remove image ${index + 1}`}
+                        className="absolute right-2 top-2 rounded-full bg-black/75 p-1 text-white hover:bg-rose-600"
+                      >
+                        <CloseIcon className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </>
         )}
 
@@ -1729,6 +1869,10 @@ function PublishHubContent() {
             onClose={() => setCameraTarget(null)}
             onCapture={(file) => {
               if (!file) return;
+              if (cameraTarget === "opportunity") {
+                addOpportunityPhotos([file]);
+                return;
+              }
               const next = { file, previewUrl: URL.createObjectURL(file) };
               if (cameraTarget === "business") {
                 if (businessPhoto?.previewUrl) URL.revokeObjectURL(businessPhoto.previewUrl);
