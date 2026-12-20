@@ -210,7 +210,10 @@ export function MediaSlideshow({
       )}
 
       {hasMultiple && activeSlide.kind !== "video" && (
-        <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/45 px-2 py-1 backdrop-blur-xs">
+        <div
+          data-keep-dark="true"
+          className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 px-2 py-1 backdrop-blur-xs"
+        >
           {slides.map((s, idx) => (
             <button
               key={s.key}
@@ -222,8 +225,11 @@ export function MediaSlideshow({
                 setActiveIndex(idx);
               }}
               aria-label={`View slide ${idx + 1}`}
+              style={{
+                backgroundColor: idx === safeIndex ? "#ffffff" : "rgba(255, 255, 255, 0.5)",
+              }}
               className={`h-1.5 rounded-full transition-all ${
-                idx === safeIndex ? "w-3.5 bg-white" : "w-1.5 bg-white/55 hover:bg-white/80"
+                idx === safeIndex ? "w-3.5" : "w-1.5 hover:opacity-90"
               }`}
             />
           ))}

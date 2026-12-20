@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 const MOUAU_CAMPUS_SLIDES = [
   {
@@ -22,6 +22,8 @@ const MOUAU_CAMPUS_SLIDES = [
 
 export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
   const [slideIdx, setSlideIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchRef = useRef({ x: 0, y: 0, active: false });
 
   const nextSlide = useCallback(() => {
     setSlideIdx((i) => (i + 1) % MOUAU_CAMPUS_SLIDES.length);
@@ -34,20 +36,50 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(nextSlide, 6000);
+    if (paused) return undefined;
+    const timer = setInterval(nextSlide, 5500);
     return () => clearInterval(timer);
-  }, [nextSlide]);
+  }, [nextSlide, paused]);
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    setPaused(true);
+    touchRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      active: true,
+    };
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!touchRef.current.active) return;
+    touchRef.current.active = false;
+    setPaused(false);
+    const touch = e.changedTouches?.[0];
+    if (!touch) return;
+    const dx = touch.clientX - touchRef.current.x;
+    const dy = touch.clientY - touchRef.current.y;
+    if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) nextSlide();
+      else prevSlide();
+    }
+  };
 
   const current = MOUAU_CAMPUS_SLIDES[slideIdx];
   const sizeCls = hero
-    ? "h-52 sm:h-[360px] lg:h-[420px]"
+    ? "h-56 sm:h-[360px] lg:h-[420px]"
     : compact
     ? "h-44 sm:h-60"
-    : "h-48 sm:h-64 lg:h-72";
+    : "h-52 sm:h-64 lg:h-72";
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-xl border border-white/[0.1] bg-forest-950 ${sizeCls}`}
+      data-keep-dark="true"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className={`group relative touch-pan-y overflow-hidden rounded-xl border border-white/[0.12] bg-black ${sizeCls}`}
     >
       <div key={slideIdx} className="video-slide-in relative h-full w-full">
         <img
@@ -64,7 +96,7 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
         type="button"
         onClick={prevSlide}
         aria-label="Previous campus slide"
-        className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-sm transition hover:bg-black/70 sm:opacity-0 sm:group-hover:opacity-100"
+        className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/80 active:scale-95 sm:opacity-85 sm:group-hover:opacity-100"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2">
           <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
@@ -74,7 +106,7 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
         type="button"
         onClick={nextSlide}
         aria-label="Next campus slide"
-        className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-sm transition hover:bg-black/70 sm:opacity-0 sm:group-hover:opacity-100"
+        className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/80 active:scale-95 sm:opacity-85 sm:group-hover:opacity-100"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2">
           <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
@@ -82,9 +114,19 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
       </button>
 
       {/* Caption & Interactive Indicators */}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-3.5 pt-10">
-        <p className="text-xs font-semibold text-white">{current.title}</p>
-        <p className="mt-0.5 text-[11px] text-slate-300">{current.subtitle}</p>
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-4 pb-3.5 pt-12">
+        <p
+          style={{ color: "#ffffff" }}
+          className="text-xs font-bold leading-snug drop-shadow-sm sm:text-sm"
+        >
+          {current.title}
+        </p>
+        <p
+          style={{ color: "#e2e8f0" }}
+          className="mt-0.5 text-[11px] font-medium drop-shadow-sm"
+        >
+          {current.subtitle}
+        </p>
         <div className="mt-2.5 flex items-center gap-1.5">
           {MOUAU_CAMPUS_SLIDES.map((s, idx) => (
             <button
@@ -92,10 +134,11 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
               type="button"
               onClick={() => setSlideIdx(idx)}
               aria-label={`Show slide ${idx + 1}: ${s.title}`}
+              style={{
+                backgroundColor: idx === slideIdx ? "#1D9D21" : "rgba(255, 255, 255, 0.55)",
+              }}
               className={`h-1.5 rounded-full transition-all duration-300 ${
-                idx === slideIdx
-                  ? "w-6 bg-brand-500"
-                  : "w-2 bg-white/35 hover:bg-white/60"
+                idx === slideIdx ? "w-6" : "w-2 hover:opacity-90"
               }`}
             />
           ))}
