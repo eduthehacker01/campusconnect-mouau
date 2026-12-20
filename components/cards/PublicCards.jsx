@@ -514,7 +514,11 @@ export function BusinessCard({ business }) {
 
         <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
           <strong className="font-medium text-slate-300">Highlights:</strong>{" "}
-          {business.specialty}
+          {String(business.specialty || "")
+            .split(/\r?\n/)
+            .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())
+            .filter(Boolean)
+            .join(" · ")}
         </p>
 
         <p className="mt-3 text-sm font-semibold tabular-nums text-white">

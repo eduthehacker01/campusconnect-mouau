@@ -1731,7 +1731,7 @@ function PublishHubContent() {
                 />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
                   Opening Hours
@@ -1754,17 +1754,21 @@ function PublishHubContent() {
                   className={INPUT_CLASS}
                 />
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Highlights / Specialty
-                </label>
-                <input
-                  value={businessForm.specialty}
-                  onChange={(e) => setBusinessForm((p) => ({ ...p, specialty: e.target.value }))}
-                  placeholder="e.g. Jollof, Shawarma, Delivery"
-                  className={INPUT_CLASS}
-                />
-              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Highlights / Specialty
+              </label>
+              <textarea
+                rows={4}
+                value={businessForm.specialty}
+                onChange={(e) => setBusinessForm((p) => ({ ...p, specialty: e.target.value }))}
+                placeholder={"Press Enter after each item to add another line, e.g.\n• Jollof Rice & Grilled Chicken\n• Shawarma & Small Chops\n• Fast Campus Delivery"}
+                className={`${INPUT_CLASS} min-h-[104px] resize-y`}
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Press Enter after each item to display your highlights as a list.
+              </p>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">

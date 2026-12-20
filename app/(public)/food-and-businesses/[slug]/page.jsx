@@ -108,9 +108,32 @@ export default async function BusinessDetailPage({ params }) {
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Connect With Business
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              Specialties: {business.specialty}
-            </p>
+            {(() => {
+              const specialtyItems = String(business.specialty || "")
+                .split(/\r?\n/)
+                .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())
+                .filter(Boolean);
+              if (specialtyItems.length === 0) return null;
+              if (specialtyItems.length === 1) {
+                return (
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                    Specialties: {specialtyItems[0]}
+                  </p>
+                );
+              }
+              return (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-slate-300">
+                    Highlights &amp; Specialties
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-400">
+                    {specialtyItems.map((itemText, idx) => (
+                      <li key={`${idx}-${itemText}`}>{itemText}</li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
             {(contactPhone || contactEmail) && (
               <div className="mt-3 space-y-1.5 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3 text-xs">
                 {contactPhone && (
