@@ -387,6 +387,7 @@ export function DatingAreaMap({
     <div className="w-full">
       <div
         ref={mapRef}
+        data-keep-dark="true"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -498,9 +499,12 @@ export function DatingAreaMap({
                   </span>
                 )}
 
-                {/* Bottom-left compact area tag */}
-                <span className="absolute -bottom-1 -left-1 rounded-full border border-zinc-900 bg-zinc-950/90 px-1.5 py-0.5 text-[8px] font-bold leading-none text-zinc-200 shadow">
-                  {anchor.label}
+                {/* Bottom-center name & area label clearly readable */}
+                <span
+                  style={{ color: "#ffffff", backgroundColor: "rgba(9, 9, 11, 0.9)" }}
+                  className="absolute -bottom-3 left-1/2 max-w-[125px] -translate-x-1/2 truncate rounded-full border border-white/25 px-2 py-0.5 text-[10px] font-semibold leading-tight shadow-md"
+                >
+                  {person.display_name ? `${person.display_name.split(" ")[0]} · ${anchor.label}` : anchor.label}
                 </span>
               </span>
             </button>
@@ -512,7 +516,10 @@ export function DatingAreaMap({
           data-map-control="true"
           className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-1 backdrop-blur-md shadow-lg">
+          <div
+            style={{ backgroundColor: "rgba(9, 9, 11, 0.9)" }}
+            className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/20 p-1 backdrop-blur-md shadow-lg"
+          >
             {VIEW_PRESETS.map((preset) => {
               const active = Math.abs(view.zoom - preset.zoom) <= 1 &&
                 Math.abs(view.lat - preset.lat) < 6;
@@ -521,10 +528,11 @@ export function DatingAreaMap({
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset)}
+                  style={{ color: active ? "#ffffff" : "#e4e4e7" }}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                     active
-                      ? "bg-rose-600 text-white"
-                      : "text-zinc-300 hover:text-white"
+                      ? "bg-rose-600"
+                      : "hover:bg-white/10"
                   }`}
                 >
                   {preset.label}
@@ -537,13 +545,17 @@ export function DatingAreaMap({
             <button
               type="button"
               onClick={openMapUpgradePrompt}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-600/90 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md shadow-lg transition hover:bg-rose-500 cursor-pointer"
+              style={{ color: "#ffffff" }}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-600/95 px-3 py-1 text-[11px] font-semibold backdrop-blur-md shadow-lg transition hover:bg-rose-500 cursor-pointer"
             >
               <span>🔒</span>
               <span>3/3 free views used · Unlock ₦{DATING_FEE_NGN}</span>
             </button>
           ) : (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-950/85 px-3 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md shadow-lg">
+            <div
+              style={{ backgroundColor: "rgba(9, 9, 11, 0.9)", color: "#f4f4f5" }}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur-md shadow-lg"
+            >
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
               {loading
                 ? "Loading map…"
@@ -557,14 +569,16 @@ export function DatingAreaMap({
         {/* Bottom-right zoom controls */}
         <div
           data-map-control="true"
-          className="absolute bottom-3 right-3 z-20 flex flex-col overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/85 backdrop-blur-md shadow-lg"
+          style={{ backgroundColor: "rgba(9, 9, 11, 0.9)" }}
+          className="absolute bottom-3 right-3 z-20 flex flex-col overflow-hidden rounded-xl border border-white/20 backdrop-blur-md shadow-lg"
         >
           <button
             type="button"
             onClick={() => adjustZoom(1)}
             disabled={view.zoom >= MAX_ZOOM}
             aria-label="Zoom in"
-            className="flex h-9 w-9 items-center justify-center border-b border-zinc-800 text-base font-bold text-white transition hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+            style={{ color: "#ffffff" }}
+            className="flex h-9 w-9 items-center justify-center border-b border-white/15 text-base font-bold transition hover:bg-white/10 disabled:opacity-40 cursor-pointer"
           >
             +
           </button>
@@ -573,14 +587,18 @@ export function DatingAreaMap({
             onClick={() => adjustZoom(-1)}
             disabled={view.zoom <= MIN_ZOOM}
             aria-label="Zoom out"
-            className="flex h-9 w-9 items-center justify-center text-base font-bold text-white transition hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+            style={{ color: "#ffffff" }}
+            className="flex h-9 w-9 items-center justify-center text-base font-bold transition hover:bg-white/10 disabled:opacity-40 cursor-pointer"
           >
             −
           </button>
         </div>
 
         {/* Minimal map attribution */}
-        <div className="pointer-events-none absolute bottom-2 left-3 z-20 rounded bg-zinc-950/60 px-1.5 py-0.5 text-[9px] text-zinc-400">
+        <div
+          style={{ backgroundColor: "rgba(9, 9, 11, 0.85)", color: "#e4e4e7" }}
+          className="pointer-events-none absolute bottom-2 left-3 z-20 rounded border border-white/15 px-2 py-0.5 text-[10px] font-medium"
+        >
           © OpenStreetMap contributors
         </div>
 

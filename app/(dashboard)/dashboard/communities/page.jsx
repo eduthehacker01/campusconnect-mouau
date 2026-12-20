@@ -11,7 +11,7 @@ import {
   toggleCommunityMembership,
   toggleFollowUser,
 } from "@/lib/data/socialClient";
-import { ArrowRightIcon, PlusIcon, UsersIcon } from "@/components/ui/Icons";
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, UsersIcon } from "@/components/ui/Icons";
 
 const COMMUNITY_CATEGORIES = [
   "Technology",
@@ -160,7 +160,18 @@ export default function DashboardCommunitiesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
+      <div>
+        <Link
+          href="/"
+          aria-label="Back to Home"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
+        >
+          <ArrowLeftIcon className="h-4 w-4 shrink-0" />
+          <span>Back</span>
+        </Link>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
@@ -389,7 +400,7 @@ export default function DashboardCommunitiesPage() {
       </section>
 
       {/* People You Follow */}
-      <section className="surface-panel p-6">
+      <section className="surface-panel min-w-0 overflow-hidden p-4 sm:p-6">
         <h2 className="text-sm font-semibold text-white">
           People You Follow ({following.length})
         </h2>
@@ -409,13 +420,13 @@ export default function DashboardCommunitiesPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
             {following.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4"
+                className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5 sm:p-4"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-[140px]">
                   <Link
                     href={`/people/${f.target_username}`}
                     className="block truncate text-sm font-semibold text-white transition hover:text-brand-300"
@@ -431,7 +442,7 @@ export default function DashboardCommunitiesPage() {
                     href={`/dashboard/messages?to=${encodeURIComponent(
                       f.target_username
                     )}&name=${encodeURIComponent(f.target_name || "")}`}
-                    className="btn-secondary px-3 py-1.5"
+                    className="btn-secondary px-2.5 py-1.5 text-xs"
                   >
                     Message
                   </Link>

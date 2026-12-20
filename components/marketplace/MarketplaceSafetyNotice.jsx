@@ -97,63 +97,60 @@ export function MarketplaceSafetyNotice({
     <section
       role="note"
       aria-label="Marketplace Safety Notice"
-      className={`rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.07] via-forest-900/90 to-brand-600/[0.06] p-4 shadow-xs sm:p-5 ${className}`}
+      className={`rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.08] via-forest-900/90 to-brand-600/[0.06] p-3.5 shadow-xs sm:p-5 ${className}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-400"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-400"
           >
-            <ShieldIcon className="h-4 w-4" />
+            <ShieldIcon className="h-3.5 w-3.5" />
           </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xs font-bold tracking-tight text-amber-300 sm:text-sm">
-                Marketplace Safety Notice
-              </h2>
-              <span className="rounded-full border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[10px] font-semibold text-brand-300">
-                Direct Peer-to-Peer Trade
-              </span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">
-              <strong className="font-semibold text-white">
-                MOUAU Connect does not currently receive or hold payments
-              </strong>{" "}
-              for direct buyer–seller transactions. Trade carefully and verify
-              everything yourself.
-            </p>
-          </div>
+          <h2 className="truncate text-xs font-bold tracking-tight text-amber-300 sm:text-sm">
+            Marketplace Safety Notice
+          </h2>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {variant === "banner" && (
-            <>
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                aria-expanded={expanded}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/[0.08]"
-              >
-                <span>{expanded ? "Hide tips" : "Read tips"}</span>
-                <ChevronDownIcon
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    expanded ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                aria-label="Dismiss safety notice"
-                title="Dismiss"
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
-              >
-                <CloseIcon className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        {variant === "banner" && (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={expanded}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:bg-white/[0.1]"
+            >
+              <span>{expanded ? "Hide tips" : "Read tips"}</span>
+              <ChevronDownIcon
+                className={`h-3.5 w-3.5 transition-transform ${
+                  expanded ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Dismiss safety notice"
+              title="Dismiss"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-2.5 space-y-1.5">
+        <span className="inline-block rounded-full border border-brand-500/30 bg-brand-600/15 px-2.5 py-0.5 text-[10px] font-semibold text-brand-300">
+          Direct Peer-to-Peer Trade
+        </span>
+        <p className="text-xs leading-relaxed text-slate-300">
+          <strong className="font-semibold text-white">
+            MOUAU Connect does not currently receive or hold payments
+          </strong>{" "}
+          for direct buyer–seller transactions. Trade carefully and verify
+          everything yourself.
+        </p>
       </div>
 
       {categoryMessage && (
