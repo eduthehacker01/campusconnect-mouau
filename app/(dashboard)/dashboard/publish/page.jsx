@@ -367,6 +367,8 @@ function PublishHubContent() {
     campusLocation: USER_LOCATIONS[0],
     customLocation: "",
     address: "",
+    contactPhone: "",
+    contactEmail: "",
     openingHours: "",
     priceRange: "",
     specialty: "",
@@ -1065,6 +1067,8 @@ function PublishHubContent() {
         customType: "",
         customLocation: "",
         address: "",
+        contactPhone: "",
+        contactEmail: "",
         openingHours: "",
         priceRange: "",
         specialty: "",
@@ -1529,6 +1533,32 @@ function PublishHubContent() {
                 </select>
               </div>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Phone / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={businessForm.contactPhone}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, contactPhone: e.target.value }))}
+                  placeholder="e.g. 0801 234 5678"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Email
+                </label>
+                <input
+                  type="email"
+                  value={businessForm.contactEmail}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, contactEmail: e.target.value }))}
+                  placeholder="e.g. orders@yourbusiness.com"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
@@ -1673,6 +1703,32 @@ function PublishHubContent() {
                     className={`${INPUT_CLASS} mt-2`}
                   />
                 )}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Phone / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={businessForm.contactPhone}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, contactPhone: e.target.value }))}
+                  placeholder="e.g. 0801 234 5678"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Business Email
+                </label>
+                <input
+                  type="email"
+                  value={businessForm.contactEmail}
+                  onChange={(e) => setBusinessForm((p) => ({ ...p, contactEmail: e.target.value }))}
+                  placeholder="e.g. orders@yourbusiness.com"
+                  className={INPUT_CLASS}
+                />
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">

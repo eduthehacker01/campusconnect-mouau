@@ -24,7 +24,7 @@ export default async function BusinessDetailPage({ params }) {
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) notFound();
-  const { mediaItems, cleanText } = extractBusinessMedia(business);
+  const { mediaItems, cleanText, contactPhone, contactEmail } = extractBusinessMedia(business);
 
   return (
     <div className="space-y-8">
@@ -111,6 +111,32 @@ export default async function BusinessDetailPage({ params }) {
             <p className="mt-2 text-xs leading-relaxed text-slate-400">
               Specialties: {business.specialty}
             </p>
+            {(contactPhone || contactEmail) && (
+              <div className="mt-3 space-y-1.5 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3 text-xs">
+                {contactPhone && (
+                  <p className="truncate text-slate-300">
+                    Phone:{" "}
+                    <a
+                      href={`tel:${contactPhone.replace(/\s+/g, "")}`}
+                      className="font-semibold text-brand-400 hover:underline"
+                    >
+                      {contactPhone}
+                    </a>
+                  </p>
+                )}
+                {contactEmail && (
+                  <p className="truncate text-slate-300">
+                    Email:{" "}
+                    <a
+                      href={`mailto:${contactEmail}`}
+                      className="font-semibold text-brand-400 hover:underline"
+                    >
+                      {contactEmail}
+                    </a>
+                  </p>
+                )}
+              </div>
+            )}
             <ListingDetailActions
               itemType="business"
               itemSlug={business.slug}
