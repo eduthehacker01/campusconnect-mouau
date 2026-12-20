@@ -378,6 +378,8 @@ function PublishHubContent() {
     opportunityType: OPPORTUNITY_CATS[0],
     customType: "",
     sourceName: "",
+    campusLocation: USER_LOCATIONS[0],
+    customLocation: "",
     benefitText: "",
     deadline: "",
     eligibility: "",
@@ -924,6 +926,10 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please enter the opportunity type.");
       }
+      if (opportunityForm.campusLocation === "Other" && !opportunityForm.customLocation.trim()) {
+        setSubmitting(false);
+        return setError("Please type the opportunity location.");
+      }
       const uploadedOpportunityUrls = [];
       for (const photoItem of opportunityPhotos.slice(0, MAX_OPPORTUNITY_IMAGES)) {
         const uploaded = await uploadOpportunityImage(user.id, photoItem.file);
@@ -942,6 +948,10 @@ function PublishHubContent() {
           opportunityForm.opportunityType === "Other"
             ? opportunityForm.customType.trim()
             : opportunityForm.opportunityType,
+        campusLocation:
+          opportunityForm.campusLocation === "Other"
+            ? opportunityForm.customLocation.trim()
+            : opportunityForm.campusLocation,
         imageUrls: uploadedOpportunityUrls,
       });
       href = `/opportunities/${result.item?.slug || ""}`;
@@ -1069,6 +1079,7 @@ function PublishHubContent() {
         title: "",
         customType: "",
         sourceName: "",
+        customLocation: "",
         benefitText: "",
         deadline: "",
         eligibility: "",
@@ -1804,16 +1815,40 @@ function PublishHubContent() {
                 className={`${INPUT_CLASS} min-h-[84px] resize-y`}
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Official Application Link (Optional)
-              </label>
-              <input
-                value={opportunityForm.officialUrl}
-                onChange={(e) => setOpportunityForm((p) => ({ ...p, officialUrl: e.target.value }))}
-                placeholder="https://apply.example.com"
-                className={INPUT_CLASS}
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Location
+                </label>
+                <select
+                  value={opportunityForm.campusLocation}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, campusLocation: e.target.value }))}
+                  className={INPUT_CLASS}
+                >
+                  {PUBLISH_LOCATIONS.map((loc) => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+                {opportunityForm.campusLocation === "Other" && (
+                  <input
+                    value={opportunityForm.customLocation}
+                    onChange={(e) => setOpportunityForm((p) => ({ ...p, customLocation: e.target.value }))}
+                    placeholder="Type opportunity location (e.g. Lagos, Abuja, Nationwide) *"
+                    className={`${INPUT_CLASS} mt-2`}
+                  />
+                )}
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Official Application Link (Optional)
+                </label>
+                <input
+                  value={opportunityForm.officialUrl}
+                  onChange={(e) => setOpportunityForm((p) => ({ ...p, officialUrl: e.target.value }))}
+                  placeholder="https://apply.example.com"
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">

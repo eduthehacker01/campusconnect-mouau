@@ -25,7 +25,7 @@ export default async function OpportunityDetailPage({ params }) {
   const { slug } = await params;
   const item = await getOpportunityBySlug(slug);
   if (!item) notFound();
-  const { images, cleanDescription } = extractOpportunityMedia(item);
+  const { images, campusLocation, cleanDescription } = extractOpportunityMedia(item);
 
   return (
     <div className="space-y-6">
@@ -46,6 +46,7 @@ export default async function OpportunityDetailPage({ params }) {
             Deadline · {item.deadline}
           </Badge>
           <Badge variant="subtle">Source: {item.source_name}</Badge>
+          {campusLocation && <Badge variant="subtle">{campusLocation}</Badge>}
         </div>
 
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">

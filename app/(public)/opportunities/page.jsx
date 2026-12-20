@@ -29,8 +29,10 @@ export default async function OpportunitiesPage({ searchParams }) {
   const sp = (await searchParams) || {};
   const q = typeof sp.q === "string" ? sp.q : "";
   const type = typeof sp.type === "string" ? sp.type : "All";
+  const location =
+    typeof sp.location === "string" ? sp.location : "All Locations";
 
-  const opportunities = await getOpportunities({ q, type });
+  const opportunities = await getOpportunities({ q, type, location });
 
   return (
     <div className="space-y-6">
@@ -51,9 +53,10 @@ export default async function OpportunitiesPage({ searchParams }) {
       <UrlFilterBar
         initialQ={q}
         initialCategory={type}
+        initialLocation={location}
         categoryParamName="type"
         categories={OPPORTUNITY_TYPES}
-        showLocation={false}
+        showLocation={true}
         searchPlaceholder="Search scholarships, SIWES, grants, bootcamps…"
       />
 

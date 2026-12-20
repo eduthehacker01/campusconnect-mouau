@@ -746,7 +746,7 @@ export function AccommodationCard({ item }) {
 }
 
 export function OpportunityCard({ item }) {
-  const { images } = extractOpportunityMedia(item);
+  const { images, campusLocation } = extractOpportunityMedia(item);
 
   return (
     <article className="surface-card flex flex-col justify-between overflow-hidden p-5">
@@ -796,6 +796,12 @@ export function OpportunityCard({ item }) {
         <p className="mt-1.5 text-xs text-slate-400">
           Source: <span className="text-slate-300">{item.source_name}</span>
         </p>
+        {campusLocation && (
+          <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+            <MapPinIcon className="h-3 w-3 shrink-0 text-slate-500" />
+            <span className="truncate">{campusLocation}</span>
+          </p>
+        )}
         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
           <strong className="font-medium text-slate-300">Eligibility:</strong>{" "}
           {item.eligibility}
