@@ -26,6 +26,7 @@ import { LostFoundCameraModal } from "@/components/publish/LostFoundCameraModal"
 import {
   ACCOMMODATION_PUBLISH_FEE_NGN,
   EVENT_PUBLISH_FEE_NGN,
+  IS_EVENT_PUBLISHING_PAID,
   getPublishingPlanStatus,
 } from "@/lib/constants/publishingPlan";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
@@ -800,7 +801,7 @@ function PublishHubContent() {
 
     setSubmitting(true);
 
-    if (!editingEventId && (activeTab === "event" || activeTab === "accommodation")) {
+    if (!editingEventId && ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation")) {
       const feeNgn =
         activeTab === "event" ? EVENT_PUBLISH_FEE_NGN : ACCOMMODATION_PUBLISH_FEE_NGN;
       try {
@@ -1169,7 +1170,7 @@ function PublishHubContent() {
       )}
 
       <form onSubmit={handleSubmit} className="surface-panel space-y-4 p-6" noValidate>
-        {(activeTab === "event" || activeTab === "accommodation") && (
+        {((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation") && (
           <div
             className={`rounded-xl border px-3.5 py-2.5 text-xs ${
               planStatus.isFreePromoActive
@@ -1179,28 +1180,15 @@ function PublishHubContent() {
           >
             {planStatus.isFreePromoActive ? (
               <p>
-                <strong>Free for {planStatus.freeMonths} Month:</strong> Publish Events &amp;
-                Accommodation for free until{" "}
-                <strong>{planStatus.promoEndDateLabel}</strong> ({planStatus.daysRemaining}{" "}
+                <strong>Free for {planStatus.freeMonths} Month:</strong> Publish Accommodation for
+                free until <strong>{planStatus.promoEndDateLabel}</strong> ({planStatus.daysRemaining}{" "}
                 day{planStatus.daysRemaining === 1 ? "" : "s"} left). After 1 month, a ₦
-                {(activeTab === "event"
-                  ? EVENT_PUBLISH_FEE_NGN
-                  : ACCOMMODATION_PUBLISH_FEE_NGN
-                ).toLocaleString()}{" "}
-                publishing fee applies.
+                {ACCOMMODATION_PUBLISH_FEE_NGN.toLocaleString()} publishing fee applies.
               </p>
             ) : (
               <p>
-                Your <strong>1-month free plan</strong> has ended. Publishing{" "}
-                {activeTab === "event" ? "an Event" : "Accommodation"} now costs{" "}
-                <strong>
-                  ₦
-                  {(activeTab === "event"
-                    ? EVENT_PUBLISH_FEE_NGN
-                    : ACCOMMODATION_PUBLISH_FEE_NGN
-                  ).toLocaleString()}
-                </strong>
-                .
+                Your <strong>1-month free plan</strong> has ended. Publishing Accommodation now
+                costs <strong>₦{ACCOMMODATION_PUBLISH_FEE_NGN.toLocaleString()}</strong>.
               </p>
             )}
           </div>
@@ -2174,7 +2162,7 @@ function PublishHubContent() {
               : editingEventId
               ? "Save Event Changes"
               : !planStatus.isFreePromoActive &&
-                (activeTab === "event" || activeTab === "accommodation")
+                ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation")
               ? `Pay ₦${(activeTab === "event"
                   ? EVENT_PUBLISH_FEE_NGN
                   : ACCOMMODATION_PUBLISH_FEE_NGN

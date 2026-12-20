@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchPaystackTransaction, getServiceClient, paystackConfigured } from "@/lib/server/datingPayments";
-import { EVENT_PUBLISH_FEE_NGN } from "@/lib/constants/publishingPlan";
+import { EVENT_PUBLISH_FEE_NGN, IS_EVENT_PUBLISHING_PAID } from "@/lib/constants/publishingPlan";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
+  if (!IS_EVENT_PUBLISHING_PAID) {
+    return NextResponse.json(
+      { ok: false, error: "Publishing events is currently free; paid event checkout is disabled." },
+      { status: 410 }
+    );
+  }
   if (!paystackConfigured()) return NextResponse.json({ error: "Payments are not available right now." }, { status: 503 });
   const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
