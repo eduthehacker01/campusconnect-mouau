@@ -5,7 +5,7 @@ import { useAdminPortal } from "@admin/components/AdminAuthGate";
 import { AlertIcon } from "@/components/ui/Icons";
 
 export function AdsWrapperSection() {
-  const { role, roleMeta, can } = useAdminPortal();
+  const { roleMeta, can } = useAdminPortal();
   const canEditPricing = can("settings:manage");
 
   return (
@@ -21,13 +21,7 @@ export function AdsWrapperSection() {
         </div>
       )}
 
-      {/* Keep dark theme variables clean inside existing AdminAdsManager */}
-      <div
-        data-keep-dark={role ? "true" : undefined}
-        className="rounded-2xl bg-[#0b140c] p-4 sm:p-6 shadow-sm"
-      >
-        <AdminAdsManager />
-      </div>
+      <AdminAdsManager inAdminPortal canEditPricing={canEditPricing} />
     </div>
   );
 }
