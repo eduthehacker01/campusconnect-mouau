@@ -60,9 +60,9 @@ export default async function BlogArticleDetailPage({ params }) {
         <MediaSlideshow
           mediaItems={mediaItems}
           alt={article.title}
-          containerClassName="rounded-2xl border border-white/10 bg-forest-950/60"
+          containerClassName="rounded-2xl border border-white/10 bg-forest-950/70"
           mediaHeightClass="h-[260px] w-full sm:h-[420px]"
-          imageFitClass="object-cover"
+          imageFitClass="object-contain"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-4 text-xs">

@@ -408,8 +408,9 @@ export function ArticleCard({ article }) {
             mediaItems={mediaItems}
             href={`/bloggers/articles/${article.slug}`}
             alt={article.title}
-            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60"
-            mediaHeightClass="h-40 w-full"
+            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/70"
+            mediaHeightClass="h-48 w-full"
+            imageFitClass="object-contain"
           />
         )}
         <div className="flex items-center justify-between gap-2">
@@ -481,8 +482,9 @@ export function BusinessCard({ business }) {
             mediaItems={mediaItems}
             href={`/food-and-businesses/${business.slug}`}
             alt={business.name}
-            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60"
-            mediaHeightClass="h-40 w-full"
+            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/70"
+            mediaHeightClass="h-48 w-full"
+            imageFitClass="object-contain"
           />
         )}
         <div className="flex items-center justify-between gap-2">
@@ -765,7 +767,7 @@ export function OpportunityCard({ item }) {
               alt={item.title}
               loading="lazy"
               decoding="async"
-              className="h-40 w-full object-cover transition duration-300 hover:scale-[1.03]"
+              className="h-48 w-full object-contain transition duration-300"
             />
             {images.length > 1 && (
               <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">

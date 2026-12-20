@@ -9,8 +9,8 @@ export function MediaSlideshow({
   href = "",
   alt = "Media",
   containerClassName = "",
-  mediaHeightClass = "h-36 w-full",
-  imageFitClass = "object-cover",
+  mediaHeightClass = "h-48 w-full",
+  imageFitClass = "object-contain",
   autoPlayMs = 3500,
 }) {
   const slides = (Array.isArray(mediaItems) ? mediaItems : [])

@@ -47,9 +47,9 @@ export default async function BusinessDetailPage({ params }) {
           <MediaSlideshow
             mediaItems={mediaItems}
             alt={business.name}
-            containerClassName="rounded-2xl border border-white/10 bg-forest-950/60"
-            mediaHeightClass="h-[240px] w-full sm:h-[380px]"
-            imageFitClass="object-cover"
+            containerClassName="rounded-2xl border border-white/10 bg-forest-950/70"
+            mediaHeightClass="h-[260px] w-full sm:h-[400px]"
+            imageFitClass="object-contain"
           />
 
           <div>
