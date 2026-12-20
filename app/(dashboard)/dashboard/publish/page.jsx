@@ -1308,6 +1308,22 @@ function PublishHubContent() {
                 placeholder="Type event location (e.g. MOUAU Main Gate, Umudike)"
                 className={INPUT_CLASS}
               />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {["MOUAU, Umudike", "Remote", "Hybrid (Online and Physical)"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setEventForm((p) => ({ ...p, campusLocation: preset }))}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      eventForm.campusLocation === preset
+                        ? "border-brand-500 bg-brand-600/20 text-brand-300"
+                        : "border-white/[0.1] bg-forest-950/60 text-slate-300 hover:border-brand-500/40"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">Directions (Optional)</label>
