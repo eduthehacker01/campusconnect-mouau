@@ -323,7 +323,25 @@ function toLagosLocalDateTime(isoValue) {
 function PublishHubContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, profile, showToast } = useAuthGate();
+  const { user, session, profile, showToast } = useAuthGate();
+  const [serverRoleProfile, setServerRoleProfile] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.access_token) return;
+    fetch("/api/roles/apply", {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (active && j?.profile) setServerRoleProfile(j.profile);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.access_token]);
 
   const initialType = TABS.some((t) => t.key === searchParams.get("type"))
     ? searchParams.get("type")
@@ -621,15 +639,18 @@ function PublishHubContent() {
     };
   }, [searchParams, user?.id]);
 
+  const effectiveRoleProfile = serverRoleProfile
+    ? { ...(profile || {}), ...serverRoleProfile }
+    : profile;
   const displayName =
     profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
   const isVerified = profile?.kyc_status === "approved";
-  const hasAccommodationPermission = canPublishAccommodation(profile);
-  const agentStatus = getRoleApplicationStatus(profile, "accommodation_agent");
-  const ownerStatus = getRoleApplicationStatus(profile, "property_owner");
+  const hasAccommodationPermission = canPublishAccommodation(effectiveRoleProfile);
+  const agentStatus = getRoleApplicationStatus(effectiveRoleProfile, "accommodation_agent");
+  const ownerStatus = getRoleApplicationStatus(effectiveRoleProfile, "property_owner");
   const isVerifiedBlogger =
     Boolean(profile?.is_verified_blogger) ||
-    getRoleApplicationStatus(profile, "blogger_creator") === "approved";
+    getRoleApplicationStatus(effectiveRoleProfile, "blogger_creator") === "approved";
 
   const handlePickEventMedia = (e) => {
     const files = Array.from(e.target.files || []);

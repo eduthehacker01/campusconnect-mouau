@@ -56,23 +56,29 @@ async function ensureProfileForOAuthUser(supabase, user) {
   const legacyCategory = mapSignupLegacyCategory(studentStatus, professionalRole);
   const academicPayload = buildAcademicPayload(studentStatus, meta);
 
-  await supabase.from("profiles").upsert(
+  const baseCallbackRow = {
+    id: user.id,
+    full_name: existing?.full_name || fullName,
+    email: user.email || null,
+    username: chosen,
+    role: legacyCategory,
+    account_category: legacyCategory,
+    campus_location: meta.campus_location || "MOUAU, Umudike",
+    ...academicPayload,
+    avatar_url: avatarUrl,
+    is_public: true,
+  };
+  const cbRes = await supabase.from("profiles").upsert(
     {
-      id: user.id,
-      full_name: existing?.full_name || fullName,
-      email: user.email || null,
-      username: chosen,
+      ...baseCallbackRow,
       student_status: studentStatus,
       professional_role: professionalRole,
-      role: legacyCategory,
-      account_category: legacyCategory,
-      campus_location: meta.campus_location || "MOUAU, Umudike",
-      ...academicPayload,
-      avatar_url: avatarUrl,
-      is_public: true,
     },
     { onConflict: "id" }
   );
+  if (cbRes.error) {
+    await supabase.from("profiles").upsert(baseCallbackRow, { onConflict: "id" });
+  }
 }
 
 export default function AuthCallbackPage() {

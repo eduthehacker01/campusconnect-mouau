@@ -27,17 +27,40 @@ function canManageRoleVerification(admin) {
   return false;
 }
 
-async function signVerificationPaths(service, row) {
-  const rawPaths = [];
-  if (Array.isArray(row.supporting_doc_paths)) {
-    for (const p of row.supporting_doc_paths) {
-      if (p && !rawPaths.includes(p)) rawPaths.push(p);
-    }
-  }
-  if (row.id_document_path && !rawPaths.includes(row.id_document_path)) {
-    rawPaths.push(row.id_document_path);
-  }
+function isRoleAppRow(row) {
+  return (
+    row?.request_kind === "role_application" ||
+    Boolean(row?.target_role) ||
+    row?.liveness_checks?.request_kind === "role_application" ||
+    String(row?.id_document_type || "").startsWith("ROLE_APP:")
+  );
+}
 
+function getRowTargetRole(row) {
+  if (row?.target_role) return row.target_role;
+  if (row?.liveness_checks?.target_role) return row.liveness_checks.target_role;
+  const idType = String(row?.id_document_type || "");
+  if (idType.startsWith("ROLE_APP:")) return idType.slice("ROLE_APP:".length);
+  return row?.category || null;
+}
+
+function getRowDocPaths(row) {
+  const rawPaths = [];
+  const candidates = [
+    ...(Array.isArray(row?.supporting_doc_paths) ? row.supporting_doc_paths : []),
+    ...(Array.isArray(row?.liveness_checks?.supporting_doc_paths)
+      ? row.liveness_checks.supporting_doc_paths
+      : []),
+    row?.id_document_path,
+  ];
+  for (const p of candidates) {
+    if (p && !rawPaths.includes(p)) rawPaths.push(p);
+  }
+  return rawPaths;
+}
+
+async function signVerificationPaths(service, row) {
+  const rawPaths = getRowDocPaths(row);
   const signedDocs = [];
   for (const path of rawPaths) {
     try {
@@ -56,6 +79,32 @@ async function signVerificationPaths(service, row) {
   return signedDocs;
 }
 
+async function fetchApplicantProfiles(service, userIds) {
+  const map = new Map();
+  if (!userIds.length) return map;
+
+  let res = await service
+    .from("profiles")
+    .select(
+      "id, full_name, username, email, avatar_url, student_status, professional_role, approved_roles, role_statuses, campus_location, account_status, created_at, is_verified_blogger"
+    )
+    .in("id", userIds);
+
+  if (res.error) {
+    res = await service
+      .from("profiles")
+      .select(
+        "id, full_name, username, email, avatar_url, account_category, role, campus_location, account_status, created_at, is_verified_blogger"
+      )
+      .in("id", userIds);
+  }
+
+  for (const p of res.data || []) {
+    map.set(p.id, p);
+  }
+  return map;
+}
+
 export async function GET(request) {
   const admin = await requireAdminRole(request, [
     ADMIN_ROLES.SUPER_ADMIN,
@@ -70,41 +119,29 @@ export async function GET(request) {
   const statusFilter = (searchParams.get("status") || "all").trim().toLowerCase();
   const search = (searchParams.get("search") || "").trim().toLowerCase();
 
-  let reqQuery = admin.service
+  const { data: allReqRows, error: reqErr } = await admin.service
     .from("verification_requests")
     .select("*")
-    .or("request_kind.eq.role_application,target_role.not.is.null")
     .order("created_at", { ascending: false })
-    .limit(150);
+    .limit(250);
 
-  if (roleFilter !== "all") {
-    reqQuery = reqQuery.eq("target_role", roleFilter);
-  }
-  if (statusFilter !== "all") {
-    reqQuery = reqQuery.eq("status", statusFilter);
-  }
-
-  const { data: reqRows, error: reqErr } = await reqQuery;
   if (reqErr) {
     return NextResponse.json({ error: reqErr.message }, { status: 500 });
   }
 
-  const userIds = Array.from(
-    new Set((reqRows || []).map((r) => r.user_id).filter(Boolean))
-  );
+  const roleApps = (allReqRows || []).filter(isRoleAppRow).filter((row) => {
+    const rKey = String(getRowTargetRole(row) || "").toLowerCase();
+    const lcStatus = String(row?.liveness_checks?.role_status || "").toLowerCase();
+    const effectiveStatus = lcStatus || String(row.status || "").toLowerCase();
+    if (roleFilter !== "all" && rKey !== roleFilter) return false;
+    if (statusFilter !== "all" && effectiveStatus !== statusFilter) return false;
+    return true;
+  });
 
-  let profilesMap = new Map();
-  if (userIds.length > 0) {
-    const { data: profileRows } = await admin.service
-      .from("profiles")
-      .select(
-        "id, full_name, username, email, avatar_url, student_status, professional_role, approved_roles, role_statuses, campus_location, account_status, created_at, is_verified_blogger"
-      )
-      .in("id", userIds);
-    for (const p of profileRows || []) {
-      profilesMap.set(p.id, p);
-    }
-  }
+  const userIds = Array.from(
+    new Set(roleApps.map((r) => r.user_id).filter(Boolean))
+  );
+  const profilesMap = await fetchApplicantProfiles(admin.service, userIds);
 
   const { data: historyRows } = await admin.service
     .from("admin_activity_logs")
@@ -116,16 +153,29 @@ export async function GET(request) {
   const canManage = canManageRoleVerification(admin);
 
   const enriched = await Promise.all(
-    (reqRows || []).map(async (row) => {
+    roleApps.map(async (row) => {
+      const lc =
+        row?.liveness_checks && typeof row.liveness_checks === "object"
+          ? row.liveness_checks
+          : {};
       const applicant = profilesMap.get(row.user_id) || null;
       const signedDocs = canManage
         ? await signVerificationPaths(admin.service, row)
         : [];
-      const roleMeta = getProfessionalRoleMeta(row.target_role || row.category);
+      const targetRole = getRowTargetRole(row);
+      const roleMeta = getProfessionalRoleMeta(targetRole);
+      const appData =
+        row.application_data && Object.keys(row.application_data).length > 0
+          ? row.application_data
+          : lc.application_data || {};
+
       return {
         ...row,
-        target_role: row.target_role || row.category,
+        target_role: targetRole,
         role_label: roleMeta.label,
+        application_data: appData,
+        status: lc.role_status || row.status,
+        suspension_reason: row.suspension_reason || lc.suspension_reason || null,
         applicant,
         signed_docs: signedDocs,
       };
@@ -221,7 +271,7 @@ export async function PATCH(request) {
     }
     appRow = data;
     targetUserId = data.user_id;
-    rawRole = data.target_role || data.category;
+    rawRole = getRowTargetRole(data);
   }
 
   if (!targetUserId || !rawRole) {
@@ -249,13 +299,23 @@ export async function PATCH(request) {
     );
   }
 
-  const { data: userProfile, error: profErr } = await admin.service
+  // Safely read profile (works with or without migration 065)
+  let profRes = await admin.service
     .from("profiles")
     .select("id, full_name, approved_roles, role_statuses, is_verified_blogger")
     .eq("id", targetUserId)
     .maybeSingle();
 
-  if (profErr || !userProfile) {
+  if (profRes.error) {
+    profRes = await admin.service
+      .from("profiles")
+      .select("id, full_name, is_verified_blogger")
+      .eq("id", targetUserId)
+      .maybeSingle();
+  }
+
+  const userProfile = profRes.data;
+  if (!userProfile) {
     return NextResponse.json(
       { error: "Applicant profile not found." },
       { status: 404 }
@@ -342,7 +402,8 @@ export async function PATCH(request) {
     [roleMeta.key]: nextStatusKey,
   };
 
-  const { error: updProfErr } = await admin.service
+  // Try updating 065 role columns on profiles; if schema is pre-065, update safe extra flags
+  const profUpdateRes = await admin.service
     .from("profiles")
     .update({
       approved_roles: nextApproved,
@@ -352,46 +413,65 @@ export async function PATCH(request) {
     })
     .eq("id", targetUserId);
 
-  if (updProfErr) {
-    return NextResponse.json(
-      { error: updProfErr.message || "Failed to update user role status." },
-      { status: 500 }
-    );
+  if (profUpdateRes.error && Object.keys(profileExtra).length > 0) {
+    await admin.service
+      .from("profiles")
+      .update({
+        ...profileExtra,
+        updated_at: nowIso,
+      })
+      .eq("id", targetUserId);
   }
 
-  if (appRow && reqStatusUpdate) {
-    await admin.service
+  // Update verification_requests record (resilient whether 065 columns exist or not)
+  const targetReqId = appRow?.id;
+  if (targetReqId && reqStatusUpdate) {
+    const existingLiveness =
+      appRow.liveness_checks && typeof appRow.liveness_checks === "object"
+        ? appRow.liveness_checks
+        : {};
+    const nextLiveness = {
+      ...existingLiveness,
+      request_kind: "role_application",
+      target_role: roleMeta.key,
+      role_label: roleMeta.label,
+      role_status: nextStatusKey,
+      ...(action === "suspend"
+        ? { suspended_at: nowIso, suspension_reason: notes }
+        : action === "restore"
+        ? { suspended_at: null, suspension_reason: null }
+        : {}),
+    };
+
+    const fullReqUpd = await admin.service
       .from("verification_requests")
       .update({
         status: reqStatusUpdate,
         reviewer_notes: notes || appRow.reviewer_notes || null,
-        reviewed_by: admin.user.id,
+        reviewer_id: admin.user.id,
         reviewed_at: nowIso,
+        liveness_checks: nextLiveness,
+        updated_at: nowIso,
         ...reqExtra,
       })
-      .eq("id", appRow.id);
-  } else if (!appRow && reqStatusUpdate) {
-    // Also update latest matching application row if admin acted by userId+targetRole
-    const { data: latestRow } = await admin.service
-      .from("verification_requests")
-      .select("id")
-      .eq("user_id", targetUserId)
-      .eq("target_role", roleMeta.key)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .eq("id", targetReqId);
 
-    if (latestRow?.id) {
+    if (fullReqUpd.error) {
+      const legacyStatus =
+        reqStatusUpdate === "suspended"
+          ? "rejected"
+          : reqStatusUpdate === "info_requested"
+          ? "under_review"
+          : reqStatusUpdate;
       await admin.service
         .from("verification_requests")
         .update({
-          status: reqStatusUpdate,
-          reviewer_notes: notes || null,
-          reviewed_by: admin.user.id,
-          reviewed_at: nowIso,
-          ...reqExtra,
+          status: legacyStatus,
+          reviewer_notes: notes || appRow.reviewer_notes || null,
+          liveness_checks: nextLiveness,
+          updated_at: nowIso,
         })
-        .eq("id", latestRow.id);
+        .eq("id", targetReqId);
     }
   }
 
@@ -400,7 +480,7 @@ export async function PATCH(request) {
     adminRole: admin.role,
     action: `role_verification_${action}`,
     targetType: "role_application",
-    targetId: appRow?.id || `${targetUserId}:${roleMeta.key}`,
+    targetId: targetReqId || `${targetUserId}:${roleMeta.key}`,
     reason: notes || `${action} ${roleMeta.label}`,
     metadata: {
       user_id: targetUserId,

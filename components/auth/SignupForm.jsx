@@ -263,22 +263,28 @@ export function SignupForm() {
     }
 
     if (createdUser && activeSession) {
-      await supabase.from("profiles").upsert(
+      const baseProfileRow = {
+        id: createdUser.id,
+        full_name: fullName,
+        email,
+        username: usernameCheck.value,
+        role: legacyCategory,
+        account_category: legacyCategory,
+        campus_location: form.location,
+        is_public: true,
+        ...academicPayload,
+      };
+      const upRes = await supabase.from("profiles").upsert(
         {
-          id: createdUser.id,
-          full_name: fullName,
-          email,
-          username: usernameCheck.value,
+          ...baseProfileRow,
           student_status: form.studentStatus,
           professional_role: submittedProfessionalRole,
-          role: legacyCategory,
-          account_category: legacyCategory,
-          campus_location: form.location,
-          is_public: true,
-          ...academicPayload,
         },
         { onConflict: "id" }
       );
+      if (upRes.error) {
+        await supabase.from("profiles").upsert(baseProfileRow, { onConflict: "id" });
+      }
 
       await logAccountActivity(
         createdUser.id,

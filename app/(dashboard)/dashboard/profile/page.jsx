@@ -267,23 +267,34 @@ export default function DashboardProfilePage() {
       submittedRole
     );
 
-    const { error: saveErr } = await supabase.from("profiles").upsert(
+    const baseProfilePatch = {
+      id: user.id,
+      full_name: cleanName,
+      email: user.email,
+      username: usernameCheck.value,
+      role: legacyCategory,
+      account_category: legacyCategory,
+      campus_location: form.campus_location,
+      bio: form.bio.trim(),
+      interests: form.interests,
+      ...academicFields,
+    };
+
+    let { error: saveErr } = await supabase.from("profiles").upsert(
       {
-        id: user.id,
-        full_name: cleanName,
-        email: user.email,
-        username: usernameCheck.value,
+        ...baseProfilePatch,
         student_status: form.student_status,
         professional_role: submittedRole,
-        role: legacyCategory,
-        account_category: legacyCategory,
-        campus_location: form.campus_location,
-        bio: form.bio.trim(),
-        interests: form.interests,
-        ...academicFields,
       },
       { onConflict: "id" }
     );
+
+    if (saveErr && /student_status|professional_role|schema cache/i.test(saveErr.message || "")) {
+      const retry = await supabase
+        .from("profiles")
+        .upsert(baseProfilePatch, { onConflict: "id" });
+      saveErr = retry.error;
+    }
 
     setSaving(false);
     if (saveErr) {

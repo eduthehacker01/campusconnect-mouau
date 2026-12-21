@@ -28,6 +28,96 @@ function getExtForMime(mime, filename = "") {
   return "jpg";
 }
 
+function mapLegacyVerificationCategory(roleKey) {
+  if (roleKey === "business_owner") return "Business Owner";
+  if (roleKey === "service_provider") return "Service Provider";
+  if (roleKey === "blogger_creator") return "Blogger";
+  return "General Community Member";
+}
+
+function isRoleAppRow(row) {
+  return (
+    row?.request_kind === "role_application" ||
+    Boolean(row?.target_role) ||
+    row?.liveness_checks?.request_kind === "role_application" ||
+    String(row?.id_document_type || "").startsWith("ROLE_APP:")
+  );
+}
+
+function normalizeRoleAppRow(row) {
+  const lc = row?.liveness_checks && typeof row.liveness_checks === "object" ? row.liveness_checks : {};
+  const idDocRole = String(row?.id_document_type || "").startsWith("ROLE_APP:")
+    ? String(row.id_document_type).slice("ROLE_APP:".length)
+    : null;
+  const targetRole = row?.target_role || lc.target_role || idDocRole || null;
+  const appData =
+    row?.application_data && Object.keys(row.application_data).length > 0
+      ? row.application_data
+      : lc.application_data || {};
+  const docPaths =
+    Array.isArray(row?.supporting_doc_paths) && row.supporting_doc_paths.length > 0
+      ? row.supporting_doc_paths
+      : Array.isArray(lc.supporting_doc_paths) && lc.supporting_doc_paths.length > 0
+      ? lc.supporting_doc_paths
+      : row?.id_document_path
+      ? [row.id_document_path]
+      : [];
+
+  return {
+    id: row.id,
+    category: row.category,
+    request_kind: row.request_kind || lc.request_kind || (targetRole ? "role_application" : "identity"),
+    target_role: targetRole,
+    supporting_info: row.supporting_info || "",
+    application_data: appData,
+    document_count: docPaths.length,
+    status: lc.role_status || row.status,
+    reviewer_notes: row.reviewer_notes || null,
+    suspension_reason: row.suspension_reason || lc.suspension_reason || null,
+    created_at: row.created_at,
+    reviewed_at: row.reviewed_at || null,
+    suspended_at: row.suspended_at || lc.suspended_at || null,
+  };
+}
+
+function deriveRoleStateFromApplications(applications) {
+  const approvedRoles = [];
+  const roleStatuses = {};
+  // Apps are ordered newest-first; keep newest status per role
+  for (const app of applications) {
+    const key = app.target_role;
+    if (!key || roleStatuses[key]) continue;
+    const raw = String(app.status || "pending").toLowerCase();
+    const mapped =
+      raw === "info_requested" || raw === "under_review" ? "pending" : raw;
+    roleStatuses[key] = mapped;
+    if (mapped === "approved" && !approvedRoles.includes(key)) {
+      approvedRoles.push(key);
+    }
+  }
+  return { approvedRoles, roleStatuses };
+}
+
+async function fetchSafeProfile(service, userId) {
+  const full = await service
+    .from("profiles")
+    .select(
+      "id, full_name, username, student_status, professional_role, approved_roles, role_statuses, account_category, role, campus_location, college, faculty, department, level, is_verified_blogger, kyc_status"
+    )
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (!full.error) return full;
+
+  return service
+    .from("profiles")
+    .select(
+      "id, full_name, username, account_category, role, campus_location, college, faculty, department, level, is_verified_blogger, kyc_status"
+    )
+    .eq("id", userId)
+    .maybeSingle();
+}
+
 export async function GET(request) {
   const auth = await requireAuthenticatedUser(request);
   if (auth.error) {
@@ -42,14 +132,7 @@ export async function GET(request) {
     );
   }
 
-  const { data: profile, error: profErr } = await service
-    .from("profiles")
-    .select(
-      "id, full_name, username, student_status, professional_role, approved_roles, role_statuses, account_category, role, campus_location, college, faculty, department, level, is_verified_blogger, kyc_status"
-    )
-    .eq("id", auth.user.id)
-    .maybeSingle();
-
+  const { data: profile, error: profErr } = await fetchSafeProfile(service, auth.user.id);
   if (profErr) {
     return NextResponse.json(
       { error: profErr.message || "Could not load role profile." },
@@ -57,11 +140,9 @@ export async function GET(request) {
     );
   }
 
-  const { data: applications, error: appErr } = await service
+  const { data: rawApps, error: appErr } = await service
     .from("verification_requests")
-    .select(
-      "id, category, request_kind, target_role, supporting_info, application_data, supporting_doc_paths, status, reviewer_notes, suspension_reason, created_at, reviewed_at, suspended_at"
-    )
+    .select("*")
     .eq("user_id", auth.user.id)
     .order("created_at", { ascending: false });
 
@@ -72,25 +153,21 @@ export async function GET(request) {
     );
   }
 
-  const sanitizedApps = (applications || []).map((row) => ({
-    id: row.id,
-    category: row.category,
-    request_kind: row.request_kind || "identity",
-    target_role: row.target_role || null,
-    supporting_info: row.supporting_info || "",
-    application_data: row.application_data || {},
-    document_count: Array.isArray(row.supporting_doc_paths)
-      ? row.supporting_doc_paths.length
-      : row.id_document_path
-      ? 1
-      : 0,
-    status: row.status,
-    reviewer_notes: row.reviewer_notes || null,
-    suspension_reason: row.suspension_reason || null,
-    created_at: row.created_at,
-    reviewed_at: row.reviewed_at || null,
-    suspended_at: row.suspended_at || null,
-  }));
+  const sanitizedApps = (rawApps || []).filter(isRoleAppRow).map(normalizeRoleAppRow);
+  const derived = deriveRoleStateFromApplications(sanitizedApps);
+
+  const mergedStatuses = {
+    ...derived.roleStatuses,
+    ...(profile?.role_statuses && typeof profile.role_statuses === "object"
+      ? profile.role_statuses
+      : {}),
+  };
+  const mergedApproved = Array.from(
+    new Set([
+      ...(Array.isArray(profile?.approved_roles) ? profile.approved_roles : []),
+      ...derived.approvedRoles.filter((k) => mergedStatuses[k] === "approved"),
+    ])
+  );
 
   return NextResponse.json({
     profile: profile
@@ -98,6 +175,8 @@ export async function GET(request) {
           ...profile,
           student_status: resolveStudentStatus(profile),
           professional_role: resolveProfessionalRole(profile),
+          approved_roles: mergedApproved,
+          role_statuses: mergedStatuses,
         }
       : null,
     applications: sanitizedApps,
@@ -239,18 +318,26 @@ export async function POST(request) {
     }
   }
 
-  const { data: existingProfile } = await service
-    .from("profiles")
-    .select("id, approved_roles, role_statuses")
-    .eq("id", auth.user.id)
-    .maybeSingle();
-
+  const { data: existingProfile } = await fetchSafeProfile(service, auth.user.id);
   const roleStatuses =
     existingProfile?.role_statuses && typeof existingProfile.role_statuses === "object"
       ? { ...existingProfile.role_statuses }
       : {};
 
-  if (roleStatuses[roleMeta.key] === "suspended") {
+  // Check existing role applications safely without relying on 065-only columns
+  const { data: userApps } = await service
+    .from("verification_requests")
+    .select("*")
+    .eq("user_id", auth.user.id)
+    .order("created_at", { ascending: false });
+
+  const normalizedApps = (userApps || []).filter(isRoleAppRow).map(normalizeRoleAppRow);
+  const latestForRole = normalizedApps.find((a) => a.target_role === roleMeta.key);
+
+  if (
+    roleStatuses[roleMeta.key] === "suspended" ||
+    latestForRole?.status === "suspended"
+  ) {
     return NextResponse.json(
       {
         error:
@@ -260,16 +347,7 @@ export async function POST(request) {
     );
   }
 
-  const { data: existingPending } = await service
-    .from("verification_requests")
-    .select("id, status")
-    .eq("user_id", auth.user.id)
-    .eq("target_role", roleMeta.key)
-    .in("status", ["pending"])
-    .limit(1)
-    .maybeSingle();
-
-  if (existingPending) {
+  if (latestForRole && ["pending", "under_review"].includes(String(latestForRole.status))) {
     return NextResponse.json(
       { error: `You already have a pending ${roleMeta.label} application under review.` },
       { status: 409 }
@@ -300,7 +378,7 @@ export async function POST(request) {
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i];
     const ext = getExtForMime(String(file.type || "").toLowerCase(), file.name);
-    const path = `role-apps/${auth.user.id}/${roleMeta.key}-${ts}-${i}.${ext}`;
+    const path = `${auth.user.id}/role-${roleMeta.key}-${ts}-${i}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
     const { error: uploadErr } = await service.storage
       .from("verification-docs")
@@ -327,43 +405,69 @@ export async function POST(request) {
     authorized_confirmed: authorizedConfirmed,
   };
 
-  const { data: inserted, error: insertErr } = await service
+  const livenessMetaPayload = {
+    request_kind: "role_application",
+    target_role: roleMeta.key,
+    role_label: roleMeta.label,
+    role_status: "pending",
+    application_data: applicationPayload,
+    supporting_doc_paths: uploadedPaths,
+  };
+
+  const summaryText = `${roleMeta.label}: ${description}`.slice(0, 1200);
+
+  // Attempt full 065 insert first; fall back cleanly to pre-065 schema if 065 isn't migrated yet
+  let insertRes = await service
     .from("verification_requests")
     .insert({
       user_id: auth.user.id,
       category: roleMeta.label,
       request_kind: "role_application",
       target_role: roleMeta.key,
-      supporting_info: `${roleMeta.label}: ${description}`.slice(0, 1200),
-      id_type:
-        roleMeta.key === "property_owner"
-          ? "Ownership / Authority Proof"
-          : "Role Verification Document",
+      supporting_info: summaryText,
+      id_document_type: `ROLE_APP:${roleMeta.key}`,
       id_document_path: uploadedPaths[0] || null,
       supporting_doc_paths: uploadedPaths,
       application_data: applicationPayload,
+      liveness_checks: livenessMetaPayload,
       status: "pending",
     })
-    .select(
-      "id, category, request_kind, target_role, supporting_info, application_data, status, created_at"
-    )
+    .select("*")
     .single();
 
-  if (insertErr) {
+  if (insertRes.error) {
+    insertRes = await service
+      .from("verification_requests")
+      .insert({
+        user_id: auth.user.id,
+        category: mapLegacyVerificationCategory(roleMeta.key),
+        supporting_info: summaryText,
+        id_document_type: `ROLE_APP:${roleMeta.key}`,
+        id_document_path: uploadedPaths[0] || null,
+        liveness_checks: livenessMetaPayload,
+        status: "pending",
+      })
+      .select("*")
+      .single();
+  }
+
+  if (insertRes.error) {
     return NextResponse.json(
-      { error: insertErr.message || "Could not submit role application." },
+      { error: insertRes.error.message || "Could not submit role application." },
       { status: 400 }
     );
   }
 
-  // Update non-privileged status marker via service role (never touches approved_roles)
-  await service
-    .from("profiles")
-    .update({
-      role_statuses: { ...roleStatuses, [roleMeta.key]: "pending" },
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", auth.user.id);
+  // Update non-privileged status marker on profiles if 065 column exists (never fails if pre-065)
+  try {
+    await service
+      .from("profiles")
+      .update({
+        role_statuses: { ...roleStatuses, [roleMeta.key]: "pending" },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", auth.user.id);
+  } catch {}
 
   await createAdminNotification(service, {
     targetRole: "super_admin",
@@ -375,10 +479,7 @@ export async function POST(request) {
   });
 
   return NextResponse.json({
-    application: {
-      ...inserted,
-      document_count: uploadedPaths.length,
-    },
+    application: normalizeRoleAppRow(insertRes.data),
   });
 }
 
@@ -432,10 +533,9 @@ export async function PATCH(request) {
   }
 
   const legacyCategory = mapSignupLegacyCategory(studentStatus, submittedRole);
+  const nowIso = new Date().toISOString();
 
-  // Explicitly ONLY update safe non-privileged classification fields.
-  // approved_roles and role_statuses are NEVER mutable from user PATCH calls.
-  const { data: updated, error } = await service
+  let updateRes = await service
     .from("profiles")
     .update({
       student_status: studentStatus,
@@ -444,20 +544,33 @@ export async function PATCH(request) {
       role: legacyCategory,
       campus_location: campusLocation,
       ...academic,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     })
     .eq("id", auth.user.id)
-    .select(
-      "id, student_status, professional_role, approved_roles, role_statuses, campus_location, college, faculty, department, level"
-    )
+    .select("*")
     .single();
 
-  if (error) {
+  if (updateRes.error) {
+    updateRes = await service
+      .from("profiles")
+      .update({
+        account_category: legacyCategory,
+        role: legacyCategory,
+        campus_location: campusLocation,
+        ...academic,
+        updated_at: nowIso,
+      })
+      .eq("id", auth.user.id)
+      .select("*")
+      .single();
+  }
+
+  if (updateRes.error) {
     return NextResponse.json(
-      { error: error.message || "Could not update account category details." },
+      { error: updateRes.error.message || "Could not update account category details." },
       { status: 400 }
     );
   }
 
-  return NextResponse.json({ profile: updated });
+  return NextResponse.json({ profile: updateRes.data });
 }
