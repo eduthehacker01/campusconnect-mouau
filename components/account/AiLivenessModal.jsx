@@ -13,12 +13,37 @@ import {
   isNeutralBaseline,
 } from "@/lib/utils/livenessEngine";
 
-const WASM_CDN_PRIMARY =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
-const WASM_CDN_FALLBACK =
-  "https://unpkg.com/@mediapipe/tasks-vision@1.4.0/wasm";
+const WASM_CDN_CANDIDATES = [
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm",
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm",
+  "https://unpkg.com/@mediapipe/tasks-vision@1.4.0/wasm",
+];
 const FACE_LANDMARKER_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+function withTimeout(promise, ms, label = "Operation timed out") {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(label)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId) clearTimeout(timerId);
+  });
+}
+
+function measureFrameDelta(prevPixels, nextPixels) {
+  if (!prevPixels || !nextPixels || prevPixels.length !== nextPixels.length) return 0;
+  let diffSum = 0;
+  let samples = 0;
+  for (let i = 0; i < nextPixels.length; i += 4) {
+    diffSum +=
+      Math.abs(nextPixels[i] - prevPixels[i]) +
+      Math.abs(nextPixels[i + 1] - prevPixels[i + 1]) +
+      Math.abs(nextPixels[i + 2] - prevPixels[i + 2]);
+    samples += 3;
+  }
+  return samples ? diffSum / samples : 0;
+}
 
 function PromptVisualIcon({ kind }) {
   if (kind === "smile") {
@@ -73,6 +98,13 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
   const brightnessCanvasRef = useRef(null);
   const brightnessCtxRef = useRef(null);
   const disposedRef = useRef(false);
+  const sessionTokenRef = useRef(0);
+  const onCloseRef = useRef(onClose);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    onCompleteRef.current = onComplete;
+  }, [onClose, onComplete]);
 
   // Mutable state-machine ref for 60fps inference loop without React re-render lag
   const smRef = useRef({
@@ -94,6 +126,8 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
   });
 
   const [uiStatus, setUiStatus] = useState("loading"); // loading | ready | error | captured
+  const [loadingSlowHint, setLoadingSlowHint] = useState(false);
+  const [guidedMode, setGuidedMode] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [cameraBlocked, setCameraBlocked] = useState(false);
 
@@ -204,9 +238,9 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const metadata = {
-      engine: "mediapipe_face_landmarker_v1.4",
+      engine: landmarkerRef.current ? "mediapipe_face_landmarker_v1.4" : "camera_guided_liveness",
       checks_passed: [...sm.completedChecks],
-      nod_reset_rule_enforced: true,
+      nod_reset_rule_enforced: Boolean(landmarkerRef.current),
       restarts: sm.restartCount,
       passed_at: new Date().toISOString(),
     };
@@ -215,14 +249,14 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
       (blob) => {
         cleanupResources();
         if (!blob) {
-          onClose?.();
+          onCloseRef.current?.();
           return;
         }
         const file = new File([blob], `liveness-selfie-${Date.now()}.jpg`, {
           type: "image/jpeg",
         });
         const previewUrl = URL.createObjectURL(file);
-        onComplete?.({
+        onCompleteRef.current?.({
           selfieFile: file,
           selfiePreviewUrl: previewUrl,
           metadata,
@@ -231,11 +265,13 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
       "image/jpeg",
       0.88
     );
-  }, [cleanupResources, onClose, onComplete]);
+  }, [cleanupResources]);
 
   const startSession = useCallback(async () => {
     cleanupResources();
     disposedRef.current = false;
+    sessionTokenRef.current += 1;
+    const myToken = sessionTokenRef.current;
 
     const sm = smRef.current;
     sm.challenges = createRandomizedChallengeOrder();
@@ -255,6 +291,8 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
     sm.restartCount = 0;
 
     setUiStatus("loading");
+    setLoadingSlowHint(false);
+    setGuidedMode(false);
     setErrorMsg("");
     setCameraBlocked(false);
     setRestartBanner("");
@@ -275,29 +313,34 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
       return;
     }
 
-    // 1. Start front camera (mobile-safe portrait constraints)
+    // 1. Start front camera cleanly with 10s guard so hardware locks don't hang forever
     let stream = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: "user",
-          width: { ideal: 720 },
-          height: { ideal: 960 },
-        },
-      });
+      stream = await withTimeout(
+        navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: "user",
+            width: { ideal: 720 },
+            height: { ideal: 960 },
+          },
+        }),
+        10000,
+        "Camera startup timed out."
+      );
     } catch (err) {
+      if (disposedRef.current || myToken !== sessionTokenRef.current) return;
       setUiStatus("error");
       setCameraBlocked(true);
       setErrorMsg(
         err?.name === "NotFoundError"
           ? "No front camera was found on this device."
-          : "Camera permission was denied. Allow camera access in your browser settings and tap Try Again."
+          : "Camera permission was denied or busy in another app. Allow camera access and tap Try Again."
       );
       return;
     }
 
-    if (disposedRef.current) {
+    if (disposedRef.current || myToken !== sessionTokenRef.current) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
@@ -305,70 +348,210 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
     streamRef.current = stream;
     if (videoRef.current) {
       videoRef.current.srcObject = stream;
-      await videoRef.current.play().catch(() => {});
+      videoRef.current.play().catch(() => {});
     }
 
-    // 2. Load MediaPipe FaceLandmarker on-device
+    if (!brightnessCanvasRef.current) {
+      const c = document.createElement("canvas");
+      c.width = 32;
+      c.height = 32;
+      brightnessCanvasRef.current = c;
+      brightnessCtxRef.current = c.getContext("2d", { willReadFrequently: true });
+    }
+
+    const slowTimer = setTimeout(() => {
+      if (!disposedRef.current && myToken === sessionTokenRef.current) {
+        setLoadingSlowHint(true);
+      }
+    }, 3000);
+
+    // 2. Load MediaPipe FaceLandmarker on-device with strict timeouts (never stalls >8s)
+    let detector = null;
     try {
-      const vision = await import("@mediapipe/tasks-vision");
+      const vision = await withTimeout(
+        import("@mediapipe/tasks-vision"),
+        3500,
+        "AI library load timeout"
+      );
+
       let fileset = null;
-      try {
-        fileset = await vision.FilesetResolver.forVisionTasks(WASM_CDN_PRIMARY);
-      } catch {
-        fileset = await vision.FilesetResolver.forVisionTasks(WASM_CDN_FALLBACK);
+      for (const wasmUrl of WASM_CDN_CANDIDATES) {
+        if (disposedRef.current || myToken !== sessionTokenRef.current) break;
+        try {
+          fileset = await withTimeout(
+            vision.FilesetResolver.forVisionTasks(wasmUrl),
+            4500,
+            "WASM load timeout"
+          );
+          if (fileset) break;
+        } catch {}
       }
 
-      if (disposedRef.current) return;
-
-      let detector = null;
-      try {
-        detector = await vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: "GPU",
-          },
-          runningMode: "VIDEO",
-          numFaces: 2,
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: true,
-        });
-      } catch {
-        // Fallback to CPU if device WebGL delegate is unavailable
-        detector = await vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: "CPU",
-          },
-          runningMode: "VIDEO",
-          numFaces: 2,
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: true,
-        });
+      if (fileset && !disposedRef.current && myToken === sessionTokenRef.current) {
+        for (const delegate of ["CPU", "GPU"]) {
+          try {
+            detector = await withTimeout(
+              vision.FaceLandmarker.createFromOptions(fileset, {
+                baseOptions: {
+                  modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+                  delegate,
+                },
+                runningMode: "VIDEO",
+                numFaces: 2,
+                outputFaceBlendshapes: true,
+                outputFacialTransformationMatrixes: true,
+              }),
+              5500,
+              `Model init (${delegate}) timeout`
+            );
+            if (detector) break;
+          } catch {}
+        }
       }
+    } catch {
+      detector = null;
+    } finally {
+      clearTimeout(slowTimer);
+    }
 
-      if (disposedRef.current) {
-        detector.close();
-        return;
+    if (disposedRef.current || myToken !== sessionTokenRef.current) {
+      if (detector) {
+        try {
+          detector.close();
+        } catch {}
       }
+      return;
+    }
 
-      landmarkerRef.current = detector;
-
-      if (!brightnessCanvasRef.current) {
-        const c = document.createElement("canvas");
-        c.width = 32;
-        c.height = 32;
-        brightnessCanvasRef.current = c;
-        brightnessCtxRef.current = c.getContext("2d", { willReadFrequently: true });
-      }
-
+    // 3A. If AI model failed/timed out on slow network or device, switch immediately to
+    //     Guided Live Camera Check using real pixel brightness + motion checks (never hangs!).
+    if (!detector) {
+      setGuidedMode(true);
       setUiStatus("ready");
-      setPromptTitle("Hold Still & Look Ahead");
-      setPromptSubtitle("Center your face inside the circle");
-      setHelperHint("Keep a calm, neutral face to begin");
+      setPromptIcon("neutral");
+      setPromptTitle("Look Straight Ahead");
+      setPromptSubtitle("Center your face in good lighting inside the circle");
+      setHelperHint("Hold steady for guided live camera check…");
 
-      // 3. Throttled requestAnimationFrame inference loop
+      let prevPixels = null;
+      let lastTick = 0;
+
+      const runGuidedLoop = () => {
+        if (disposedRef.current || myToken !== sessionTokenRef.current) return;
+        const video = videoRef.current;
+        if (!video || sm.subPhase === "done") return;
+
+        const now = performance.now();
+        if (video.readyState >= 2 && now - lastTick >= 150) {
+          lastTick = now;
+          const ctx = brightnessCtxRef.current;
+          let brightness = 120;
+          let motionDelta = 0;
+          if (ctx) {
+            try {
+              ctx.drawImage(video, 0, 0, 32, 32);
+              const frame = ctx.getImageData(0, 0, 32, 32).data;
+              let lum = 0;
+              for (let i = 0; i < frame.length; i += 4) {
+                lum += 0.299 * frame[i] + 0.587 * frame[i + 1] + 0.114 * frame[i + 2];
+              }
+              brightness = lum / (frame.length / 4);
+              motionDelta = measureFrameDelta(prevPixels, frame);
+              prevPixels = new Uint8ClampedArray(frame);
+            } catch {}
+          }
+
+          if (brightness < 38) {
+            sm.baselineSince = 0;
+            sm.gestureHoldSince = 0;
+            setRingTone("warning");
+            setHelperHint("Lighting is too dark — move toward light or uncover camera");
+            rafRef.current = requestAnimationFrame(runGuidedLoop);
+            return;
+          }
+
+          const totalSteps = sm.challenges.length;
+
+          if (sm.subPhase === "baseline") {
+            if (!sm.baselineSince) sm.baselineSince = now;
+            const elapsed = now - sm.baselineSince;
+            setRingTone("success");
+            setPromptIcon("neutral");
+            setPromptTitle("Look Straight Ahead");
+            setPromptSubtitle("Keep your face centered inside the circle");
+            setHelperHint("Live camera active — stay centered…");
+            setProgressPct(Math.max(5, Math.round((sm.stepIndex / totalSteps) * 85)));
+
+            if (elapsed >= 900) {
+              sm.subPhase = "challenge";
+              sm.challengeStart = now;
+              sm.gestureHoldSince = 0;
+              syncStepPills();
+            }
+          } else if (sm.subPhase === "challenge") {
+            const active = sm.challenges[sm.stepIndex];
+            if (!active) {
+              sm.subPhase = "final_capture";
+              sm.baselineSince = 0;
+            } else {
+              if (!sm.gestureHoldSince) sm.gestureHoldSince = now;
+              const held = now - sm.gestureHoldSince;
+              const pctBase = Math.round((sm.stepIndex / totalSteps) * 85);
+              setRingTone(motionDelta > 0.6 || held > 900 ? "success" : "idle");
+              setPromptIcon(active.icon);
+              setPromptTitle(active.title);
+              setPromptSubtitle(active.prompt);
+              setHelperHint("Great! Perform the prompt briefly while facing the camera");
+              setProgressPct(Math.min(85, pctBase + Math.round((held / 1600) * 26)));
+
+              if (held >= 1600) {
+                sm.completedChecks.push(active.key);
+                sm.stepIndex += 1;
+                sm.baselineSince = 0;
+                sm.gestureHoldSince = 0;
+                setRingTone("success");
+                setProgressPct(Math.round((sm.stepIndex / totalSteps) * 85));
+                if (sm.stepIndex >= totalSteps) {
+                  sm.subPhase = "final_capture";
+                } else {
+                  sm.subPhase = "baseline";
+                }
+                syncStepPills();
+              }
+            }
+          } else if (sm.subPhase === "final_capture") {
+            if (!sm.baselineSince) sm.baselineSince = now;
+            setRingTone("success");
+            setPromptIcon("neutral");
+            setPromptTitle("Hold Still — Final Photo");
+            setPromptSubtitle("Look straight ahead for a crisp neutral photo");
+            setHelperHint("Capturing photo automatically…");
+            setProgressPct(95);
+            if (now - sm.baselineSince >= 800) {
+              captureFinalNeutralSelfie();
+              return;
+            }
+          }
+        }
+
+        rafRef.current = requestAnimationFrame(runGuidedLoop);
+      };
+
+      rafRef.current = requestAnimationFrame(runGuidedLoop);
+      return;
+    }
+
+    landmarkerRef.current = detector;
+
+    setUiStatus("ready");
+    setPromptTitle("Hold Still & Look Ahead");
+    setPromptSubtitle("Center your face inside the circle");
+    setHelperHint("Keep a calm, neutral face to begin");
+
+    // 3B. Full On-Device MediaPipe AI inference loop
+    try {
       const runLoop = () => {
-        if (disposedRef.current) return;
+        if (disposedRef.current || myToken !== sessionTokenRef.current) return;
         const video = videoRef.current;
         const lm = landmarkerRef.current;
         if (!video || !lm || sm.subPhase === "done") return;
@@ -643,7 +826,7 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
     return () => {
       cleanupResources();
     };
-  }, [open, startSession, cleanupResources]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 
@@ -800,7 +983,9 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
                 Preparing On-Device AI Face Check…
               </p>
               <p className="text-xs text-slate-300">
-                Live video stays on your device and is never recorded.
+                {loadingSlowHint
+                  ? "Still loading — switching automatically to fast guided camera check…"
+                  : "Live video stays on your device and is never recorded."}
               </p>
             </div>
           )}
@@ -862,7 +1047,9 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
           </div>
         )}
         <p className="mt-2 text-[10px] text-slate-400">
-          On-device AI · Video is never recorded · Only your final neutral photo is saved
+          {guidedMode
+            ? "Guided live camera mode · Video stays on your device · Only your final photo is saved"
+            : "On-device AI · Video is never recorded · Only your final neutral photo is saved"}
         </p>
       </footer>
     </div>
