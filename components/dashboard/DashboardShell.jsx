@@ -218,7 +218,7 @@ export function DashboardShell({ children }) {
         }`}
       >
         <div
-          className={`grid gap-6 lg:grid-cols-12 ${
+          className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-12 ${
             isMessagesPage ? "flex-1 min-h-0 grid-rows-[minmax(0,1fr)]" : ""
           }`}
         >
@@ -365,7 +365,7 @@ export function DashboardShell({ children }) {
 
           {/* Main Dashboard Content */}
           <main
-            className={`min-w-0 ${
+            className={`min-w-0 w-full max-w-full ${
               isProductsPage
                 ? "lg:col-span-12 mx-auto w-full max-w-4xl"
                 : "lg:col-span-9"

@@ -372,7 +372,7 @@ export function RoleApplicationsPanel() {
   };
 
   return (
-    <section id="roles" className="surface-panel space-y-5 p-4 sm:p-6">
+    <section id="roles" className="surface-panel w-full max-w-full overflow-hidden space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -618,7 +618,7 @@ export function RoleApplicationsPanel() {
           </span>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2">
           {ELIGIBLE_APPLICATION_ROLES.map((roleOpt) => {
             const st = getRoleApplicationStatus(effectiveProfile, roleOpt.key);
             const meta =
@@ -687,7 +687,7 @@ export function RoleApplicationsPanel() {
       ) : (
         <form
           onSubmit={handleSubmitApplication}
-          className="space-y-3.5 rounded-xl border border-brand-500/25 bg-forest-950/75 p-4"
+          className="min-w-0 w-full max-w-full space-y-3.5 rounded-xl border border-brand-500/25 bg-forest-950/75 p-3.5 sm:p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -849,9 +849,9 @@ export function RoleApplicationsPanel() {
               {selectedRoleMeta.requiresApproval ? "*" : "(Optional)"}{" "}
               <span className="text-slate-500">(up to 3 · JPG, PNG, WebP, or PDF)</span>
             </label>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.18] bg-white/[0.03] px-4 py-3 text-xs text-slate-300 transition hover:border-brand-500/45 hover:text-white">
-              <UploadIcon className="h-4 w-4 text-brand-400" />
-              <span>
+            <label className="flex w-full max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-white/[0.18] bg-white/[0.03] px-3.5 py-3 text-xs text-slate-300 transition hover:border-brand-500/45 hover:text-white">
+              <UploadIcon className="h-4 w-4 shrink-0 text-brand-400" />
+              <span className="min-w-0 break-words text-left">
                 {files.length > 0
                   ? `${files.length} file${files.length > 1 ? "s" : ""} selected (${files.map((f) => f.name).join(", ")})`
                   : "Choose ID, ownership proof, or business documents"}

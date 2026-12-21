@@ -319,7 +319,7 @@ export default function DashboardAccountPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 w-full max-w-full space-y-6 overflow-x-hidden">
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
           Security & Preferences
@@ -330,7 +330,7 @@ export default function DashboardAccountPage() {
       </div>
 
       {/* Account Info & Verification Status */}
-      <section className="surface-panel space-y-4 p-6">
+      <section className="surface-panel min-w-0 space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-white">
             Account Information
@@ -341,22 +341,22 @@ export default function DashboardAccountPage() {
           </Badge>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-white/[0.06] bg-forest-950/60 p-3.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+          <div className="min-w-0 rounded-xl border border-white/[0.06] bg-forest-950/60 p-3.5">
             <p className="text-[11px] text-slate-400">Private Email Address</p>
-            <p className="mt-1 text-sm font-medium text-white">
+            <p className="mt-1 break-words text-sm font-medium text-white">
               {user?.email || "—"}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
               Never displayed on your public profile.
             </p>
           </div>
-          <div className="rounded-xl border border-white/[0.06] bg-forest-950/60 p-3.5">
+          <div className="min-w-0 rounded-xl border border-white/[0.06] bg-forest-950/60 p-3.5">
             <p className="text-[11px] text-slate-400">Member Since</p>
             <p className="mt-1 text-sm font-medium text-white">
               {formatMemberSince(profile?.created_at || user?.created_at)}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 break-words text-[11px] text-slate-500">
               Status: {resolveStudentStatus(profile)} · Role:{" "}
               {resolveProfessionalRole(profile)}
             </p>
