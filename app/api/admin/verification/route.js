@@ -29,7 +29,15 @@ export async function GET(request) {
     return NextResponse.json({ error: error.message || "Could not load verification requests." }, { status: 400 });
   }
 
-  const uids = Array.from(new Set((requests || []).map((r) => r.user_id).filter(Boolean)));
+  const nonRoleRequests = (requests || []).filter(
+    (r) =>
+      r?.request_kind !== "role_application" &&
+      !r?.target_role &&
+      r?.liveness_checks?.request_kind !== "role_application" &&
+      !String(r?.id_document_type || "").startsWith("ROLE_APP:")
+  );
+
+  const uids = Array.from(new Set(nonRoleRequests.map((r) => r.user_id).filter(Boolean)));
   const profileMap = new Map();
   if (uids.length > 0) {
     const { data: profs } = await service
@@ -48,7 +56,7 @@ export async function GET(request) {
   };
 
   const enriched = await Promise.all(
-    (requests || []).map(async (r) => {
+    nonRoleRequests.map(async (r) => {
       const [
         idDocumentSignedUrl,
         facePhotoSignedUrl,

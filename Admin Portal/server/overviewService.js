@@ -94,6 +94,7 @@ export async function fetchAdminOverviewData(service) {
     totalCommunities,
     totalBusinesses,
     verificationRequests,
+    roleVerificationRequests,
     adsRows,
     recentRegistrations,
     latestReportsRows,
@@ -125,6 +126,13 @@ export async function fetchAdminOverviewData(service) {
     safeCount(service.from("communities").select("id", { count: "exact", head: true })),
     safeCount(service.from("businesses").select("id", { count: "exact", head: true })),
     safeCount(service.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review", "info_requested"])),
+    safeCount(
+      service
+        .from("verification_requests")
+        .select("id", { count: "exact", head: true })
+        .like("id_document_type", "ROLE_APP:%")
+        .in("status", ["pending", "under_review", "info_requested"])
+    ),
     safeRows(service.from("advertisements").select("id, title, advertiser_name, format, status, payment_reference, amount_ngn, impressions_count, clicks_count, starts_at, expires_at, created_at").order("created_at", { ascending: false }).limit(200)),
     safeRows(service.from("profiles").select("id, full_name, username, role, account_category, kyc_status, account_status, admin_role, created_at").order("created_at", { ascending: false }).limit(8)),
     safeRows(service.from("reports").select("id, target_type, target_id, target_title, reason, status, created_at").order("created_at", { ascending: false }).limit(6)),
@@ -218,6 +226,7 @@ export async function fetchAdminOverviewData(service) {
       activeAds,
       pendingAds,
       verificationRequests,
+      roleVerificationRequests,
       totalCommunities,
       totalBusinesses,
       totalAdImpressions,

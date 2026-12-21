@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AdminEmptyState,
@@ -83,7 +84,15 @@ export function VerificationSection() {
       <AdminSectionHeader
         eyebrow="Identity & Badge Review"
         title="Verification Management"
-        description="Approve, reject, request additional details, or revoke Student, Graduate, Business, Service Provider, and Blogger verifications."
+        description="Approve, reject, request additional details, or revoke Student, Graduate, Business, Service Provider, and Blogger identity verifications."
+        actions={
+          <Link
+            href="/admin-portal/role-verification"
+            className="rounded-xl bg-[#1D9D21] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#177e1a]"
+          >
+            Role &amp; Agent Applications →
+          </Link>
+        }
       />
 
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">

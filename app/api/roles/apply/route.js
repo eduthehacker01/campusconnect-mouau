@@ -318,18 +318,19 @@ export async function POST(request) {
     }
   }
 
-  const { data: existingProfile } = await fetchSafeProfile(service, auth.user.id);
+  const [{ data: existingProfile }, { data: userApps }] = await Promise.all([
+    fetchSafeProfile(service, auth.user.id),
+    service
+      .from("verification_requests")
+      .select("*")
+      .eq("user_id", auth.user.id)
+      .order("created_at", { ascending: false }),
+  ]);
+
   const roleStatuses =
     existingProfile?.role_statuses && typeof existingProfile.role_statuses === "object"
       ? { ...existingProfile.role_statuses }
       : {};
-
-  // Check existing role applications safely without relying on 065-only columns
-  const { data: userApps } = await service
-    .from("verification_requests")
-    .select("*")
-    .eq("user_id", auth.user.id)
-    .order("created_at", { ascending: false });
 
   const normalizedApps = (userApps || []).filter(isRoleAppRow).map(normalizeRoleAppRow);
   const latestForRole = normalizedApps.find((a) => a.target_role === roleMeta.key);
@@ -354,46 +355,68 @@ export async function POST(request) {
     );
   }
 
-  // Ensure private bucket supports images + PDF documents
-  try {
-    const { data: buckets } = await service.storage.listBuckets();
-    const hasBucket = (buckets || []).some((b) => b.id === "verification-docs");
-    if (!hasBucket) {
-      await service.storage.createBucket("verification-docs", {
-        public: false,
-        fileSizeLimit: MAX_FILE_BYTES,
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
-      });
-    } else {
-      await service.storage.updateBucket("verification-docs", {
-        public: false,
-        fileSizeLimit: MAX_FILE_BYTES,
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
-      });
-    }
-  } catch {}
-
-  const uploadedPaths = [];
   const ts = Date.now();
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i];
-    const ext = getExtForMime(String(file.type || "").toLowerCase(), file.name);
-    const path = `${auth.user.id}/role-${roleMeta.key}-${ts}-${i}.${ext}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const { error: uploadErr } = await service.storage
-      .from("verification-docs")
-      .upload(path, buffer, {
+  const preparedFiles = await Promise.all(
+    files.map(async (file, i) => {
+      const ext = getExtForMime(String(file.type || "").toLowerCase(), file.name);
+      return {
+        path: `${auth.user.id}/role-${roleMeta.key}-${ts}-${i}.${ext}`,
         contentType: file.type || "application/octet-stream",
+        buffer: Buffer.from(await file.arrayBuffer()),
+      };
+    })
+  );
+
+  let uploadResults = await Promise.all(
+    preparedFiles.map((item) =>
+      service.storage.from("verification-docs").upload(item.path, item.buffer, {
+        contentType: item.contentType,
         upsert: false,
-      });
-    if (uploadErr) {
-      return NextResponse.json(
-        { error: `Failed to upload document (${uploadErr.message}).` },
-        { status: 500 }
-      );
-    }
-    uploadedPaths.push(path);
+      })
+    )
+  );
+
+  const firstUploadErr = uploadResults.find((r) => r.error)?.error;
+  if (firstUploadErr) {
+    // Lazily create or update bucket only if missing or rejecting PDF/images, then retry failed uploads
+    try {
+      const { data: buckets } = await service.storage.listBuckets();
+      const hasBucket = (buckets || []).some((b) => b.id === "verification-docs");
+      if (!hasBucket) {
+        await service.storage.createBucket("verification-docs", {
+          public: false,
+          fileSizeLimit: MAX_FILE_BYTES,
+          allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+        });
+      } else {
+        await service.storage.updateBucket("verification-docs", {
+          public: false,
+          fileSizeLimit: MAX_FILE_BYTES,
+          allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+        });
+      }
+    } catch {}
+
+    uploadResults = await Promise.all(
+      preparedFiles.map((item, idx) =>
+        uploadResults[idx]?.error
+          ? service.storage.from("verification-docs").upload(item.path, item.buffer, {
+              contentType: item.contentType,
+              upsert: true,
+            })
+          : uploadResults[idx]
+      )
+    );
   }
+
+  const finalUploadErr = uploadResults.find((r) => r.error)?.error;
+  if (finalUploadErr) {
+    return NextResponse.json(
+      { error: `Failed to upload document (${finalUploadErr.message}).` },
+      { status: 500 }
+    );
+  }
+  const uploadedPaths = preparedFiles.map((item) => item.path);
 
   const applicationPayload = {
     full_name: fullName,
@@ -458,25 +481,27 @@ export async function POST(request) {
     );
   }
 
-  // Update non-privileged status marker on profiles if 065 column exists (never fails if pre-065)
-  try {
-    await service
-      .from("profiles")
-      .update({
-        role_statuses: { ...roleStatuses, [roleMeta.key]: "pending" },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", auth.user.id);
-  } catch {}
-
-  await createAdminNotification(service, {
-    targetRole: "super_admin",
-    type: "verification",
-    severity: roleMeta.requiresApproval ? "warning" : "info",
-    title: `New ${roleMeta.label} Application`,
-    body: `${fullName} applied for ${roleMeta.label} permissions (${operatingLocation}).`,
-    href: "/admin-portal/role-verification",
-  });
+  await Promise.all([
+    (async () => {
+      try {
+        await service
+          .from("profiles")
+          .update({
+            role_statuses: { ...roleStatuses, [roleMeta.key]: "pending" },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", auth.user.id);
+      } catch {}
+    })(),
+    createAdminNotification(service, {
+      targetRole: "super_admin",
+      type: "verification",
+      severity: roleMeta.requiresApproval ? "warning" : "info",
+      title: `New ${roleMeta.label} Application`,
+      body: `${fullName} applied for ${roleMeta.label} permissions (${operatingLocation}).`,
+      href: "/admin-portal/role-verification",
+    }),
+  ]);
 
   return NextResponse.json({
     application: normalizeRoleAppRow(insertRes.data),

@@ -172,6 +172,13 @@ export function OverviewSection() {
           tone={m.verificationRequests > 0 ? "amber" : "default"}
           href="/admin-portal/verification"
         />
+        <StatCard
+          label="Role Applications"
+          value={m.roleVerificationRequests}
+          tone={m.roleVerificationRequests > 0 ? "amber" : "default"}
+          subtext="Accommodation Agents, Owners & Roles"
+          href="/admin-portal/role-verification"
+        />
 
         <StatCard
           label="Active Advertisements"

@@ -29,6 +29,54 @@ const ELIGIBLE_APPLICATION_ROLES = PROFESSIONAL_ROLE_OPTIONS.filter(
   (item) => item.supportsApplication
 );
 
+function compressImageFile(file, maxDim = 1200, quality = 0.84) {
+  return new Promise((resolve) => {
+    if (
+      !file ||
+      typeof window === "undefined" ||
+      String(file.type || "").toLowerCase() === "application/pdf"
+    ) {
+      return resolve(file);
+    }
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob) return resolve(file);
+            const cleanBase = String(file.name || "doc").replace(/\.[^.]+$/, "");
+            resolve(
+              new File([blob], `${cleanBase}.jpg`, {
+                type: "image/jpeg",
+              })
+            );
+          },
+          "image/jpeg",
+          quality
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export function RoleApplicationsPanel() {
   const { session, profile, refreshProfile, showToast } = useAuthGate();
 
@@ -249,7 +297,16 @@ export function RoleApplicationsPanel() {
     }
 
     setSubmittingApp(true);
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), 25000)
+      : null;
     try {
+      const processedFiles = await Promise.all(
+        files.map((f) => compressImageFile(f, 1200, 0.84))
+      );
+
       const fd = new FormData();
       fd.append("targetRole", selectedRoleMeta.key);
       fd.append("fullName", appForm.fullName.trim());
@@ -259,7 +316,7 @@ export function RoleApplicationsPanel() {
       fd.append("yearsExperience", appForm.yearsExperience.trim());
       fd.append("description", appForm.description.trim());
       fd.append("authorizedConfirmed", String(Boolean(appForm.authorizedConfirmed)));
-      for (const f of files) {
+      for (const f of processedFiles) {
         fd.append("documents", f);
       }
 
@@ -269,13 +326,25 @@ export function RoleApplicationsPanel() {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: fd,
+        ...(controller ? { signal: controller.signal } : {}),
       });
-      const json = await res.json();
+      const rawText = await res.text();
+      let json = {};
+      try {
+        json = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        json = {};
+      }
       if (!res.ok) {
-        setAppError(json.error || "Could not submit application.");
+        setAppError(
+          json.error ||
+            (res.status === 413
+              ? "Uploaded files are too large. Try smaller images or fewer files."
+              : "Could not submit application. Please try again.")
+        );
       } else {
         showToast(
-          `${selectedRoleMeta.label} application submitted for admin review.`
+          `${selectedRoleMeta.label} application submitted! Sent to Admin Portal for approval.`
         );
         setAppForm((prev) => ({
           ...prev,
@@ -286,13 +355,20 @@ export function RoleApplicationsPanel() {
         }));
         setFiles([]);
         setShowAppForm(false);
-        await loadRoleState();
-        await refreshProfile?.();
+        setSubmittingApp(false);
+        await Promise.all([loadRoleState(), refreshProfile?.()]);
+        return;
       }
-    } catch {
-      setAppError("Network error while submitting application.");
+    } catch (err) {
+      setAppError(
+        err?.name === "AbortError"
+          ? "Submission timed out. Check your connection and try again."
+          : "Network error while submitting application."
+      );
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      setSubmittingApp(false);
     }
-    setSubmittingApp(false);
   };
 
   return (
