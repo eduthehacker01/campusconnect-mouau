@@ -75,6 +75,8 @@ export async function fetchAdminOverviewData(service) {
   const sinceIso = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const nowIso = new Date().toISOString();
 
+  // Batch Supabase queries cleanly (9-10 concurrent queries per wave) so the
+  // Supabase connection pooler is never saturated during dashboard cold loads.
   const [
     settings,
     reportMap,
@@ -85,28 +87,6 @@ export async function fetchAdminOverviewData(service) {
     pendingReportsStd,
     underReviewReportsStd,
     resolvedReportsStd,
-    datingReportsCount,
-    communityPostsCount,
-    blogArticlesCount,
-    totalEvents,
-    upcomingEvents,
-    pastEvents,
-    totalCommunities,
-    totalBusinesses,
-    verificationRequests,
-    roleVerificationRequests,
-    adsRows,
-    recentRegistrations,
-    latestReportsRows,
-    recentSuspensionsRows,
-    recentRemovalsRows,
-    recentLogs,
-    recentUsersSeriesRows,
-    recentReportsSeriesRows,
-    recentDatingSeriesRows,
-    recentPostsRows,
-    recentBlogsRows,
-    recentEventsRows,
   ] = await Promise.all([
     getPlatformSettings(service),
     computeQualifyingReportMap(service),
@@ -117,6 +97,20 @@ export async function fetchAdminOverviewData(service) {
     safeCount(service.from("reports").select("id", { count: "exact", head: true }).in("status", ["open", "pending", "escalated"])),
     safeCount(service.from("reports").select("id", { count: "exact", head: true }).eq("status", "under_review")),
     safeCount(service.from("reports").select("id", { count: "exact", head: true }).in("status", ["reviewed", "resolved", "dismissed", "rejected"])),
+  ]);
+
+  const [
+    datingReportsCount,
+    communityPostsCount,
+    blogArticlesCount,
+    totalEvents,
+    upcomingEvents,
+    pastEvents,
+    totalCommunities,
+    totalBusinesses,
+    verificationRequests,
+    roleVerificationRequests,
+  ] = await Promise.all([
     safeCount(service.from("dating_reports").select("id", { count: "exact", head: true })),
     safeCount(service.from("community_posts").select("id", { count: "exact", head: true })),
     safeCount(service.from("blog_articles").select("id", { count: "exact", head: true }).eq("status", "published")),
@@ -133,13 +127,29 @@ export async function fetchAdminOverviewData(service) {
         .like("id_document_type", "ROLE_APP:%")
         .in("status", ["pending", "under_review", "info_requested"])
     ),
+  ]);
+
+  const [
+    adsRows,
+    recentRegistrations,
+    latestReportsRows,
+    recentSuspensionsRows,
+    recentRemovalsRows,
+    recentLogs,
+    recentUsersSeriesRows,
+    recentReportsSeriesRows,
+    recentDatingSeriesRows,
+    recentPostsRows,
+    recentBlogsRows,
+    recentEventsRows,
+  ] = await Promise.all([
     safeRows(service.from("advertisements").select("id, title, advertiser_name, format, status, payment_reference, amount_ngn, impressions_count, clicks_count, starts_at, expires_at, created_at").order("created_at", { ascending: false }).limit(200)),
     safeRows(service.from("profiles").select("id, full_name, username, role, account_category, kyc_status, account_status, admin_role, created_at").order("created_at", { ascending: false }).limit(8)),
     safeRows(service.from("reports").select("id, target_type, target_id, target_title, reason, status, created_at").order("created_at", { ascending: false }).limit(6)),
     safeRows(service.from("profiles").select("id, full_name, username, account_status, suspended_until, suspension_reason, banned_at, ban_reason, updated_at").in("account_status", ["suspended", "banned"]).order("updated_at", { ascending: false }).limit(6)),
     safeRows(service.from("content_moderation_archive").select("id, target_table, target_id, title_preview, moderation_action, reason, moderator_role, created_at").order("created_at", { ascending: false }).limit(6)),
     safeRows(service.from("admin_activity_logs").select("id, admin_id, admin_role, action, target_type, target_id, reason, created_at").order("created_at", { ascending: false }).limit(8)),
-    safeRows(service.from("profiles").select("created_at").order("created_at", { ascending: false }).limit(1500)),
+    safeRows(service.from("profiles").select("created_at").order("created_at", { ascending: false }).limit(500)),
     safeRows(service.from("reports").select("created_at").gte("created_at", sinceIso)),
     safeRows(service.from("dating_reports").select("created_at").gte("created_at", sinceIso)),
     safeRows(service.from("community_posts").select("created_at").gte("created_at", sinceIso)),

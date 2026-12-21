@@ -32,15 +32,47 @@ export function AdminLoginCard({ onAuthenticated }) {
       return setLoginError("Enter your administrator email and password.");
     }
     setSigningIn(true);
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setSigningIn(false);
-    if (error) {
-      return setLoginError(error.message || "Invalid sign-in credentials.");
+    try {
+      let authRes = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      const errMsg = String(authRes?.error?.message || "");
+      const isTransientGateway =
+        authRes?.error &&
+        (/50[234]|timeout|failed to fetch|retry/i.test(errMsg) ||
+          [502, 503, 504].includes(Number(authRes.error.status)));
+
+      if (isTransientGateway) {
+        await new Promise((r) => setTimeout(r, 900));
+        authRes = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+      }
+
+      if (authRes?.error) {
+        const finalMsg = String(authRes.error.message || "");
+        if (
+          /50[234]|timeout|failed to fetch/i.test(finalMsg) ||
+          [502, 503, 504].includes(Number(authRes.error.status))
+        ) {
+          return setLoginError(
+            "Authentication server timed out (HTTP 504). Wait a few seconds and click Sign In again."
+          );
+        }
+        return setLoginError(finalMsg || "Invalid sign-in credentials.");
+      }
+
+      await onAuthenticated?.(authRes?.data?.session || null);
+    } catch {
+      setLoginError(
+        "Unable to reach authentication server right now. Please try again in a few seconds."
+      );
+    } finally {
+      setSigningIn(false);
     }
-    await onAuthenticated?.(data?.session || null);
   };
 
   const handleResetRequest = async (e) => {
