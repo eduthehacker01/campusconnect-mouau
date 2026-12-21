@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon, ShieldIcon, AlertIcon } from "@/components/ui/Icons";
 import {
   createRandomizedChallengeOrder,
@@ -839,18 +840,18 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
       ? "#EF4444"
       : "#1BA83D";
 
-  // SVG oval progress circumference (approx ellipse perimeter for rx=118, ry=152)
-  const RING_PERIMETER = 856;
+  // SVG oval progress circumference (approx ellipse perimeter for rx=136, ry=174)
+  const RING_PERIMETER = 975;
   const dashOffset =
     RING_PERIMETER - (RING_PERIMETER * Math.min(100, Math.max(0, progressPct))) / 100;
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="AI Face Liveness Verification"
       data-keep-dark="true"
-      className="fixed inset-0 z-[100] flex h-[100dvh] flex-col bg-[#060c07] text-white"
+      className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#060c07] text-white"
     >
       {/* Top Header (Forest Green #0B5D2A) */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0B5D2A] px-4 py-3">
@@ -913,8 +914,8 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
       </div>
 
       {/* Main Camera Viewport with OPay-style Dimmed Oval Cutout + Animated Progress Ring */}
-      <div className="relative mx-auto flex min-h-0 w-full max-w-md flex-1 items-center justify-center overflow-hidden px-4 py-2">
-        <div className="relative h-full max-h-[460px] w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-lg flex-1 items-center justify-center overflow-hidden px-3 py-1.5 sm:px-4 sm:py-2">
+        <div className="relative h-full max-h-[540px] w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl">
           <video
             ref={videoRef}
             autoPlay
@@ -924,7 +925,7 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
             className="h-full w-full object-cover"
           />
 
-          {/* Dimmed overlay with centered oval cutout & animated SVG progress ring */}
+          {/* Dimmed overlay with enlarged centered oval cutout & animated SVG progress ring */}
           <svg
             viewBox="0 0 320 420"
             preserveAspectRatio="xMidYMid slice"
@@ -934,7 +935,7 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
             <defs>
               <mask id="mouau-oval-cutout">
                 <rect width="320" height="420" fill="white" />
-                <ellipse cx="160" cy="200" rx="116" ry="150" fill="black" />
+                <ellipse cx="160" cy="205" rx="134" ry="172" fill="black" />
               </mask>
             </defs>
             <rect
@@ -946,9 +947,9 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
             {/* Base track */}
             <ellipse
               cx="160"
-              cy="200"
-              rx="118"
-              ry="152"
+              cy="205"
+              rx="136"
+              ry="174"
               fill="none"
               stroke={
                 ringTone === "warning"
@@ -962,9 +963,9 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
             {/* Animated progress ring */}
             <ellipse
               cx="160"
-              cy="200"
-              rx="118"
-              ry="152"
+              cy="205"
+              rx="136"
+              ry="174"
               fill="none"
               stroke={ringStrokeColor}
               strokeWidth="7"
@@ -1046,12 +1047,16 @@ export function AiLivenessModal({ open, onClose, onComplete }) {
             {helperHint}
           </div>
         )}
-        <p className="mt-2 text-[10px] text-slate-400">
+        <p className="mt-1.5 text-[10px] leading-tight text-slate-400">
           {guidedMode
-            ? "Guided live camera mode · Video stays on your device · Only your final photo is saved"
-            : "On-device AI · Video is never recorded · Only your final neutral photo is saved"}
+            ? "Guided live camera · Stays on device · Final photo only"
+            : "On-device AI · Video never recorded · Final photo only"}
         </p>
       </footer>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }
