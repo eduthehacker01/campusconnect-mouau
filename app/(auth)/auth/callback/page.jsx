@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { normalizeUsername, sanitizeNextUrl } from "@/lib/utils/auth";
+import {
+  resolveStudentStatus,
+  resolveProfessionalRole,
+  mapSignupLegacyCategory,
+  buildAcademicPayload,
+} from "@/lib/constants/accountCategories";
 import { AlertIcon, CheckCircleIcon } from "@/components/ui/Icons";
 
 async function ensureProfileForOAuthUser(supabase, user) {
@@ -45,19 +51,23 @@ async function ensureProfileForOAuthUser(supabase, user) {
     chosen = `${base.slice(0, 15)}${Math.floor(100 + Math.random() * 900)}`;
   }
 
+  const studentStatus = resolveStudentStatus(meta);
+  const professionalRole = resolveProfessionalRole(meta);
+  const legacyCategory = mapSignupLegacyCategory(studentStatus, professionalRole);
+  const academicPayload = buildAcademicPayload(studentStatus, meta);
+
   await supabase.from("profiles").upsert(
     {
       id: user.id,
       full_name: existing?.full_name || fullName,
       email: user.email || null,
       username: chosen,
-      role: meta.role || meta.account_category || "MOUAU Student",
-      account_category: meta.account_category || meta.role || "MOUAU Student",
-      campus_location: meta.campus_location || "MOUAU Campus (Umudike)",
-      college: meta.college || meta.faculty || null,
-      faculty: meta.faculty || meta.college || null,
-      department: meta.department || null,
-      level: meta.level || null,
+      student_status: studentStatus,
+      professional_role: professionalRole,
+      role: legacyCategory,
+      account_category: legacyCategory,
+      campus_location: meta.campus_location || "MOUAU, Umudike",
+      ...academicPayload,
       avatar_url: avatarUrl,
       is_public: true,
     },

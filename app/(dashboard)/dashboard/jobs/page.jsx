@@ -19,6 +19,7 @@ import {
   updatePostedJob,
 } from "@/lib/data/workflowsClient";
 import { isDeadlineExpired } from "@/lib/utils/contentStatus";
+import { getRoleApplicationStatus } from "@/lib/constants/accountCategories";
 import { formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { JobFormWithPreview } from "@/components/jobs/JobFormWithPreview";
@@ -226,7 +227,9 @@ function MyJobPostsContent() {
 
     const { job, error } = await publishJobListing({
       userId: user.id,
-      employerVerified: profile?.kyc_status === "approved",
+      employerVerified:
+        profile?.kyc_status === "approved" ||
+        getRoleApplicationStatus(profile, "employer_recruiter") === "approved",
       ...values,
     });
     setSavingForm(false);
@@ -460,7 +463,10 @@ function MyJobPostsContent() {
         <JobFormWithPreview
           key={editingJob?.id || "new-job"}
           mode={formMode}
-          employerVerified={profile?.kyc_status === "approved"}
+          employerVerified={
+            profile?.kyc_status === "approved" ||
+            getRoleApplicationStatus(profile, "employer_recruiter") === "approved"
+          }
           initialValues={
             formMode === "edit" && editingJob
               ? {

@@ -21,6 +21,11 @@ import { AlertIcon, CheckCircleIcon, ShieldIcon } from "@/components/ui/Icons";
 import { PushNotificationSettings } from "@/components/account/PushNotificationSettings";
 import { ModerationAppealsPanel } from "@/components/account/ModerationAppealsPanel";
 import { CommunityVerificationPanel } from "@/components/account/CommunityVerificationPanel";
+import { RoleApplicationsPanel } from "@/components/account/RoleApplicationsPanel";
+import {
+  resolveStudentStatus,
+  resolveProfessionalRole,
+} from "@/lib/constants/accountCategories";
 
 function ToggleRow({ id, label, description, checked, onChange }) {
   return (
@@ -352,7 +357,8 @@ export default function DashboardAccountPage() {
               {formatMemberSince(profile?.created_at || user?.created_at)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
-              Category: {profile?.account_category || "Community Member"}
+              Status: {resolveStudentStatus(profile)} · Role:{" "}
+              {resolveProfessionalRole(profile)}
             </p>
           </div>
         </div>
@@ -639,6 +645,9 @@ export default function DashboardAccountPage() {
           </button>
         </div>
       </section>
+
+      {/* Student Status, Professional Roles & Verification Applications */}
+      <RoleApplicationsPanel />
 
       {/* Community Verification (Student School ID + Face / Non-Student Gov ID + Face) */}
       <CommunityVerificationPanel

@@ -30,6 +30,11 @@ import {
   getPublishingPlanStatus,
 } from "@/lib/constants/publishingPlan";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
+import {
+  canPublishAccommodation,
+  getRoleApplicationStatus,
+  ROLE_APPLICATION_STATUS_META,
+} from "@/lib/constants/accountCategories";
 import { formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
 import { AlertIcon, ArrowLeftIcon, CheckCircleIcon, CloseIcon, UploadIcon } from "@/components/ui/Icons";
 import { EventsBackButton } from "@/components/events/EventsBackButton";
@@ -619,6 +624,12 @@ function PublishHubContent() {
   const displayName =
     profile?.full_name || user?.user_metadata?.full_name || "MOUAU Member";
   const isVerified = profile?.kyc_status === "approved";
+  const hasAccommodationPermission = canPublishAccommodation(profile);
+  const agentStatus = getRoleApplicationStatus(profile, "accommodation_agent");
+  const ownerStatus = getRoleApplicationStatus(profile, "property_owner");
+  const isVerifiedBlogger =
+    Boolean(profile?.is_verified_blogger) ||
+    getRoleApplicationStatus(profile, "blogger_creator") === "approved";
 
   const handlePickEventMedia = (e) => {
     const files = Array.from(e.target.files || []);
@@ -884,7 +895,9 @@ function PublishHubContent() {
       result = await publishServiceListing({
         userId: user.id,
         providerName: displayName,
-        providerVerified: isVerified,
+        providerVerified:
+          isVerified ||
+          getRoleApplicationStatus(profile, "service_provider") === "approved",
         ...serviceForm,
         category: resolvedServiceCat,
         campusLocation: resolvedServiceLoc,
@@ -911,7 +924,9 @@ function PublishHubContent() {
       }
       result = await publishBusinessListing({
         userId: user.id,
-        verified: isVerified,
+        verified:
+          isVerified ||
+          getRoleApplicationStatus(profile, "business_owner") === "approved",
         ...businessForm,
         businessType:
           businessForm.businessType === "Other"
@@ -977,7 +992,7 @@ function PublishHubContent() {
         userId: user.id,
         authorUsername: profile?.username || "",
         authorName: displayName,
-        isVerifiedBlogger: Boolean(profile?.is_verified_blogger),
+        isVerifiedBlogger: isVerifiedBlogger,
         ...blogForm,
         category:
           blogForm.category === "Other"
@@ -987,6 +1002,12 @@ function PublishHubContent() {
       });
       href = `/bloggers/articles/${result.item?.slug || ""}`;
     } else if (activeTab === "accommodation") {
+      if (!hasAccommodationPermission) {
+        setSubmitting(false);
+        return setError(
+          "Only administrator-approved Accommodation Agents or Property Owners / Landlords can publish accommodation listings. Apply in My Account -> Role Verification."
+        );
+      }
       if (accomForm.campusLocation === "Other" && !accomForm.customLocation.trim()) {
         setSubmitting(false);
         return setError("Please type your accommodation location.");
@@ -994,7 +1015,7 @@ function PublishHubContent() {
       result = await publishAccommodationListing({
         userId: user.id,
         listerName: displayName,
-        listerVerified: isVerified,
+        listerVerified: isVerified || hasAccommodationPermission,
         ...accomForm,
         campusLocation:
           accomForm.campusLocation === "Other"
@@ -1506,6 +1527,44 @@ function PublishHubContent() {
 
         {activeTab === "accommodation" && (
           <>
+            {!hasAccommodationPermission && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100">
+                <p className="font-semibold text-white">
+                  Verification Required to Publish Accommodation
+                </p>
+                <p className="mt-1 leading-relaxed text-slate-200">
+                  Only administrator-approved Accommodation Agents or Property Owners / Landlords can publish accommodation listings on MOUAU Connect. Everyone can still browse listings freely.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
+                  <span className="rounded-full border border-white/15 bg-black/25 px-2.5 py-0.5">
+                    Agent Status:{" "}
+                    <strong>
+                      {ROLE_APPLICATION_STATUS_META[agentStatus]?.label || "Not Applied"}
+                    </strong>
+                  </span>
+                  <span className="rounded-full border border-white/15 bg-black/25 px-2.5 py-0.5">
+                    Property Owner Status:{" "}
+                    <strong>
+                      {ROLE_APPLICATION_STATUS_META[ownerStatus]?.label || "Not Applied"}
+                    </strong>
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    href="/dashboard/account?apply=accommodation_agent#roles"
+                    className="btn-primary py-1.5 text-xs"
+                  >
+                    Apply as Accommodation Agent
+                  </Link>
+                  <Link
+                    href="/dashboard/account?apply=property_owner#roles"
+                    className="btn-secondary py-1.5 text-xs"
+                  >
+                    Apply as Property Owner / Landlord
+                  </Link>
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
@@ -2214,7 +2273,14 @@ function PublishHubContent() {
         )}
 
         <div className="flex justify-end border-t border-white/[0.06] pt-4">
-          <button type="submit" disabled={submitting} className="btn-primary px-6">
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              (activeTab === "accommodation" && !hasAccommodationPermission)
+            }
+            className="btn-primary px-6 disabled:opacity-50"
+          >
             {submitting
               ? editingEventId
                 ? "Saving…"

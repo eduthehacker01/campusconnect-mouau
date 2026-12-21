@@ -5,10 +5,15 @@ import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
-  ACCOUNT_CATEGORIES,
+  STUDENT_STATUS_OPTIONS,
+  PROFESSIONAL_ROLE_OPTIONS,
   ACADEMIC_LEVELS,
   USER_LOCATIONS,
-  getCategoryMeta,
+  getStudentStatusMeta,
+  resolveStudentStatus,
+  resolveProfessionalRole,
+  mapSignupLegacyCategory,
+  buildAcademicPayload,
 } from "@/lib/constants/accountCategories";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import { normalizeUsername, validateUsername } from "@/lib/utils/auth";
@@ -80,7 +85,8 @@ export default function DashboardProfilePage() {
   const [form, setForm] = useState({
     full_name: "",
     username: "",
-    account_category: "MOUAU Student",
+    student_status: "MOUAU Student",
+    professional_role: "General User",
     campus_location: USER_LOCATIONS[0],
     bio: "",
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
@@ -98,11 +104,8 @@ export default function DashboardProfilePage() {
 
   useEffect(() => {
     if (!profile && !user) return;
-    const cat =
-      profile?.account_category ||
-      profile?.role ||
-      user?.user_metadata?.account_category ||
-      "MOUAU Student";
+    const studentStatus = resolveStudentStatus(profile || user?.user_metadata);
+    const professionalRole = resolveProfessionalRole(profile || user?.user_metadata);
     const fac =
       profile?.faculty ||
       profile?.college ||
@@ -111,7 +114,8 @@ export default function DashboardProfilePage() {
     setForm({
       full_name: profile?.full_name || user?.user_metadata?.full_name || "",
       username: profile?.username || user?.user_metadata?.username || "",
-      account_category: cat,
+      student_status: studentStatus,
+      professional_role: professionalRole,
       campus_location: profile?.campus_location || USER_LOCATIONS[0],
       bio: profile?.bio || "",
       faculty: MOUAU_COLLEGES.includes(fac) ? fac : MOUAU_COLLEGES[0],
@@ -126,9 +130,9 @@ export default function DashboardProfilePage() {
     setCoverUrl(profile?.cover_url || "");
   }, [profile, user]);
 
-  const categoryMeta = useMemo(
-    () => getCategoryMeta(form.account_category),
-    [form.account_category]
+  const studentMeta = useMemo(
+    () => getStudentStatusMeta(form.student_status),
+    [form.student_status]
   );
 
   const handleImageUpload = async (file, type) => {
@@ -225,19 +229,16 @@ export default function DashboardProfilePage() {
       return setError("That username is already taken. Please choose another.");
     }
 
-    const academicFields = categoryMeta.showAcademicFields
-      ? {
-          college: form.faculty,
-          faculty: form.faculty,
-          department: form.department,
-          level: categoryMeta.showLevelField ? form.level : null,
-        }
-      : {
-          college: null,
-          faculty: null,
-          department: null,
-          level: null,
-        };
+    const academicFields = buildAcademicPayload(form.student_status, {
+      college: form.faculty,
+      faculty: form.faculty,
+      department: form.department,
+      level: studentMeta.showLevelField ? form.level : null,
+    });
+    const legacyCategory = mapSignupLegacyCategory(
+      form.student_status,
+      form.professional_role
+    );
 
     const { error: saveErr } = await supabase.from("profiles").upsert(
       {
@@ -245,8 +246,10 @@ export default function DashboardProfilePage() {
         full_name: cleanName,
         email: user.email,
         username: usernameCheck.value,
-        role: form.account_category,
-        account_category: form.account_category,
+        student_status: form.student_status,
+        professional_role: form.professional_role,
+        role: legacyCategory,
+        account_category: legacyCategory,
         campus_location: form.campus_location,
         bio: form.bio.trim(),
         interests: form.interests,
@@ -335,7 +338,7 @@ export default function DashboardProfilePage() {
               </p>
               <p className="text-xs text-slate-400">
                 @{normalizeUsername(form.username) || "username"} ·{" "}
-                {form.account_category}
+                {form.student_status} · {form.professional_role}
               </p>
             </div>
           </div>
@@ -400,31 +403,72 @@ export default function DashboardProfilePage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label
-              htmlFor="prof-category"
+              htmlFor="prof-student-status"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Account Category
+              Student Status (I am a…)
             </label>
             <select
-              id="prof-category"
-              value={form.account_category}
-              onChange={(e) =>
+              id="prof-student-status"
+              value={form.student_status}
+              onChange={(e) => {
+                const nextStatus = e.target.value;
+                const showAcad = getStudentStatusMeta(nextStatus).showAcademicFields;
+                const defaultCol = MOUAU_COLLEGES[0] || "COLPAS";
                 setForm((prev) => ({
                   ...prev,
-                  account_category: e.target.value,
-                }))
-              }
+                  student_status: nextStatus,
+                  faculty: showAcad ? prev.faculty || defaultCol : "",
+                  department: showAcad
+                    ? prev.department || COLLEGES_MAP[prev.faculty || defaultCol]?.[0] || ""
+                    : "",
+                  level: showAcad ? prev.level || ACADEMIC_LEVELS[0] : "",
+                }));
+              }}
               className={INPUT_CLASS}
             >
-              {ACCOUNT_CATEGORIES.map((c) => (
+              {STUDENT_STATUS_OPTIONS.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-professional-role"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Professional / Business Role
+            </label>
+            <select
+              id="prof-professional-role"
+              value={form.professional_role}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  professional_role: e.target.value,
+                }))
+              }
+              className={INPUT_CLASS}
+            >
+              {PROFESSIONAL_ROLE_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Need publishing verification?{" "}
+              <Link href="/dashboard/account#roles" className="text-brand-400 hover:underline">
+                Apply in Account Settings
+              </Link>
+              .
+            </p>
           </div>
 
           <div>
@@ -455,7 +499,7 @@ export default function DashboardProfilePage() {
         </div>
 
         {/* Conditional Academic Info */}
-        {categoryMeta.showAcademicFields && (
+        {studentMeta.showAcademicFields && (
           <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-400">
               MOUAU Academic Affiliation
@@ -513,7 +557,7 @@ export default function DashboardProfilePage() {
               </div>
             </div>
 
-            {categoryMeta.showLevelField && (
+            {studentMeta.showLevelField && (
               <div>
                 <label
                   htmlFor="prof-level"

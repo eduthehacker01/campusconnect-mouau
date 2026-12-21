@@ -7,10 +7,14 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import {
-  ACCOUNT_CATEGORIES,
+  STUDENT_STATUS_OPTIONS,
+  PROFESSIONAL_ROLE_OPTIONS,
   ACADEMIC_LEVELS,
   USER_LOCATIONS,
-  getCategoryMeta,
+  getStudentStatusMeta,
+  getProfessionalRoleMeta,
+  mapSignupLegacyCategory,
+  buildAcademicPayload,
 } from "@/lib/constants/accountCategories";
 import {
   sanitizeNextUrl,
@@ -45,7 +49,8 @@ export function SignupForm() {
     username: "",
     password: "",
     confirmPassword: "",
-    accountCategory: "MOUAU Student",
+    studentStatus: "MOUAU Student",
+    professionalRole: "General User",
     location: USER_LOCATIONS[0],
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
     department: COLLEGES_MAP[MOUAU_COLLEGES[0] || "COLPAS"]?.[0] || "",
@@ -62,9 +67,13 @@ export function SignupForm() {
   const [verificationSent, setVerificationSent] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const categoryMeta = useMemo(
-    () => getCategoryMeta(form.accountCategory),
-    [form.accountCategory]
+  const studentMeta = useMemo(
+    () => getStudentStatusMeta(form.studentStatus),
+    [form.studentStatus]
+  );
+  const roleMeta = useMemo(
+    () => getProfessionalRoleMeta(form.professionalRole),
+    [form.professionalRole]
   );
 
   const handleNameChange = (e) => {
@@ -156,16 +165,19 @@ export function SignupForm() {
     if (form.confirmPassword !== form.password) {
       return setError("Passwords do not match.");
     }
-    if (!form.accountCategory) {
-      return setError("Select your account category.");
+    if (!form.studentStatus) {
+      return setError("Select whether you are a MOUAU Student or Non-Student.");
+    }
+    if (!form.professionalRole) {
+      return setError("Select your Professional / Business role.");
     }
     if (!form.location) {
-      return setError("Select your campus location.");
+      return setError("Select your location.");
     }
-    if (categoryMeta.showAcademicFields) {
+    if (studentMeta.showAcademicFields) {
       if (!form.faculty) return setError("Select your college.");
       if (!form.department) return setError("Select your department.");
-      if (categoryMeta.showLevelField && !form.level) {
+      if (studentMeta.showLevelField && !form.level) {
         return setError("Select your level.");
       }
     }
@@ -186,19 +198,16 @@ export function SignupForm() {
     }
 
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const academicPayload = categoryMeta.showAcademicFields
-      ? {
-          college: form.faculty,
-          faculty: form.faculty,
-          department: form.department,
-          level: categoryMeta.showLevelField ? form.level : null,
-        }
-      : {
-          college: null,
-          faculty: null,
-          department: null,
-          level: null,
-        };
+    const academicPayload = buildAcademicPayload(form.studentStatus, {
+      college: form.faculty,
+      faculty: form.faculty,
+      department: form.department,
+      level: studentMeta.showLevelField ? form.level : null,
+    });
+    const legacyCategory = mapSignupLegacyCategory(
+      form.studentStatus,
+      form.professionalRole
+    );
 
     const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
       email,
@@ -208,8 +217,10 @@ export function SignupForm() {
         data: {
           full_name: fullName,
           username: usernameCheck.value,
-          account_category: form.accountCategory,
-          role: form.accountCategory,
+          student_status: form.studentStatus,
+          professional_role: form.professionalRole,
+          account_category: legacyCategory,
+          role: legacyCategory,
           campus_location: form.location,
           ...academicPayload,
         },
@@ -244,8 +255,10 @@ export function SignupForm() {
           full_name: fullName,
           email,
           username: usernameCheck.value,
-          role: form.accountCategory,
-          account_category: form.accountCategory,
+          student_status: form.studentStatus,
+          professional_role: form.professionalRole,
+          role: legacyCategory,
+          account_category: legacyCategory,
           campus_location: form.location,
           is_public: true,
           ...academicPayload,
@@ -256,12 +269,16 @@ export function SignupForm() {
       await logAccountActivity(
         createdUser.id,
         "account_created",
-        `Registered as ${form.accountCategory}`
+        `Registered as ${form.studentStatus} (${form.professionalRole})`
       );
       await refreshProfile();
       setLoading(false);
       showToast("Welcome to MOUAU Connect!");
-      router.push(safeNext);
+      if (roleMeta.requiresApproval && safeNext === "/dashboard") {
+        router.push(`/dashboard/account?apply=${roleMeta.key}#roles`);
+      } else {
+        router.push(safeNext);
+      }
       return;
     }
 
@@ -458,24 +475,38 @@ export function SignupForm() {
           </p>
 
           <div>
-            <label htmlFor="signup-category" className="mb-1 block text-xs text-slate-300">
+            <label htmlFor="signup-student-status" className="mb-1 block text-xs text-slate-300">
               I am a…
             </label>
             <select
-              id="signup-category"
+              id="signup-student-status"
               required
-              value={form.accountCategory}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, accountCategory: e.target.value }))
-              }
+              value={form.studentStatus}
+              onChange={(e) => {
+                const nextStatus = e.target.value;
+                const showAcad = getStudentStatusMeta(nextStatus).showAcademicFields;
+                const defaultCollege = MOUAU_COLLEGES[0] || "COLPAS";
+                setForm((p) => ({
+                  ...p,
+                  studentStatus: nextStatus,
+                  faculty: showAcad ? p.faculty || defaultCollege : "",
+                  department: showAcad
+                    ? p.department || COLLEGES_MAP[p.faculty || defaultCollege]?.[0] || ""
+                    : "",
+                  level: showAcad ? p.level || ACADEMIC_LEVELS[0] : "",
+                }));
+              }}
               className={INPUT_CLASS}
             >
-              {ACCOUNT_CATEGORIES.map((c) => (
+              {STUDENT_STATUS_OPTIONS.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              {studentMeta.description}
+            </p>
           </div>
 
           <div>
@@ -499,7 +530,7 @@ export function SignupForm() {
             </select>
           </div>
 
-          {categoryMeta.showAcademicFields && (
+          {studentMeta.showAcademicFields && (
             <div className="space-y-3">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div>
@@ -528,7 +559,7 @@ export function SignupForm() {
                   </select>
                 </div>
 
-                {categoryMeta.showLevelField && (
+                {studentMeta.showLevelField && (
                   <div>
                     <label htmlFor="signup-level" className="mb-1 block text-xs text-slate-300">
                       Level
@@ -572,6 +603,55 @@ export function SignupForm() {
                   ))}
                 </select>
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Professional / Business Details */}
+        <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5">
+          <div>
+            <p className="text-xs font-semibold text-white">
+              Professional / Business Details
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+              Tell us what best describes you on MOUAU Connect. You can request additional roles later.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="signup-professional-role" className="mb-1 block text-xs text-slate-300">
+              Primary Role
+            </label>
+            <select
+              id="signup-professional-role"
+              required
+              value={form.professionalRole}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, professionalRole: e.target.value }))
+              }
+              className={INPUT_CLASS}
+            >
+              {PROFESSIONAL_ROLE_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              {roleMeta.description}
+            </p>
+          </div>
+
+          {roleMeta.requiresApproval && (
+            <div className="rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-[11px] leading-relaxed text-brand-300">
+              Selected as <strong className="font-semibold text-white">{roleMeta.label}</strong>:
+              {" "}you will need to complete a short verification application in Account Settings and receive admin approval before publishing accommodation listings.
+            </div>
+          )}
+
+          {!roleMeta.requiresApproval && roleMeta.supportsApplication && (
+            <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-slate-300">
+              You can verify your <strong className="text-white">{roleMeta.label}</strong> badge or request extra roles anytime from Account Settings.
             </div>
           )}
         </div>

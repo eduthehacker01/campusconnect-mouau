@@ -115,6 +115,7 @@ export const ADMIN_NAV_GROUPS = [
     label: "Verification",
     items: [
       { key: "verification", label: "Verification Requests", href: "/admin-portal/verification", ready: true, permission: "verification:moderate" },
+      { key: "role-verification", label: "Role & Verification Management", href: "/admin-portal/role-verification", ready: true, permission: "roles:verify_manage" },
     ],
   },
   {

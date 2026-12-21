@@ -9,6 +9,7 @@ import { ReportsSection } from "@admin/sections/ReportsSection";
 import { ContentModerationSection } from "@admin/sections/ContentModerationSection";
 import { EventsAdminSection } from "@admin/sections/EventsAdminSection";
 import { VerificationSection } from "@admin/sections/VerificationSection";
+import { RoleVerificationSection } from "@admin/sections/RoleVerificationSection";
 import { AppealsSection } from "@admin/sections/AppealsSection";
 import { RolesAndAdminsSection } from "@admin/sections/RolesAndAdminsSection";
 import {
@@ -60,6 +61,7 @@ export default async function AdminPortalSectionPage({ params }) {
   } else if (key === "ads" || key === "campaigns") body = <AdsWrapperSection />;
   else if (key === "payments") body = <PaymentsLedgerSection />;
   else if (key === "verification") body = <VerificationSection />;
+  else if (key === "role-verification") body = <RoleVerificationSection />;
   else if (key === "admin-users") body = <RolesAndAdminsSection showMatrixFocus={false} />;
   else if (key === "roles") body = <RolesAndAdminsSection showMatrixFocus={true} />;
   else if (key === "logs") body = <ActivityLogsSection />;

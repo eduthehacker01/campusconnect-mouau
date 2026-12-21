@@ -283,7 +283,11 @@ export function AdminAuthGate({ children }) {
   const ctxValue = {
     ...sessionState,
     roleMeta: ADMIN_ROLE_META[sessionState.role] || ADMIN_ROLE_META.support_admin,
-    can: (perm) => hasAdminPermission(sessionState.role, perm),
+    can: (perm) =>
+      hasAdminPermission(sessionState.role, perm) ||
+      Boolean(sessionState.admin?.admin_permissions?.[perm]) ||
+      (perm === "roles:verify_manage" &&
+        sessionState.admin?.admin_permissions?.roles_verify_manage === true),
     signOut: handleSignOut,
     refreshSession: () => verifyAdminSession(),
   };
