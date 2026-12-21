@@ -360,56 +360,58 @@ export function SignupForm() {
         Join MOUAU Connect in seconds — fill in your details below.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-3.5" noValidate>
-        <div>
-          <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-slate-300">
-            Full Name
-          </label>
-          <input
-            id="signup-name"
-            name="fullName"
-            type="text"
-            autoComplete="name"
-            value={form.fullName}
-            onChange={handleNameChange}
-            placeholder="e.g. Chinedu Okafor"
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="signup-username" className="mb-1 block text-xs font-medium text-slate-300">
-            Username
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-              @
-            </span>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="signup-name" className="mb-1 block text-xs font-medium text-slate-300">
+              Full Name
+            </label>
             <input
-              id="signup-username"
-              name="username"
+              id="signup-name"
+              name="fullName"
               type="text"
-              autoComplete="username"
-              value={form.username}
-              onChange={handleUsernameChange}
-              onBlur={handleUsernameBlur}
-              placeholder="e.g. chinedu_okafor"
-              className={`${INPUT_CLASS} pl-7`}
+              autoComplete="name"
+              value={form.fullName}
+              onChange={handleNameChange}
+              placeholder="e.g. Chinedu Okafor"
+              className={INPUT_CLASS}
             />
           </div>
-          {usernameHint && (
-            <p
-              className={`mt-1 text-[11px] ${
-                usernameStatus === "available"
-                  ? "text-brand-400"
-                  : usernameStatus === "taken" || usernameStatus === "invalid"
-                  ? "text-rose-400"
-                  : "text-slate-400"
-              }`}
-            >
-              {usernameHint}
-            </p>
-          )}
+
+          <div>
+            <label htmlFor="signup-username" className="mb-1 block text-xs font-medium text-slate-300">
+              Username
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+                @
+              </span>
+              <input
+                id="signup-username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                value={form.username}
+                onChange={handleUsernameChange}
+                onBlur={handleUsernameBlur}
+                placeholder="e.g. chinedu_okafor"
+                className={`${INPUT_CLASS} pl-7`}
+              />
+            </div>
+            {usernameHint && (
+              <p
+                className={`mt-1 text-[11px] ${
+                  usernameStatus === "available"
+                    ? "text-brand-400"
+                    : usernameStatus === "taken" || usernameStatus === "invalid"
+                    ? "text-rose-400"
+                    : "text-slate-400"
+                }`}
+              >
+                {usernameHint}
+              </p>
+            )}
+          </div>
         </div>
 
         <div>
@@ -428,124 +430,129 @@ export function SignupForm() {
           />
         </div>
 
-        <div>
-          <label htmlFor="signup-password" className="mb-1 block text-xs font-medium text-slate-300">
-            Password <span className="text-slate-500">(min 6 characters)</span>
-          </label>
-          <div className="relative">
-            <input
-              id="signup-password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={form.password}
-              onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-              placeholder="Create a password"
-              className={`${INPUT_CLASS} pr-16`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="signup-password" className="mb-1 block text-xs font-medium text-slate-300">
+              Password <span className="text-slate-500">(min 6 chars)</span>
+            </label>
+            <div className="relative">
+              <input
+                id="signup-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+                placeholder="Create a password"
+                className={`${INPUT_CLASS} pr-16`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="signup-confirm-password" className="mb-1 block text-xs font-medium text-slate-300">
-            Confirm Password
-          </label>
-          <div className="relative">
-            <input
-              id="signup-confirm-password"
-              name="confirmPassword"
-              type={showConfirmPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={form.confirmPassword}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, confirmPassword: e.target.value }))
-              }
-              placeholder="Re-enter your password"
-              className={`${INPUT_CLASS} pr-16`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
-            >
-              {showConfirmPassword ? "Hide" : "Show"}
-            </button>
+          <div>
+            <label htmlFor="signup-confirm-password" className="mb-1 block text-xs font-medium text-slate-300">
+              Confirm Password
+            </label>
+            <div className="relative">
+              <input
+                id="signup-confirm-password"
+                name="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={form.confirmPassword}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, confirmPassword: e.target.value }))
+                }
+                placeholder="Re-enter password"
+                className={`${INPUT_CLASS} pr-16`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:text-white"
+              >
+                {showConfirmPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+            {form.confirmPassword && form.confirmPassword !== form.password && (
+              <p className="mt-1 text-[11px] text-rose-400">
+                Passwords do not match.
+              </p>
+            )}
           </div>
-          {form.confirmPassword && form.confirmPassword !== form.password && (
-            <p className="mt-1 text-[11px] text-rose-400">
-              Passwords do not match.
-            </p>
-          )}
         </div>
 
         {/* Required Student / Campus Details */}
-        <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5">
+        <div className="space-y-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
           <p className="text-xs font-semibold text-white">
             Student / Campus Details
           </p>
 
-          <div>
-            <label htmlFor="signup-student-status" className="mb-1 block text-xs text-slate-300">
-              I am a…
-            </label>
-            <select
-              id="signup-student-status"
-              required
-              value={form.studentStatus}
-              onChange={(e) => {
-                const nextStatus = e.target.value;
-                const showAcad = getStudentStatusMeta(nextStatus).showAcademicFields;
-                const defaultCollege = MOUAU_COLLEGES[0] || "COLPAS";
-                setForm((p) => ({
-                  ...p,
-                  studentStatus: nextStatus,
-                  faculty: showAcad ? p.faculty || defaultCollege : "",
-                  department: showAcad
-                    ? p.department || COLLEGES_MAP[p.faculty || defaultCollege]?.[0] || ""
-                    : "",
-                  level: showAcad ? p.level || ACADEMIC_LEVELS[0] : "",
-                }));
-              }}
-              className={INPUT_CLASS}
-            >
-              {STUDENT_STATUS_OPTIONS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-[11px] text-slate-400">
-              {studentMeta.description}
-            </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="signup-student-status" className="mb-1 block text-xs text-slate-300">
+                I am a…
+              </label>
+              <select
+                id="signup-student-status"
+                required
+                value={form.studentStatus}
+                onChange={(e) => {
+                  const nextStatus = e.target.value;
+                  const showAcad = getStudentStatusMeta(nextStatus).showAcademicFields;
+                  const defaultCollege = MOUAU_COLLEGES[0] || "COLPAS";
+                  setForm((p) => ({
+                    ...p,
+                    studentStatus: nextStatus,
+                    faculty: showAcad ? p.faculty || defaultCollege : "",
+                    department: showAcad
+                      ? p.department || COLLEGES_MAP[p.faculty || defaultCollege]?.[0] || ""
+                      : "",
+                    level: showAcad ? p.level || ACADEMIC_LEVELS[0] : "",
+                  }));
+                }}
+                className={INPUT_CLASS}
+              >
+                {STUDENT_STATUS_OPTIONS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="signup-location" className="mb-1 block text-xs text-slate-300">
+                Location
+              </label>
+              <select
+                id="signup-location"
+                required
+                value={form.location}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, location: e.target.value }))
+                }
+                className={INPUT_CLASS}
+              >
+                {USER_LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="signup-location" className="mb-1 block text-xs text-slate-300">
-              Location
-            </label>
-            <select
-              id="signup-location"
-              required
-              value={form.location}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, location: e.target.value }))
-              }
-              className={INPUT_CLASS}
-            >
-              {USER_LOCATIONS.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
-          </div>
+          <p className="text-[11px] leading-relaxed text-slate-400">
+            {studentMeta.description}
+          </p>
 
           {studentMeta.showAcademicFields && (
             <div className="space-y-3">
@@ -625,14 +632,16 @@ export function SignupForm() {
         </div>
 
         {/* Professional / Business Details */}
-        <div className="space-y-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-3.5">
-          <div>
-            <p className="text-xs font-semibold text-white">
-              Professional / Business Details
-            </p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-              Tell us what best describes you on MOUAU Connect. You can request additional roles later.
-            </p>
+        <div className="space-y-3.5 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-white">
+                Professional / Business Details
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                Tell us what best describes you on MOUAU Connect. You can request additional roles later.
+              </p>
+            </div>
           </div>
 
           <div>
@@ -676,20 +685,20 @@ export function SignupForm() {
                 className={`${INPUT_CLASS} mt-2`}
               />
             )}
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
               {roleMeta.description}
             </p>
           </div>
 
           {roleMeta.requiresApproval && (
-            <div className="rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-[11px] leading-relaxed text-brand-300">
-              Selected as <strong className="font-semibold text-white">{roleMeta.label}</strong>:
-              {" "}you will need to complete a short verification application in Account Settings and receive admin approval before publishing accommodation listings.
+            <div className="rounded-lg border border-brand-500/25 bg-brand-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-brand-300">
+              <strong className="font-semibold text-white">{roleMeta.label}:</strong>{" "}
+              Verification in Account Settings and admin approval are required before publishing accommodation listings.
             </div>
           )}
 
           {!roleMeta.requiresApproval && roleMeta.supportsApplication && (
-            <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-slate-300">
+            <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-300">
               You can verify your <strong className="text-white">{roleMeta.label}</strong> badge or request extra roles anytime from Account Settings.
             </div>
           )}
