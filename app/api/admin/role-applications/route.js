@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { ADMIN_ROLES, requireAdminRole } from "@/lib/server/adminAuth";
+
+export const dynamic = "force-dynamic";
 import { logAdminAction, notifyPlatformUser } from "@admin/server/auditAndAlerts";
 import {
   getProfessionalRoleMeta,

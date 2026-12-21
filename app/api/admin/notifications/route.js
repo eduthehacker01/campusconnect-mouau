@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ADMIN_ROLES, requireAdminRole } from "@/lib/server/adminAuth";
 
+export const dynamic = "force-dynamic";
+
 const ALL_ADMIN_ROLES = [
   ADMIN_ROLES.SUPER_ADMIN,
   ADMIN_ROLES.MODERATOR,

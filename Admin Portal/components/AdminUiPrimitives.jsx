@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAdminPortal } from "@admin/components/AdminAuthGate";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { AlertIcon } from "@/components/ui/Icons";
 
 const ADMIN_API_CACHE = new Map();
@@ -17,38 +18,90 @@ export function useAdminApi(url) {
   const [loading, setLoading] = useState(!cachedEntry);
   const [error, setError] = useState("");
 
+  const resolveFreshToken = useCallback(async () => {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { data: sessionRes } = (await supabase?.auth.getSession()) || {};
+      if (sessionRes?.session?.access_token) {
+        return sessionRes.session.access_token;
+      }
+    } catch {}
+    return accessToken || "";
+  }, [accessToken]);
+
   const reload = useCallback(
     async (overrideUrl = null, { silent = false } = {}) => {
-      if (!accessToken) return;
       const targetUrl = overrideUrl || url;
-      const hasCached = Boolean(targetUrl && ADMIN_API_CACHE.has(targetUrl));
+      if (!targetUrl) return;
+      const token = accessToken || (await resolveFreshToken());
+      if (!token) return;
+
+      const hasCached = Boolean(ADMIN_API_CACHE.has(targetUrl));
       if (!silent && !hasCached) setLoading(true);
       setError("");
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
-      try {
-        const res = await fetch(targetUrl, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-          ...(controller ? { signal: controller.signal } : {}),
-        });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (!hasCached) setError(json?.error || "Failed to load data.");
-        } else {
-          if (targetUrl) ADMIN_API_CACHE.set(targetUrl, json);
-          setData(json);
+
+      const attemptFetch = async (bearerToken) => {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
+        try {
+          const res = await fetch(targetUrl, {
+            headers: { Authorization: `Bearer ${bearerToken}` },
+            cache: "no-store",
+            ...(controller ? { signal: controller.signal } : {}),
+          });
+          const raw = await res.text();
+          let json = {};
+          try {
+            json = raw ? JSON.parse(raw) : {};
+          } catch {
+            json = {};
+          }
+          return { ok: res.ok, status: res.status, json };
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
-      } catch {
+      };
+
+      try {
+        let result;
+        try {
+          result = await attemptFetch(token);
+        } catch (firstErr) {
+          // One automatic retry after short pause for serverless cold starts or transient drops
+          await new Promise((r) => setTimeout(r, 600));
+          const latestToken = (await resolveFreshToken()) || token;
+          result = await attemptFetch(latestToken);
+        }
+
+        // If cached token just expired on client, refresh token once and retry
+        if (!result.ok && result.status === 401) {
+          const refreshed = await resolveFreshToken();
+          if (refreshed && refreshed !== token) {
+            result = await attemptFetch(refreshed);
+          }
+        }
+
+        if (!result.ok) {
+          if (!hasCached) {
+            setError(result.json?.error || `Server error (${result.status}). Tap Retry.`);
+          }
+        } else {
+          ADMIN_API_CACHE.set(targetUrl, result.json);
+          setData(result.json);
+        }
+      } catch (err) {
         if (!hasCached) {
-          setError("Network error while communicating with Admin Portal server.");
+          setError(
+            err?.name === "AbortError"
+              ? "Admin Portal server took too long to respond. Tap Retry."
+              : "Unable to reach Admin Portal server. Tap Retry."
+          );
         }
       } finally {
-        if (timeoutId) clearTimeout(timeoutId);
         setLoading(false);
       }
     },
-    [accessToken, url]
+    [accessToken, resolveFreshToken, url]
   );
 
   useEffect(() => {
@@ -64,21 +117,26 @@ export function useAdminApi(url) {
 
   const mutate = useCallback(
     async (endpoint, { method = "PATCH", body = {} } = {}) => {
-      const res = await fetch(endpoint, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify(body),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return { ok: false, error: json?.error || "Action failed.", data: json };
+      const token = (await resolveFreshToken()) || accessToken;
+      try {
+        const res = await fetch(endpoint, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(body),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, error: json?.error || "Action failed.", data: json };
+        }
+        return { ok: true, error: null, data: json };
+      } catch {
+        return { ok: false, error: "Could not reach Admin Portal server.", data: {} };
       }
-      return { ok: true, error: null, data: json };
     },
-    [accessToken]
+    [accessToken, resolveFreshToken]
   );
 
   return { data, loading, error, reload, mutate, setData };
