@@ -7,6 +7,7 @@ import { AiLivenessModal } from "@/components/account/AiLivenessModal";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { Badge } from "@/components/ui/Badge";
 import { INPUT_CLASS } from "@/lib/utils/format";
+import { getProfessionalRoleMeta } from "@/lib/constants/accountCategories";
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -539,7 +540,13 @@ export function CommunityVerificationPanel({
               Recent Verification Requests
             </p>
             <ul className="mt-2 space-y-2">
-              {verifRequests.map((req) => (
+              {verifRequests.map((req) => {
+                const rawDocType = String(req.id_document_type || "");
+                const isRoleDoc = rawDocType.startsWith("ROLE_APP:");
+                const roleLabel = isRoleDoc
+                  ? getProfessionalRoleMeta(rawDocType.slice("ROLE_APP:".length)).label
+                  : "";
+                return (
                 <li
                   key={req.id}
                   className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-white/[0.06] bg-forest-950/60 px-3.5 py-2.5 text-xs"
@@ -550,7 +557,11 @@ export function CommunityVerificationPanel({
                       {req.applicant_type
                         ? ` · ${req.applicant_type === "student" ? "Student" : "Non-Student"}`
                         : ""}
-                      {req.id_document_type ? ` (${req.id_document_type})` : ""}
+                      {isRoleDoc
+                        ? ` Role, ${roleLabel}`
+                        : req.id_document_type
+                        ? ` (${req.id_document_type})`
+                        : ""}
                     </p>
                     <p className="text-[11px] text-slate-400">
                       Submitted{" "}
@@ -575,7 +586,8 @@ export function CommunityVerificationPanel({
                     </Badge>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         )}
