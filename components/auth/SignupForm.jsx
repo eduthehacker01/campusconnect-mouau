@@ -15,6 +15,7 @@ import {
   getProfessionalRoleMeta,
   mapSignupLegacyCategory,
   buildAcademicPayload,
+  resolveSubmittedProfessionalRole,
 } from "@/lib/constants/accountCategories";
 import {
   sanitizeNextUrl,
@@ -51,6 +52,7 @@ export function SignupForm() {
     confirmPassword: "",
     studentStatus: "MOUAU Student",
     professionalRole: "General User",
+    customProfessionalRole: "",
     location: USER_LOCATIONS[0],
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
     department: COLLEGES_MAP[MOUAU_COLLEGES[0] || "COLPAS"]?.[0] || "",
@@ -171,6 +173,14 @@ export function SignupForm() {
     if (!form.professionalRole) {
       return setError("Select your Professional / Business role.");
     }
+    if (
+      form.professionalRole === "Other" &&
+      form.customProfessionalRole.trim().length < 2
+    ) {
+      return setError(
+        "Please type your professional / business role (at least 2 characters)."
+      );
+    }
     if (!form.location) {
       return setError("Select your location.");
     }
@@ -204,9 +214,13 @@ export function SignupForm() {
       department: form.department,
       level: studentMeta.showLevelField ? form.level : null,
     });
+    const submittedProfessionalRole = resolveSubmittedProfessionalRole(
+      form.professionalRole,
+      form.customProfessionalRole
+    );
     const legacyCategory = mapSignupLegacyCategory(
       form.studentStatus,
-      form.professionalRole
+      submittedProfessionalRole
     );
 
     const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
@@ -218,7 +232,7 @@ export function SignupForm() {
           full_name: fullName,
           username: usernameCheck.value,
           student_status: form.studentStatus,
-          professional_role: form.professionalRole,
+          professional_role: submittedProfessionalRole,
           account_category: legacyCategory,
           role: legacyCategory,
           campus_location: form.location,
@@ -256,7 +270,7 @@ export function SignupForm() {
           email,
           username: usernameCheck.value,
           student_status: form.studentStatus,
-          professional_role: form.professionalRole,
+          professional_role: submittedProfessionalRole,
           role: legacyCategory,
           account_category: legacyCategory,
           campus_location: form.location,
@@ -269,7 +283,7 @@ export function SignupForm() {
       await logAccountActivity(
         createdUser.id,
         "account_created",
-        `Registered as ${form.studentStatus} (${form.professionalRole})`
+        `Registered as ${form.studentStatus} (${submittedProfessionalRole})`
       );
       await refreshProfile();
       setLoading(false);
@@ -627,7 +641,12 @@ export function SignupForm() {
               required
               value={form.professionalRole}
               onChange={(e) =>
-                setForm((p) => ({ ...p, professionalRole: e.target.value }))
+                setForm((p) => ({
+                  ...p,
+                  professionalRole: e.target.value,
+                  customProfessionalRole:
+                    e.target.value === "Other" ? p.customProfessionalRole : "",
+                }))
               }
               className={INPUT_CLASS}
             >
@@ -637,6 +656,23 @@ export function SignupForm() {
                 </option>
               ))}
             </select>
+            {form.professionalRole === "Other" && (
+              <input
+                id="signup-custom-professional-role"
+                type="text"
+                maxLength={80}
+                required
+                value={form.customProfessionalRole}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    customProfessionalRole: e.target.value,
+                  }))
+                }
+                placeholder="Type your profession or business (e.g. Photographer, Tailor, Fashion Vendor) *"
+                className={`${INPUT_CLASS} mt-2`}
+              />
+            )}
             <p className="mt-1 text-[11px] text-slate-400">
               {roleMeta.description}
             </p>

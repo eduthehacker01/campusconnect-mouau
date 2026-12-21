@@ -13,6 +13,7 @@ import {
   getStudentStatusMeta,
   resolveProfessionalRole,
   resolveStudentStatus,
+  splitProfessionalRole,
 } from "@/lib/constants/accountCategories";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import { INPUT_CLASS } from "@/lib/utils/format";
@@ -53,6 +54,7 @@ export function RoleApplicationsPanel() {
   const [metaForm, setMetaForm] = useState({
     student_status: "MOUAU Student",
     professional_role: "General User",
+    custom_professional_role: "",
     campus_location: USER_LOCATIONS[0],
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
     department: COLLEGES_MAP[MOUAU_COLLEGES[0] || "COLPAS"]?.[0] || "",
@@ -102,6 +104,7 @@ export function RoleApplicationsPanel() {
     if (!effectiveProfile) return;
     const resolvedStatus = resolveStudentStatus(effectiveProfile);
     const resolvedRole = resolveProfessionalRole(effectiveProfile);
+    const splitRole = splitProfessionalRole(resolvedRole);
     const collegeVal =
       effectiveProfile.faculty ||
       effectiveProfile.college ||
@@ -110,7 +113,8 @@ export function RoleApplicationsPanel() {
 
     setMetaForm({
       student_status: resolvedStatus,
-      professional_role: resolvedRole,
+      professional_role: splitRole.selected,
+      custom_professional_role: splitRole.custom,
       campus_location: effectiveProfile.campus_location || USER_LOCATIONS[0],
       faculty: collegeVal,
       department:
@@ -164,6 +168,14 @@ export function RoleApplicationsPanel() {
     e.preventDefault();
     if (!session?.access_token) return;
     setMetaError("");
+    if (
+      metaForm.professional_role === "Other" &&
+      metaForm.custom_professional_role.trim().length < 2
+    ) {
+      return setMetaError(
+        "Please enter your professional / business role (at least 2 characters)."
+      );
+    }
     setSavingMeta(true);
 
     try {
@@ -176,6 +188,7 @@ export function RoleApplicationsPanel() {
         body: JSON.stringify({
           student_status: metaForm.student_status,
           professional_role: metaForm.professional_role,
+          custom_professional_role: metaForm.custom_professional_role,
           campus_location: metaForm.campus_location,
           college: studentMeta.showAcademicFields ? metaForm.faculty : null,
           faculty: studentMeta.showAcademicFields ? metaForm.faculty : null,
@@ -380,7 +393,12 @@ export function RoleApplicationsPanel() {
               <select
                 value={metaForm.professional_role}
                 onChange={(e) =>
-                  setMetaForm((p) => ({ ...p, professional_role: e.target.value }))
+                  setMetaForm((p) => ({
+                    ...p,
+                    professional_role: e.target.value,
+                    custom_professional_role:
+                      e.target.value === "Other" ? p.custom_professional_role : "",
+                  }))
                 }
                 className={INPUT_CLASS}
               >
@@ -390,6 +408,21 @@ export function RoleApplicationsPanel() {
                   </option>
                 ))}
               </select>
+              {metaForm.professional_role === "Other" && (
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={metaForm.custom_professional_role}
+                  onChange={(e) =>
+                    setMetaForm((p) => ({
+                      ...p,
+                      custom_professional_role: e.target.value,
+                    }))
+                  }
+                  placeholder="Type your profession or business *"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
             </div>
           </div>
 

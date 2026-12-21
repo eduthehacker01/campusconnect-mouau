@@ -8,6 +8,7 @@ import {
   mapSignupLegacyCategory,
   resolveProfessionalRole,
   resolveStudentStatus,
+  resolveSubmittedProfessionalRole,
 } from "@/lib/constants/accountCategories";
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -404,7 +405,15 @@ export async function PATCH(request) {
 
   const studentStatus =
     body?.student_status === "Non-Student" ? "Non-Student" : "MOUAU Student";
-  const roleMeta = getProfessionalRoleMeta(body?.professional_role || "General User");
+  const rawRole = String(body?.professional_role || "General User").trim();
+  const customRole = String(body?.custom_professional_role || "").trim();
+  if (rawRole === "Other" && customRole.length < 2) {
+    return NextResponse.json(
+      { error: "Please enter your professional / business role (at least 2 characters)." },
+      { status: 400 }
+    );
+  }
+  const submittedRole = resolveSubmittedProfessionalRole(rawRole, customRole);
   const campusLocation = String(body?.campus_location || "").trim() || "MOUAU, Umudike";
   const academic = buildAcademicPayload(studentStatus, {
     college: body?.college || body?.faculty,
@@ -422,7 +431,7 @@ export async function PATCH(request) {
     }
   }
 
-  const legacyCategory = mapSignupLegacyCategory(studentStatus, roleMeta.value);
+  const legacyCategory = mapSignupLegacyCategory(studentStatus, submittedRole);
 
   // Explicitly ONLY update safe non-privileged classification fields.
   // approved_roles and role_statuses are NEVER mutable from user PATCH calls.
@@ -430,7 +439,7 @@ export async function PATCH(request) {
     .from("profiles")
     .update({
       student_status: studentStatus,
-      professional_role: roleMeta.value,
+      professional_role: submittedRole,
       account_category: legacyCategory,
       role: legacyCategory,
       campus_location: campusLocation,

@@ -14,6 +14,8 @@ import {
   resolveProfessionalRole,
   mapSignupLegacyCategory,
   buildAcademicPayload,
+  splitProfessionalRole,
+  resolveSubmittedProfessionalRole,
 } from "@/lib/constants/accountCategories";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import { normalizeUsername, validateUsername } from "@/lib/utils/auth";
@@ -87,6 +89,7 @@ export default function DashboardProfilePage() {
     username: "",
     student_status: "MOUAU Student",
     professional_role: "General User",
+    custom_professional_role: "",
     campus_location: USER_LOCATIONS[0],
     bio: "",
     faculty: MOUAU_COLLEGES[0] || "COLPAS",
@@ -106,6 +109,7 @@ export default function DashboardProfilePage() {
     if (!profile && !user) return;
     const studentStatus = resolveStudentStatus(profile || user?.user_metadata);
     const professionalRole = resolveProfessionalRole(profile || user?.user_metadata);
+    const splitRole = splitProfessionalRole(professionalRole);
     const fac =
       profile?.faculty ||
       profile?.college ||
@@ -115,7 +119,8 @@ export default function DashboardProfilePage() {
       full_name: profile?.full_name || user?.user_metadata?.full_name || "",
       username: profile?.username || user?.user_metadata?.username || "",
       student_status: studentStatus,
-      professional_role: professionalRole,
+      professional_role: splitRole.selected,
+      custom_professional_role: splitRole.custom,
       campus_location: profile?.campus_location || USER_LOCATIONS[0],
       bio: profile?.bio || "",
       faculty: MOUAU_COLLEGES.includes(fac) ? fac : MOUAU_COLLEGES[0],
@@ -153,6 +158,15 @@ export default function DashboardProfilePage() {
       else setUploadingCover(false);
       setError(upErr || "Could not upload image.");
       return;
+    }
+
+    if (
+      form.professional_role === "Other" &&
+      form.custom_professional_role.trim().length < 2
+    ) {
+      return setError(
+        "Please enter your professional / business role (at least 2 characters)."
+      );
     }
 
     const supabase = getSupabaseBrowserClient();
@@ -216,6 +230,15 @@ export default function DashboardProfilePage() {
       return setError(usernameCheck.error);
     }
 
+    if (
+      form.professional_role === "Other" &&
+      form.custom_professional_role.trim().length < 2
+    ) {
+      return setError(
+        "Please enter your professional / business role (at least 2 characters)."
+      );
+    }
+
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return setError("Database service is not configured.");
 
@@ -235,9 +258,13 @@ export default function DashboardProfilePage() {
       department: form.department,
       level: studentMeta.showLevelField ? form.level : null,
     });
+    const submittedRole = resolveSubmittedProfessionalRole(
+      form.professional_role,
+      form.custom_professional_role
+    );
     const legacyCategory = mapSignupLegacyCategory(
       form.student_status,
-      form.professional_role
+      submittedRole
     );
 
     const { error: saveErr } = await supabase.from("profiles").upsert(
@@ -247,7 +274,7 @@ export default function DashboardProfilePage() {
         email: user.email,
         username: usernameCheck.value,
         student_status: form.student_status,
-        professional_role: form.professional_role,
+        professional_role: submittedRole,
         role: legacyCategory,
         account_category: legacyCategory,
         campus_location: form.campus_location,
@@ -452,6 +479,8 @@ export default function DashboardProfilePage() {
                 setForm((prev) => ({
                   ...prev,
                   professional_role: e.target.value,
+                  custom_professional_role:
+                    e.target.value === "Other" ? prev.custom_professional_role : "",
                 }))
               }
               className={INPUT_CLASS}
@@ -462,6 +491,21 @@ export default function DashboardProfilePage() {
                 </option>
               ))}
             </select>
+            {form.professional_role === "Other" && (
+              <input
+                type="text"
+                maxLength={80}
+                value={form.custom_professional_role}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    custom_professional_role: e.target.value,
+                  }))
+                }
+                placeholder="Type your profession or business *"
+                className={`${INPUT_CLASS} mt-2`}
+              />
+            )}
             <p className="mt-1 text-[10px] text-slate-400">
               Need publishing verification?{" "}
               <Link href="/dashboard/account#roles" className="text-brand-400 hover:underline">
