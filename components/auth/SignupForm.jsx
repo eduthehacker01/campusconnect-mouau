@@ -315,8 +315,11 @@ export function SignupForm() {
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-slate-300">
             We sent a verification link to{" "}
-            <strong className="text-white">{cleanEmail}</strong>.
-            Open your inbox (or Spam folder) and tap the link to verify your account.
+            <strong className="text-white">{cleanEmail}</strong>.{" "}
+            <strong className="font-bold text-white">
+              Open your inbox or your Spam folder
+            </strong>{" "}
+            and tap the link to verify your account.
           </p>
         </div>
         {error && (
