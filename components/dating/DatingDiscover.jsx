@@ -17,8 +17,10 @@ import {
   fetchWhoLikedMe,
   fetchWhoViewedMe,
   likeDatingProfile,
+  recordDatingPass,
   recordDatingView,
   unlikeDatingProfile,
+  unpassDatingProfile,
   updateDatingInterestedIn,
 } from "@/lib/data/datingClient";
 import dynamic from "next/dynamic";
@@ -87,15 +89,23 @@ export function DatingDiscover({
   const [inspecting, setInspecting] = useState(null);
   const [cardMediaIdx, setCardMediaIdx] = useState(0);
 
-  // Swipe gesture state
+  // Swipe gesture & smooth exit animation state
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [exitDir, setExitDir] = useState(null); // null | "left" | "right"
+  const exitTimerRef = useRef(null);
   const startXRef = useRef(0);
   const startTimeRef = useRef(0);
   const dragXRef = useRef(0);
   const pointerIdRef = useRef(null);
   const movedRef = useRef(false);
   const swipeCounterRef = useRef({ likes: 0, rejects: 0 });
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!userId || typeof window === "undefined") return;
@@ -240,6 +250,7 @@ export function DatingDiscover({
   const removeProfile = (targetId, saveToSkipped = false) => {
     setDragX(0);
     setDragging(false);
+    setExitDir(null);
     setAllProfiles((prev) => {
       if (saveToSkipped) {
         const skipped = prev.find((p) => p.user_id === targetId);
@@ -249,8 +260,20 @@ export function DatingDiscover({
     });
   };
 
+  const animateAndCommit = (direction, onComplete) => {
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    setDragging(false);
+    setExitDir(direction);
+    setDragX(direction === "right" ? 440 : -440);
+    dragXRef.current = 0;
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      onComplete?.();
+    }, 220);
+  };
+
   const likeTarget = async (target) => {
-    if (!target || likingIdsRef.current.has(target.user_id)) return;
+    if (!target || exitDir || likingIdsRef.current.has(target.user_id)) return;
     if (!isPremium && likesLeftRef.current <= 0) {
       dragXRef.current = 0;
       setDragX(0);
@@ -264,52 +287,65 @@ export function DatingDiscover({
       likesLeftRef.current = Math.max(0, likesLeftRef.current - 1);
     }
 
-    removeProfile(target.user_id);
-    onLikeSent?.();
-    showToast(`You liked ${target.display_name} ❤️`);
-    recordSwipeTrigger("like");
+    const commitLike = async () => {
+      removeProfile(target.user_id);
+      onLikeSent?.();
+      showToast(`You liked ${target.display_name} ❤️`);
+      recordSwipeTrigger("like");
 
-    const { matched, limitReached, error } = await likeDatingProfile(
-      userId,
-      target.user_id
-    );
-    likingIdsRef.current.delete(target.user_id);
-
-    if (limitReached) {
-      setAllProfiles((prev) =>
-        prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
+      const { matched, limitReached, error } = await likeDatingProfile(
+        userId,
+        target.user_id
       );
-      onOpenUpgrade?.("You've used your 5 free likes for today.");
-      return;
-    }
-    if (error) {
-      setAllProfiles((prev) =>
-        prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
-      );
-      showToast(error);
-      return;
-    }
+      likingIdsRef.current.delete(target.user_id);
 
-    if (matched) {
-      onMatch?.({
-        user_id: target.user_id,
-        display_name: target.display_name,
-        age: target.age,
-        photo_url: target.photo_url,
-      });
+      if (limitReached) {
+        setAllProfiles((prev) =>
+          prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
+        );
+        onOpenUpgrade?.("You've used your 5 free likes for today.");
+        return;
+      }
+      if (error) {
+        setAllProfiles((prev) =>
+          prev.some((p) => p.user_id === target.user_id) ? prev : [target, ...prev]
+        );
+        showToast(error);
+        return;
+      }
+
+      if (matched) {
+        onMatch?.({
+          user_id: target.user_id,
+          display_name: target.display_name,
+          age: target.age,
+          photo_url: target.photo_url,
+        });
+      }
+    };
+
+    if (current?.user_id === target.user_id) {
+      animateAndCommit("right", commitLike);
+    } else {
+      commitLike();
     }
   };
 
   const handleSkip = () => {
-    if (!current || busy) return;
-    removeProfile(current.user_id, true);
-    recordSwipeTrigger("reject");
+    if (!current || busy || exitDir) return;
+    const targetId = current.user_id;
+    animateAndCommit("left", () => {
+      recordDatingPass(userId, targetId);
+      removeProfile(targetId, true);
+      recordSwipeTrigger("reject");
+    });
   };
 
   const handleRewind = () => {
-    if (skippedHistory.length === 0 || busy) return;
+    if (skippedHistory.length === 0 || busy || exitDir) return;
     const [lastSkipped, ...rest] = skippedHistory;
     setSkippedHistory(rest);
+    unpassDatingProfile(userId, lastSkipped.user_id);
     recordSwipeTrigger("rewind");
     setAllProfiles((prev) => [
       lastSkipped,
@@ -330,7 +366,7 @@ export function DatingDiscover({
 
   /* Pointer swipe handlers (works on phone touch & laptop mouse!) */
   const onPointerDown = (e) => {
-    if (busy) return;
+    if (busy || exitDir) return;
     startXRef.current = e.clientX;
     startTimeRef.current = Date.now();
     dragXRef.current = 0;
@@ -564,18 +600,9 @@ export function DatingDiscover({
             No more profiles{areaFilter !== "All Areas" ? ` in ${areaFilter}` : ""}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Try adjusting your filters, reviewing skipped profiles, or checking back soon.
+            Profiles you liked stay in your Likes tab, and rejected profiles won&apos;t return here. Check back soon or explore the Map.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {skippedHistory.length > 0 && (
-              <button
-                type="button"
-                onClick={handleReviewAllSkipped}
-                className="btn-love px-4 py-2 text-xs"
-              >
-                Review {skippedHistory.length} skipped
-              </button>
-            )}
             {activeFilterCount > 0 && (
               <button
                 type="button"
@@ -624,8 +651,8 @@ export function DatingDiscover({
     );
   }
 
-  const likeOpacity = Math.min(1, Math.max(0, (dragX - 25) / 70));
-  const skipOpacity = Math.min(1, Math.max(0, (-dragX - 25) / 70));
+  const likeOpacity = exitDir === "right" ? 1 : Math.min(1, Math.max(0, (dragX - 25) / 70));
+  const skipOpacity = exitDir === "left" ? 1 : Math.min(1, Math.max(0, (-dragX - 25) / 70));
   const media = getDatingMedia(current);
   const safeMediaIdx = media.length > 0 ? Math.min(cardMediaIdx, media.length - 1) : 0;
   const activeMedia = media[safeMediaIdx] || null;
@@ -633,17 +660,21 @@ export function DatingDiscover({
   const compatibility = getCompatibilitySummary(me, current);
 
   return (
-    <div>
+    <div className="overflow-hidden">
       {controlsBar}
       <div className="mx-auto max-w-sm">
         <div
+          key={current.user_id}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           style={{
-            transform: `translateX(${dragX}px) rotate(${dragX * 0.04}deg)`,
-            transition: dragging ? "none" : "transform 0.25s ease-out",
+            transform: `translateX(${dragX}px) rotate(${dragX * 0.035}deg)`,
+            opacity: exitDir ? 0 : 1,
+            transition: dragging
+              ? "none"
+              : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out",
             touchAction: "pan-y",
           }}
           className="surface-panel relative flex h-[calc(100dvh-9.6rem)] cursor-grab flex-col overflow-hidden active:cursor-grabbing sm:h-auto"
@@ -889,17 +920,17 @@ export function DatingDiscover({
               <button
                 type="button"
                 onClick={handleSkip}
-                disabled={busy}
+                disabled={busy || Boolean(exitDir)}
                 aria-label="Skip this profile"
                 title="Pass"
-                className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95"
+                className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-slate-200 shadow-lg transition hover:border-slate-300 hover:bg-white/[0.12] active:scale-95 disabled:opacity-50"
               >
                 <CloseIcon className="h-5 w-5" />
               </button>
               <button
                 type="button"
                 onClick={() => likeTarget(current)}
-                disabled={busy}
+                disabled={busy || Boolean(exitDir)}
                 aria-label="Like this profile"
                 title="Like"
                 className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xl shadow-rose-950/60 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
