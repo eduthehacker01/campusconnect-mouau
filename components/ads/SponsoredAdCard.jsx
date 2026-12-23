@@ -12,6 +12,7 @@ import {
   sanitizeDestinationUrl,
 } from "@/lib/constants/advertising";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
+import { AdMediaSlideshow } from "@/components/ads/AdMediaSlideshow";
 import { ArrowRightIcon, MapPinIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
 function resolveAdHref(ad) {
@@ -77,29 +78,26 @@ export function SponsoredAdCard({ ad, placement = "homepage", preview = false })
       className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-gold-500/25 bg-forest-900/95 shadow-sm transition hover:border-gold-400/45"
     >
       <div>
-        <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/[0.06] bg-forest-950">
-          {ad.image_url ? (
-            <img
-              src={ad.image_url}
-              alt={ad.title}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
-          ) : (
+        <AdMediaSlideshow
+          ad={ad}
+          containerClassName="relative aspect-[16/9] w-full overflow-hidden border-b border-white/[0.06] bg-forest-950"
+          mediaClassName="h-full w-full object-cover"
+          autoAdvanceMs={4000}
+          emptyFallback={
             <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
               Advert Creative Preview
             </div>
-          )}
-          <span className="absolute left-3 top-3 inline-flex items-center rounded-md border border-gold-500/40 bg-forest-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm">
+          }
+        >
+          <span className="absolute left-3 top-3 z-20 inline-flex items-center rounded-md border border-gold-500/40 bg-forest-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur-sm">
             Sponsored
           </span>
           {ad.category && (
-            <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-forest-950/85 px-2 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
+            <span className="absolute right-3 top-3 z-20 rounded-md border border-white/15 bg-forest-950/85 px-2 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-sm">
               {ad.category}
             </span>
           )}
-        </div>
+        </AdMediaSlideshow>
 
         <div className="p-4 sm:p-5">
           <div className="flex items-center gap-2.5">

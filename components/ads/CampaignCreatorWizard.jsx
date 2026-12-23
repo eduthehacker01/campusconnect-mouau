@@ -9,14 +9,18 @@ import {
   AD_FORMATS,
   AD_GUIDELINES,
   AD_PLACEMENTS,
+  MAX_AD_TOTAL_MEDIA,
+  MAX_AD_VIDEO_SECONDS,
   calculateCampaignCostNgn,
   getAdDailyRateNgn,
+  isAdVideoUrl,
   sanitizeDestinationUrl,
 } from "@/lib/constants/advertising";
 import {
   saveAdCampaign,
   startAdCampaignCheckout,
   uploadAdCreative,
+  uploadAdVideo,
 } from "@/lib/data/adsClient";
 import { SponsoredAdCard } from "@/components/ads/SponsoredAdCard";
 import { INPUT_CLASS, formatNaira } from "@/lib/utils/format";
@@ -78,6 +82,14 @@ export function CampaignCreatorWizard({
       : []
   );
   const [uploadingField, setUploadingField] = useState("");
+
+  const combinedMediaUrls = Array.from(
+    new Set([imageUrl, ...supportingImages].filter(Boolean))
+  );
+  const videoUrls = combinedMediaUrls.filter(isAdVideoUrl);
+  const photoUrls = combinedMediaUrls.filter((u) => !isAdVideoUrl(u));
+  const totalMediaCount = combinedMediaUrls.length;
+  const maxPhotosAllowed = videoUrls.length > 0 ? 2 : MAX_AD_TOTAL_MEDIA;
 
   const [format, setFormat] = useState("standard");
   const [placements, setPlacements] = useState(() => {
@@ -150,8 +162,30 @@ export function CampaignCreatorWizard({
   const handleUpload = async (file, kind) => {
     if (!file) return;
     setError("");
+
+    if (kind === "supporting") {
+      if (totalMediaCount >= MAX_AD_TOTAL_MEDIA) {
+        return setError("Maximum of 3 media items (3 photos, or 2 photos + 1 video) reached.");
+      }
+      if (photoUrls.length >= maxPhotosAllowed) {
+        return setError("With a video attached, you can upload at most 2 photos.");
+      }
+    }
+
+    if (kind === "video") {
+      if (videoUrls.length >= 1) {
+        return setError("You can attach at most 1 video per advert.");
+      }
+      if (photoUrls.length >= MAX_AD_TOTAL_MEDIA) {
+        return setError("Remove 1 photo first to attach a video (max 2 photos + 1 video).");
+      }
+    }
+
     setUploadingField(kind);
-    const { url, error: upErr } = await uploadAdCreative(user?.id, file, kind);
+    const { url, error: upErr } =
+      kind === "video"
+        ? await uploadAdVideo(user?.id, file)
+        : await uploadAdCreative(user?.id, file, kind);
     setUploadingField("");
     if (upErr || !url) {
       setError(upErr || "Upload failed.");
@@ -159,8 +193,8 @@ export function CampaignCreatorWizard({
     }
     if (kind === "main") setImageUrl(url);
     else if (kind === "logo") setLogoUrl(url);
-    else if (kind === "supporting") {
-      setSupportingImages((prev) => [...prev, url].slice(0, 3));
+    else if (kind === "supporting" || kind === "video") {
+      setSupportingImages((prev) => [...prev, url].slice(0, MAX_AD_TOTAL_MEDIA));
     }
   };
 
@@ -574,48 +608,82 @@ export function CampaignCreatorWizard({
             )}
           </div>
 
-          {/* Supporting Images */}
+          {/* Additional Slideshow Photos & Short Video (up to 3 total) */}
           <div className="rounded-xl border border-white/[0.08] bg-forest-950/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold text-white">
-                  Supporting Images (Optional, up to 3)
+                  Slideshow Gallery &amp; Short Video ({totalMediaCount}/{MAX_AD_TOTAL_MEDIA} total)
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  Additional product shots, menu photos, or flyer angles for reviewer verification.
+                  Add up to 3 photos total, OR up to 2 photos + 1 short video (max {MAX_AD_VIDEO_SECONDS}s, 10MB). Plays as a slideshow on popups and ad cards.
                 </p>
               </div>
-              {supportingImages.length < 3 && (
-                <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
-                  <UploadIcon className="h-3.5 w-3.5" />
-                  <span>{uploadingField === "supporting" ? "Uploading…" : "Add Supporting Image"}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    disabled={Boolean(uploadingField)}
-                    onChange={(e) => handleUpload(e.target.files?.[0], "supporting")}
-                  />
-                </label>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {totalMediaCount < MAX_AD_TOTAL_MEDIA && photoUrls.length < maxPhotosAllowed && (
+                  <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
+                    <UploadIcon className="h-3.5 w-3.5" />
+                    <span>{uploadingField === "supporting" ? "Uploading…" : "Add Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={Boolean(uploadingField)}
+                      onChange={(e) => {
+                        handleUpload(e.target.files?.[0], "supporting");
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+                {videoUrls.length === 0 && photoUrls.length < MAX_AD_TOTAL_MEDIA && totalMediaCount < MAX_AD_TOTAL_MEDIA && (
+                  <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
+                    <UploadIcon className="h-3.5 w-3.5" />
+                    <span>{uploadingField === "video" ? "Uploading…" : "Add Short Video (≤20s)"}</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      className="hidden"
+                      disabled={Boolean(uploadingField)}
+                      onChange={(e) => {
+                        handleUpload(e.target.files?.[0], "video");
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
             {supportingImages.length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {supportingImages.map((url, idx) => (
-                  <div key={url} className="relative overflow-hidden rounded-lg border border-white/10">
-                    <img src={url} alt={`Supporting ${idx + 1}`} className="h-24 w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSupportingImages((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      aria-label="Remove supporting image"
-                      className="absolute right-1 top-1 rounded bg-black/75 p-1 text-white hover:bg-rose-600"
-                    >
-                      <CloseIcon className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
+                {supportingImages.map((url, idx) => {
+                  const isVid = isAdVideoUrl(url);
+                  return (
+                    <div key={url} className="relative overflow-hidden rounded-lg border border-white/10 bg-black">
+                      {isVid ? (
+                        <video
+                          src={url}
+                          muted
+                          playsInline
+                          controls
+                          className="h-24 w-full object-cover"
+                        />
+                      ) : (
+                        <img src={url} alt={`Slide ${idx + 2}`} className="h-24 w-full object-cover" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSupportingImages((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        aria-label="Remove media"
+                        className="absolute right-1 top-1 rounded bg-black/75 p-1 text-white hover:bg-rose-600"
+                      >
+                        <CloseIcon className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

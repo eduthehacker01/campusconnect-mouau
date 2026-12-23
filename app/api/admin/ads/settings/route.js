@@ -50,8 +50,8 @@ export async function PATCH(request) {
   if (!Number.isFinite(freqHours) || freqHours < 1 || freqHours > 168) {
     return NextResponse.json({ error: "Launch frequency cap must be between 1 and 168 hours." }, { status: 400 });
   }
-  if (!Number.isFinite(countdownSec) || countdownSec < 3 || countdownSec > 15) {
-    return NextResponse.json({ error: "Skip Ad countdown must be between 3 and 15 seconds." }, { status: 400 });
+  if (!Number.isFinite(countdownSec) || countdownSec < 3 || countdownSec > 25) {
+    return NextResponse.json({ error: "Skip Ad countdown must be between 3 and 25 seconds." }, { status: 400 });
   }
 
   const payload = {

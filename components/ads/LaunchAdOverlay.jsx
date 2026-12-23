@@ -17,6 +17,7 @@ import {
   sanitizeDestinationUrl,
 } from "@/lib/constants/advertising";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
+import { AdMediaSlideshow } from "@/components/ads/AdMediaSlideshow";
 import { ArrowRightIcon, CloseIcon, MapPinIcon, MessageSquareIcon } from "@/components/ui/Icons";
 
 const AD_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes between ads
@@ -290,7 +291,7 @@ export function LaunchAdOverlay() {
       });
 
       setAd(chosen);
-      setCountdown(settings.launch_countdown_seconds || 5);
+      setCountdown(settings.launch_countdown_seconds || 20);
       setOpen(true);
 
       await recordLaunchAdShown(userId, chosen.id);
@@ -416,16 +417,13 @@ export function LaunchAdOverlay() {
           </button>
         </div>
 
-        {/* Advert Creative */}
-        <div className="relative flex max-h-[44dvh] min-h-[200px] w-full items-center justify-center overflow-hidden bg-black">
-          {ad.image_url && (
-            <img
-              src={ad.image_url}
-              alt={ad.title}
-              className="max-h-[44dvh] w-full object-contain"
-            />
-          )}
-        </div>
+        {/* Advert Creative (Auto-advancing Slideshow / Short Video) */}
+        <AdMediaSlideshow
+          ad={ad}
+          containerClassName="relative flex max-h-[44dvh] min-h-[200px] w-full items-center justify-center overflow-hidden bg-black"
+          mediaClassName="max-h-[44dvh] w-full object-contain"
+          autoAdvanceMs={3500}
+        />
 
         {/* Advertiser Info & CTA */}
         <div className="space-y-3 p-4 sm:p-5">

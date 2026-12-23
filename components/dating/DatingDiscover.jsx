@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/Icons";
 
 const SWIPE_THRESHOLD = 55;
+const FREE_DATING_REWIND_LIMIT = 3;
+const REWIND_STORAGE_PREFIX = "cc_dating_rewind_used_";
 
 function Photo({ url, name, className }) {
   if (url) {
@@ -76,6 +78,7 @@ export function DatingDiscover({
 }) {
   const [allProfiles, setAllProfiles] = useState([]);
   const [skippedHistory, setSkippedHistory] = useState([]);
+  const [rewindsUsed, setRewindsUsed] = useState(0);
   const [areaFilter, setAreaFilter] = useState("All Areas");
   const [showFilters, setShowFilters] = useState(false);
   const [minAge, setMinAge] = useState(18);
@@ -117,6 +120,12 @@ export function DatingDiscover({
           likes: Math.max(0, Number(parsed?.likes || 0)),
           rejects: Math.max(0, Number(parsed?.rejects || 0)),
         };
+      }
+      const savedRewinds = Number(
+        window.localStorage.getItem(`${REWIND_STORAGE_PREFIX}${userId}`) || 0
+      );
+      if (Number.isFinite(savedRewinds) && savedRewinds > 0) {
+        setRewindsUsed(savedRewinds);
       }
     } catch {}
   }, [userId]);
@@ -341,8 +350,32 @@ export function DatingDiscover({
     });
   };
 
+  const freeRewindsLeft = isPremium
+    ? Infinity
+    : Math.max(0, FREE_DATING_REWIND_LIMIT - rewindsUsed);
+
   const handleRewind = () => {
     if (skippedHistory.length === 0 || busy || exitDir) return;
+    if (!isPremium && rewindsUsed >= FREE_DATING_REWIND_LIMIT) {
+      onOpenUpgrade?.(
+        `You have used all ${FREE_DATING_REWIND_LIMIT} free checks for rejected profiles. Upgrade to Premium for unlimited rewinds.`
+      );
+      return;
+    }
+
+    const nextUsed = rewindsUsed + 1;
+    if (!isPremium) {
+      setRewindsUsed(nextUsed);
+      if (userId && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            `${REWIND_STORAGE_PREFIX}${userId}`,
+            String(nextUsed)
+          );
+        } catch {}
+      }
+    }
+
     const [lastSkipped, ...rest] = skippedHistory;
     setSkippedHistory(rest);
     unpassDatingProfile(userId, lastSkipped.user_id);
@@ -351,7 +384,16 @@ export function DatingDiscover({
       lastSkipped,
       ...prev.filter((p) => p.user_id !== lastSkipped.user_id),
     ]);
-    showToast(`Brought back ${lastSkipped.display_name}`);
+    if (isPremium) {
+      showToast(`Brought back ${lastSkipped.display_name}`);
+    } else {
+      const leftAfter = Math.max(0, FREE_DATING_REWIND_LIMIT - nextUsed);
+      showToast(
+        leftAfter > 0
+          ? `Brought back ${lastSkipped.display_name} (${leftAfter} free check${leftAfter === 1 ? "" : "s"} left)`
+          : `Brought back ${lastSkipped.display_name} (0 free checks left)`
+      );
+    }
   };
 
   const handleReviewAllSkipped = () => {
@@ -898,10 +940,20 @@ export function DatingDiscover({
               <button
                 type="button"
                 onClick={handleRewind}
-                disabled={skippedHistory.length === 0 || busy}
-                aria-label="Rewind last skip"
-                title="Undo last pass"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-500/60 bg-amber-500/15 text-amber-300 shadow-sm transition hover:bg-amber-500/25 active:scale-95 disabled:cursor-not-allowed disabled:border-slate-300/60 disabled:bg-white/[0.06] disabled:text-slate-400 disabled:opacity-75"
+                disabled={skippedHistory.length === 0 || busy || Boolean(exitDir)}
+                aria-label="Check last rejected profile"
+                title={
+                  isPremium
+                    ? "Undo last pass"
+                    : freeRewindsLeft > 0
+                    ? `Check rejected profile (${freeRewindsLeft}/${FREE_DATING_REWIND_LIMIT} free left)`
+                    : "0 free checks left — Upgrade to Premium"
+                }
+                className={`relative flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition active:scale-95 disabled:cursor-not-allowed disabled:border-slate-300/60 disabled:bg-white/[0.06] disabled:text-slate-400 disabled:opacity-75 ${
+                  !isPremium && freeRewindsLeft <= 0 && skippedHistory.length > 0
+                    ? "border-rose-400/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                    : "border-amber-500/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                }`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -916,6 +968,11 @@ export function DatingDiscover({
                   <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                   <path d="M3 3v5h5" />
                 </svg>
+                {!isPremium && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold text-forest-950">
+                    {freeRewindsLeft}
+                  </span>
+                )}
               </button>
               <button
                 type="button"

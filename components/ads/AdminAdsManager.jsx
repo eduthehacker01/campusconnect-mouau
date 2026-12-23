@@ -359,7 +359,7 @@ export function AdminAdsManager({ inAdminPortal = false, canEditPricing = true }
             <input
               type="number"
               min={3}
-              max={15}
+              max={25}
               disabled={!canEditPricing}
               value={settings.launch_countdown_seconds}
               onChange={(e) =>
