@@ -8,6 +8,8 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { PwaInstallProvider } from "@/components/pwa/PwaInstallContext";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { LaunchAdOverlay } from "@/components/ads/LaunchAdOverlay";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -103,6 +105,8 @@ export default function RootLayout({ children }) {
                   <AuthPromptModal />
                   <PwaInstallPrompt />
                   <LaunchAdOverlay />
+                  <Analytics />
+                  <SpeedInsights />
                 </CallProvider>
               </PresenceProvider>
             </AuthGateProvider>
