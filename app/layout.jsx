@@ -23,6 +23,7 @@ export const viewport = {
   minimumScale: 1,
   maximumScale: 5,
   userScalable: true,
+  viewportFit: "cover",
   interactiveWidget: "resizes-content",
 };
 
