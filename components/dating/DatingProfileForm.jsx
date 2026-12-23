@@ -494,7 +494,8 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
         </div>
         <div>
           <label htmlFor="dt-dept" className="mb-1 block text-xs font-medium text-slate-300">
-            Department, Level, or Work
+            Department, Level, or Work{" "}
+            <span className="font-normal text-slate-400">(Optional)</span>
           </label>
           <input
             id="dt-dept"
@@ -502,8 +503,11 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
             onChange={(e) => set("department_or_job", e.target.value)}
             maxLength={80}
             className={INPUT_CLASS}
-            placeholder="e.g. Computer Science 300L / Designer"
+            placeholder="e.g. Computer Science 300L / Designer (optional)"
           />
+          <p className="mt-1 text-[11px] text-slate-400">
+            Leave blank if you prefer not to share this publicly.
+          </p>
         </div>
       </div>
 
