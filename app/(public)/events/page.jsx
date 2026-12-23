@@ -43,6 +43,9 @@ export default async function EventsPage({ searchParams }) {
   const to = typeof sp.to === "string" ? sp.to : "";
 
   const events = await getEvents({ q, category, location, when, price, from, to });
+  const upcomingEvents = events.filter((e) => !e.is_past && !e.is_cancelled);
+  const pastEvents = events.filter((e) => e.is_past && !e.is_cancelled);
+  const cancelledEvents = events.filter((e) => e.is_cancelled);
 
   return (
     <div className="space-y-6">
@@ -70,7 +73,11 @@ export default async function EventsPage({ searchParams }) {
       />
       <EventPeriodFilters />
 
-      <p className="text-xs text-slate-400">{events.length} {events.length === 1 ? "event" : "events"} found</p>
+      <p className="text-xs text-slate-400">
+        {upcomingEvents.length} upcoming · {pastEvents.length}{" "}
+        {pastEvents.length === 1 ? "past event" : "past events"}
+        {cancelledEvents.length > 0 ? ` · ${cancelledEvents.length} cancelled` : ""}
+      </p>
 
       {events.length === 0 ? (
         <EmptyState
@@ -80,13 +87,11 @@ export default async function EventsPage({ searchParams }) {
         />
       ) : (
         <div className="space-y-10">
-          {events.some((e) => !e.is_past && !e.is_cancelled) ? (
+          {upcomingEvents.length > 0 ? (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {events
-                .filter((e) => !e.is_past && !e.is_cancelled)
-                .map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
+              {upcomingEvents.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
             </div>
           ) : (
             <EmptyState
@@ -95,7 +100,7 @@ export default async function EventsPage({ searchParams }) {
             />
           )}
 
-          {events.some((e) => e.is_past && !e.is_cancelled) && (
+          {pastEvents.length > 0 && (
             <section className="space-y-4 border-t border-white/[0.08] pt-6">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
@@ -106,15 +111,13 @@ export default async function EventsPage({ searchParams }) {
                 </h2>
               </div>
               <div className="grid gap-5 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
-                {events
-                  .filter((e) => e.is_past && !e.is_cancelled)
-                  .map((event) => (
-                    <EventCard key={event.id} event={event} />
-                  ))}
+                {pastEvents.map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
               </div>
             </section>
           )}
-          {events.some((e) => e.is_cancelled) && (
+          {cancelledEvents.length > 0 && (
             <section className="space-y-4 border-t border-white/[0.08] pt-6">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-300">Cancelled</p>
