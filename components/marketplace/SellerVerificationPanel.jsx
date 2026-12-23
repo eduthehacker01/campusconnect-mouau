@@ -23,9 +23,10 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
   const { user, profile, refreshProfile, showToast } = useAuthGate();
 
   const phoneVerified = Boolean(profile?.phone_verified);
+  const hasSavedPhone = Boolean(profile?.phone_number?.trim());
   const sellerApproved = profile?.kyc_status === "approved";
 
-  // Phone OTP state
+  // Phone OTP / phone-save state
   const [phoneInput, setPhoneInput] = useState(profile?.phone_number || "");
   const [otpSentTo, setOtpSentTo] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -33,6 +34,8 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const [providerMissing, setProviderMissing] = useState(false);
+  const [smsConfigured, setSmsConfigured] = useState(null);
+  const [editingPhone, setEditingPhone] = useState(false);
 
   // Seller verification request state (distinct from phone OTP)
   const [requests, setRequests] = useState([]);
@@ -53,8 +56,28 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
   }, [profile?.phone_number, profile?.campus_location]);
 
   useEffect(() => {
-    onPhoneVerifiedChange?.(phoneVerified);
-  }, [phoneVerified, onPhoneVerifiedChange]);
+    onPhoneVerifiedChange?.(phoneVerified || (smsConfigured === false && hasSavedPhone));
+  }, [phoneVerified, smsConfigured, hasSavedPhone, onPhoneVerifiedChange]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id || phoneVerified) return;
+    getAuthHeader().then(async (headers) => {
+      if (!headers || !active) return;
+      try {
+        const res = await fetch("/api/verification/phone/send", { headers });
+        const json = await res.json().catch(() => ({}));
+        if (active && res.ok) {
+          setSmsConfigured(Boolean(json.smsConfigured));
+        }
+      } catch {
+        // Ignore silent status check errors.
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, phoneVerified]);
 
   useEffect(() => {
     let mounted = true;
@@ -84,6 +107,24 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
 
     setSendingOtp(true);
     try {
+      // If SMS provider is not configured, save the seller phone number directly without OTP.
+      if (smsConfigured === false) {
+        const res = await fetch("/api/verification/phone/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ phoneNumber: phoneInput }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setPhoneError(json.error || "Could not save phone number.");
+          return;
+        }
+        await refreshProfile?.();
+        setEditingPhone(false);
+        showToast("Phone number saved! You can now publish Marketplace listings.");
+        return;
+      }
+
       const res = await fetch("/api/verification/phone/send", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
@@ -91,14 +132,31 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (json.providerMissing) setProviderMissing(true);
+        if (json.providerMissing) {
+          setSmsConfigured(false);
+          // Automatically fall back to saving the phone number so the user isn't blocked.
+          const saveRes = await fetch("/api/verification/phone/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...headers },
+            body: JSON.stringify({ phoneNumber: phoneInput }),
+          });
+          const saveJson = await saveRes.json().catch(() => ({}));
+          if (saveRes.ok) {
+            await refreshProfile?.();
+            setEditingPhone(false);
+            showToast("Phone number saved! You can now publish Marketplace listings.");
+            return;
+          }
+          setPhoneError(saveJson.error || json.error || "Could not save phone number.");
+          return;
+        }
         setPhoneError(json.error || "Could not send verification code.");
         return;
       }
       setOtpSentTo(json.phoneE164 || phoneInput);
       showToast(json.message || "OTP sent! Check your SMS messages.");
     } catch {
-      setPhoneError("Network error while requesting OTP.");
+      setPhoneError("Network error while saving phone number.");
     } finally {
       setSendingOtp(false);
     }
@@ -198,35 +256,49 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      {/* 1. Phone Verification (OTP — Required before publishing) */}
+      {/* 1. Phone Verification / Seller Phone Number (Required before publishing) */}
       <section className="surface-panel space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldIcon className="h-4 w-4 text-brand-400" />
             <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-white">
-              1. Phone Verification (OTP)
+              {smsConfigured === false ? "1. Seller Phone Number" : "1. Phone Verification (OTP)"}
             </h2>
           </div>
           {phoneVerified ? (
             <Badge variant="verified">Phone Verified</Badge>
+          ) : smsConfigured === false && hasSavedPhone ? (
+            <Badge variant="verified">Ready to Publish</Badge>
           ) : (
             <Badge variant="gold">Required to Publish</Badge>
           )}
         </div>
 
-        {phoneVerified ? (
-          <div className="flex items-center gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3 py-2.5 text-xs text-brand-300">
-            <CheckCircleIcon className="h-4 w-4 shrink-0" />
-            <span>
-              Verified phone: <strong>{profile?.phone_number}</strong>. You can
-              publish Marketplace listings.
-            </span>
+        {phoneVerified || (smsConfigured === false && hasSavedPhone && !editingPhone) ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3 py-2.5 text-xs text-brand-300">
+            <div className="flex items-center gap-2">
+              <CheckCircleIcon className="h-4 w-4 shrink-0" />
+              <span>
+                {phoneVerified ? "Verified phone:" : "Saved phone:"}{" "}
+                <strong>{profile?.phone_number}</strong>. You can publish Marketplace listings.
+              </span>
+            </div>
+            {!phoneVerified && (
+              <button
+                type="button"
+                onClick={() => setEditingPhone(true)}
+                className="shrink-0 text-[11px] font-semibold text-brand-300 underline hover:text-white"
+              >
+                Change
+              </button>
+            )}
           </div>
         ) : (
           <>
             <p className="text-xs leading-relaxed text-slate-300">
-              Sellers must confirm their phone number via SMS OTP before
-              publishing listings on MOUAU Connect Marketplace.
+              {smsConfigured === false
+                ? "Save your active Nigerian phone number before publishing listings on MOUAU Connect Marketplace."
+                : "Sellers must confirm their phone number via SMS OTP before publishing listings on MOUAU Connect Marketplace."}
             </p>
 
             {!otpSentTo ? (
@@ -244,7 +316,13 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
                   disabled={sendingOtp}
                   className="btn-primary shrink-0 px-4 py-2"
                 >
-                  {sendingOtp ? "Sending…" : "Send OTP"}
+                  {sendingOtp
+                    ? smsConfigured === false
+                      ? "Saving…"
+                      : "Sending…"
+                    : smsConfigured === false
+                    ? "Save Phone"
+                    : "Send OTP"}
                 </button>
               </form>
             ) : (

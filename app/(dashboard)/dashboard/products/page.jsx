@@ -356,9 +356,9 @@ function ProductsManagerContent() {
     const isPublishingNow =
       targetStatus === "published" &&
       (!editingListing || editingListing.status === "draft");
-    if (isPublishingNow && !profile?.phone_verified) {
+    if (isPublishingNow && !profile?.phone_verified && !profile?.phone_number) {
       setError(
-        "Please verify your phone number via OTP above before publishing a Marketplace listing (you can still save as a draft)."
+        "Please save your phone number above before publishing a Marketplace listing (you can still save as a draft)."
       );
       return;
     }
