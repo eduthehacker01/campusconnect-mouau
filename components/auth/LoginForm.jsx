@@ -71,10 +71,18 @@ export function LoginForm() {
     }
 
     setLoading(true);
-    const { error: signInErr } = await supabase.auth.signInWithPassword({
+    let { error: signInErr } = await supabase.auth.signInWithPassword({
       email: trimmed,
       password,
     });
+    if (signInErr && /504|502|503|timeout|gateway/i.test(signInErr.message || "")) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const retry = await supabase.auth.signInWithPassword({
+        email: trimmed,
+        password,
+      });
+      signInErr = retry.error;
+    }
     setLoading(false);
 
     if (signInErr) {
@@ -84,13 +92,15 @@ export function LoginForm() {
         setError("Your email address has not been verified yet. Check your inbox or resend the verification link below.");
       } else if (/invalid login credentials/i.test(msg)) {
         setError("Incorrect email or password. Please try again.");
+      } else if (/504|502|503|timeout|gateway/i.test(msg)) {
+        setError("The sign-in server took too long to respond. Please tap Log In again.");
       } else {
         setError(msg);
       }
       return;
     }
 
-    await refreshProfile();
+    refreshProfile().catch(() => {});
     showToast("Welcome back to MOUAU Connect!");
     router.push(safeNext);
   };
