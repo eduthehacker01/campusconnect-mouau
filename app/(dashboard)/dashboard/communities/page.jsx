@@ -163,12 +163,12 @@ export default function DashboardCommunitiesPage() {
     <div className="min-w-0 space-y-6">
       <div>
         <Link
-          href="/"
-          aria-label="Back to Home"
+          href="/dashboard"
+          aria-label="Back to Dashboard"
           className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
         >
           <ArrowLeftIcon className="h-4 w-4 shrink-0" />
-          <span>Back</span>
+          <span>Back to Dashboard</span>
         </Link>
       </div>
 
@@ -344,12 +344,19 @@ export default function DashboardCommunitiesPage() {
       <section className="surface-panel p-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-white">
-            Joined Communities ({communities.length})
+            Joined Communities{loading ? "" : ` (${communities.length})`}
           </h2>
         </div>
 
         {loading ? (
-          <p className="mt-4 text-xs text-slate-400">Loading communities…</p>
+          <div className="mt-4 space-y-2.5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-16 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.04]"
+              />
+            ))}
+          </div>
         ) : communities.length === 0 ? (
           <div className="mt-4 rounded-xl border border-white/[0.06] bg-forest-950/60 p-6 text-center text-xs text-slate-400">
             <p>You haven&apos;t joined any communities yet.</p>
@@ -402,11 +409,18 @@ export default function DashboardCommunitiesPage() {
       {/* People You Follow */}
       <section className="surface-panel min-w-0 overflow-hidden p-4 sm:p-6">
         <h2 className="text-sm font-semibold text-white">
-          People You Follow ({following.length})
+          People You Follow{loading ? "" : ` (${following.length})`}
         </h2>
 
         {loading ? (
-          <p className="mt-4 text-xs text-slate-400">Loading network…</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {[0, 1].map((i) => (
+              <div
+                key={i}
+                className="h-16 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.04]"
+              />
+            ))}
+          </div>
         ) : following.length === 0 ? (
           <div className="mt-4 rounded-xl border border-white/[0.06] bg-forest-950/60 p-6 text-center text-xs text-slate-400">
             <UsersIcon className="mx-auto h-5 w-5 text-slate-500" />

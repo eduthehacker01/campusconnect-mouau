@@ -29,6 +29,7 @@ import {
   ArrowLeftIcon,
   BriefcaseIcon,
   ChevronDownIcon,
+  CloseIcon,
   PlusIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
@@ -393,8 +394,8 @@ function MyJobPostsContent() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
-            href="/jobs"
-            aria-label="Back to Jobs"
+            href="/dashboard"
+            aria-label="Back to Dashboard"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-brand-400 transition hover:bg-white/[0.08] hover:text-brand-300"
           >
             <ArrowLeftIcon className="h-4 w-4" />
@@ -418,14 +419,22 @@ function MyJobPostsContent() {
             onClick={handleOpenCreate}
             className="btn-primary"
           >
-            <PlusIcon className="h-3.5 w-3.5" />
+            {formMode === "create" ? (
+              <CloseIcon className="h-3.5 w-3.5" />
+            ) : (
+              <PlusIcon className="h-3.5 w-3.5" />
+            )}
             <span>{formMode === "create" ? "Close Form" : "Post a Job"}</span>
           </button>
         </div>
       </div>
 
       {!loading && applicants.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div
+          className={`grid grid-cols-2 gap-2.5 ${
+            applicantStats.withdrawn > 0 ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-5"
+          }`}
+        >
           <div className="surface-panel px-3.5 py-2.5">
             <p className="text-[11px] text-slate-400">Total Applicants</p>
             <p className="mt-0.5 text-lg font-bold text-white">
@@ -456,6 +465,14 @@ function MyJobPostsContent() {
               {applicantStats.not_selected}
             </p>
           </div>
+          {applicantStats.withdrawn > 0 && (
+            <div className="surface-panel px-3.5 py-2.5">
+              <p className="text-[11px] text-slate-400">Withdrawn</p>
+              <p className="mt-0.5 text-lg font-bold text-slate-400">
+                {applicantStats.withdrawn}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

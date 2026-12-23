@@ -122,6 +122,11 @@ export function MediaSlideshow({
       alt={`${alt}${hasMultiple ? ` (${safeIndex + 1} of ${count})` : ""}`}
       loading={safeIndex === 0 ? "lazy" : "eager"}
       decoding="async"
+      onError={(e) => {
+        if (e.currentTarget.dataset.fallbackApplied) return;
+        e.currentTarget.dataset.fallbackApplied = "1";
+        e.currentTarget.src = "/mouau-admin-block.jpg";
+      }}
       className={`${mediaHeightClass} ${imageFitClass} transition duration-300`}
     />
   );

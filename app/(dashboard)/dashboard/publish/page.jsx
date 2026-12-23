@@ -1159,12 +1159,12 @@ function PublishHubContent() {
           <EventsBackButton href="/dashboard/events" label="Back to My Events" />
         ) : (
           <Link
-            href="/"
-            aria-label="Back to Home"
+            href="/dashboard"
+            aria-label="Back to Dashboard"
             className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
           >
             <ArrowLeftIcon className="h-4 w-4 shrink-0" />
-            <span>Back</span>
+            <span>Back to Dashboard</span>
           </Link>
         )}
       </div>

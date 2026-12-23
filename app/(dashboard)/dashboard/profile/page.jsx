@@ -19,6 +19,7 @@ import {
 } from "@/lib/constants/accountCategories";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import { normalizeUsername, validateUsername } from "@/lib/utils/auth";
+import { validateCleanFields } from "@/lib/utils/profanity";
 import {
   checkUsernameAvailability,
   uploadProfileImage,
@@ -169,6 +170,15 @@ export default function DashboardProfilePage() {
       );
     }
 
+    const cleanErr = validateCleanFields({
+      "Display name": cleanName,
+      Username: usernameCheck.value,
+      Bio: form.bio,
+    });
+    if (cleanErr) {
+      return setError(cleanErr);
+    }
+
     const supabase = getSupabaseBrowserClient();
     const field = isAvatar ? "avatar_url" : "cover_url";
     const { error: dbErr } = await supabase
@@ -237,6 +247,15 @@ export default function DashboardProfilePage() {
       return setError(
         "Please enter your professional / business role (at least 2 characters)."
       );
+    }
+
+    const cleanErr = validateCleanFields({
+      "Display name": cleanName,
+      Username: usernameCheck.value,
+      Bio: form.bio,
+    });
+    if (cleanErr) {
+      return setError(cleanErr);
     }
 
     const supabase = getSupabaseBrowserClient();

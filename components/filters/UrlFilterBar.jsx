@@ -609,28 +609,34 @@ export function UrlFilterBar({
       </form>
 
       {categories.length > 0 && (
-        <div
-          className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
-          role="group"
-          aria-label="Category filter"
-        >
-          {categories.map((cat) => {
-            const active = initialCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => pushParams({ category: cat })}
-                className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-                  active
-                    ? "bg-brand-600 text-white ring-1 ring-inset ring-white/15"
-                    : "border border-white/[0.08] bg-forest-900/80 text-slate-300 hover:border-white/20 hover:text-white"
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
+        <div className="relative">
+          <div
+            className="no-scrollbar flex gap-2 overflow-x-auto pb-1 pr-6"
+            role="group"
+            aria-label="Category filter"
+          >
+            {categories.map((cat) => {
+              const active = initialCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => pushParams({ category: cat })}
+                  className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-brand-600 text-white ring-1 ring-inset ring-white/15"
+                      : "border border-white/[0.08] bg-forest-900/80 text-slate-300 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-forest-950 to-transparent"
+          />
         </div>
       )}
     </div>

@@ -71,7 +71,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning className={`light bg-forest-950 ${jakarta.variable}`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`light overflow-x-clip bg-forest-950 ${jakarta.variable}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -79,7 +79,7 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
-      <body className="min-h-screen bg-forest-950 font-sans text-slate-100 antialiased selection:bg-brand-600/30 selection:text-white">
+      <body className="min-h-screen overflow-x-clip bg-forest-950 font-sans text-slate-100 antialiased selection:bg-brand-600/30 selection:text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(29,157,33,0.14),transparent)]"

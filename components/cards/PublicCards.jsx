@@ -362,7 +362,7 @@ export function ServiceCard({ service }) {
           )}
         </p>
 
-        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
+        <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-400">
           {service.description}
         </p>
 
@@ -471,8 +471,22 @@ export function ArticleCard({ article }) {
   );
 }
 
+function formatBusinessHighlights(raw) {
+  return String(raw || "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())
+    .filter(
+      (line) =>
+        Boolean(line) &&
+        !/^business\s+(highlights|specialties):?$/i.test(line) &&
+        !/^[.\-•*\s]+$/.test(line)
+    )
+    .join(" · ");
+}
+
 export function BusinessCard({ business }) {
   const { mediaItems } = extractBusinessMedia(business);
+  const formattedHighlights = formatBusinessHighlights(business.specialty);
 
   return (
     <article className="surface-card flex flex-col justify-between p-5">
@@ -514,14 +528,12 @@ export function BusinessCard({ business }) {
           </p>
         </div>
 
-        <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          <strong className="font-medium text-slate-300">Highlights:</strong>{" "}
-          {String(business.specialty || "")
-            .split(/\r?\n/)
-            .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        {formattedHighlights && (
+          <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
+            <strong className="font-medium text-slate-300">Highlights:</strong>{" "}
+            {formattedHighlights}
+          </p>
+        )}
 
         <p className="mt-3 text-sm font-semibold tabular-nums text-white">
           {business.price_range}
@@ -539,6 +551,7 @@ export function BusinessCard({ business }) {
 }
 
 export function CommunityCard({ community, onMembershipChange }) {
+  const memberCount = Number(community.member_count || community.members_count || 0);
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
@@ -551,7 +564,7 @@ export function CommunityCard({ community, onMembershipChange }) {
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
               <UsersIcon className="h-3.5 w-3.5 text-brand-400" />
               <span className="tabular-nums">
-                {Number(community.member_count || community.members_count || 0).toLocaleString()} members
+                {memberCount.toLocaleString()} {memberCount === 1 ? "member" : "members"}
               </span>
             </span>
           )}
@@ -808,7 +821,7 @@ export function OpportunityCard({ item }) {
             <span className="truncate">{campusLocation}</span>
           </p>
         )}
-        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
+        <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-400">
           <strong className="font-medium text-slate-300">Eligibility:</strong>{" "}
           {item.eligibility}
         </p>

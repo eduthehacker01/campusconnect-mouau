@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { validateCleanFields } from "@/lib/utils/profanity";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { COLLEGES_MAP, COLLEGES } from "@/lib/constants/colleges";
 import {
@@ -157,6 +158,13 @@ export function SignupForm() {
       setUsernameStatus("invalid");
       setUsernameHint(usernameCheck.error);
       return setError(usernameCheck.error);
+    }
+    const cleanErr = validateCleanFields({
+      "Full name": fullName,
+      Username: usernameCheck.value,
+    });
+    if (cleanErr) {
+      return setError(cleanErr);
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return setError("Please enter a valid email address.");

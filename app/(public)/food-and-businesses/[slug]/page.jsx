@@ -112,7 +112,12 @@ export default async function BusinessDetailPage({ params }) {
               const specialtyItems = String(business.specialty || "")
                 .split(/\r?\n/)
                 .map((line) => line.replace(/^\s*[•*-]\s*/, "").trim())
-                .filter(Boolean);
+                .filter(
+                  (line) =>
+                    Boolean(line) &&
+                    !/^business\s+(highlights|specialties):?$/i.test(line) &&
+                    !/^[.\-•*\s]+$/.test(line)
+                );
               if (specialtyItems.length === 0) return null;
               if (specialtyItems.length === 1) {
                 return (

@@ -93,15 +93,42 @@ export function DashboardShell({ children }) {
     return (
       <div className="flex min-h-screen flex-col">
         <PublicNavbar />
-        <main className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-16">
-          <div className="space-y-3 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-            <p className="text-xs text-slate-400">
-              {sessionChecked
-                ? "Redirecting to login…"
-                : "Checking your session…"}
-            </p>
-          </div>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+          {sessionChecked ? (
+            <div className="flex min-h-[50vh] items-center justify-center">
+              <div className="space-y-3 text-center">
+                <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                <p className="text-xs text-slate-400">Redirecting to login…</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="hidden space-y-4 lg:col-span-3 lg:block">
+                <div className="surface-panel space-y-3 p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-11 w-11 animate-pulse rounded-xl bg-white/[0.06]" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3.5 w-28 animate-pulse rounded bg-white/[0.08]" />
+                      <div className="h-3 w-20 animate-pulse rounded bg-white/[0.05]" />
+                    </div>
+                  </div>
+                  <div className="space-y-2 pt-2">
+                    <div className="h-8 w-full animate-pulse rounded-lg bg-white/[0.04]" />
+                    <div className="h-8 w-full animate-pulse rounded-lg bg-white/[0.04]" />
+                    <div className="h-8 w-full animate-pulse rounded-lg bg-white/[0.04]" />
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-4 lg:col-span-9">
+                <div className="surface-panel h-28 animate-pulse bg-white/[0.03]" />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="surface-panel h-24 animate-pulse bg-white/[0.03]" />
+                  <div className="surface-panel h-24 animate-pulse bg-white/[0.03]" />
+                  <div className="surface-panel h-24 animate-pulse bg-white/[0.03]" />
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
@@ -222,8 +249,7 @@ export function DashboardShell({ children }) {
             isMessagesPage ? "flex-1 min-h-0 grid-rows-[minmax(0,1fr)]" : ""
           }`}
         >
-          {/* Desktop Sidebar Navigation (hidden on dedicated Marketplace selling page) */}
-          {!isProductsPage && (
+          {/* Desktop Sidebar Navigation */}
           <aside
             className={`hidden space-y-4 lg:col-span-3 lg:block ${
               isMessagesPage ? "no-scrollbar lg:h-full lg:overflow-y-auto lg:pr-1" : ""
@@ -361,15 +387,12 @@ export function DashboardShell({ children }) {
               </div>
             </nav>
           </aside>
-          )}
 
           {/* Main Dashboard Content */}
           <main
-            className={`min-w-0 w-full max-w-full ${
-              isProductsPage
-                ? "lg:col-span-12 mx-auto w-full max-w-4xl"
-                : "lg:col-span-9"
-            } ${isMessagesPage ? "h-full min-h-0 overflow-hidden" : ""}`}
+            className={`min-w-0 w-full max-w-full lg:col-span-9 ${
+              isMessagesPage ? "h-full min-h-0 overflow-hidden" : ""
+            }`}
           >
             {children}
           </main>

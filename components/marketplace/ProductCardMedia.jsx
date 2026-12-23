@@ -158,6 +158,11 @@ export function ProductCardMedia({
             alt={title}
             loading={safeIndex === 0 ? "lazy" : "eager"}
             decoding="async"
+            onError={(e) => {
+              if (e.currentTarget.dataset.fallbackApplied) return;
+              e.currentTarget.dataset.fallbackApplied = "1";
+              e.currentTarget.src = "/mouau-admin-block.jpg";
+            }}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
           />
         </Link>

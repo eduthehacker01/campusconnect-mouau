@@ -152,11 +152,11 @@ function ApplicationsContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/jobs"
+            href="/dashboard"
             className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-400 transition hover:text-brand-300"
           >
             <ArrowLeftIcon className="h-3.5 w-3.5" />
-            <span>Back to Jobs</span>
+            <span>Back to Dashboard</span>
           </Link>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-400">
             Job Seeker Workspace

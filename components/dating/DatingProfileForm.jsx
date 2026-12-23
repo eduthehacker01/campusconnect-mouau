@@ -16,6 +16,7 @@ import {
   uploadDatingVideo,
 } from "@/lib/data/datingClient";
 import { INPUT_CLASS } from "@/lib/utils/format";
+import { validateCleanFields } from "@/lib/utils/profanity";
 import { AlertIcon, CloseIcon } from "@/components/ui/Icons";
 
 const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
@@ -156,6 +157,15 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
 
     if (values.display_name.trim().length < 2) {
       return setError("Choose a name or nickname (at least 2 letters).");
+    }
+    const cleanErr = validateCleanFields({
+      "Display name": values.display_name,
+      Bio: values.bio,
+      "What I love": values.what_i_love,
+      "Personality prompt": values.personality_prompt,
+    });
+    if (cleanErr) {
+      return setError(cleanErr);
     }
     const age = Number(values.age);
     if (!Number.isInteger(age) || age < 18) {

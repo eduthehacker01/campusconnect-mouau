@@ -36,6 +36,14 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    MOUAU_CAMPUS_SLIDES.forEach((s) => {
+      const img = new window.Image();
+      img.src = s.image;
+    });
+  }, []);
+
+  useEffect(() => {
     if (paused) return undefined;
     const timer = setInterval(nextSlide, 5500);
     return () => clearInterval(timer);
@@ -81,15 +89,26 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
       onTouchEnd={handleTouchEnd}
       className={`group relative touch-pan-y overflow-hidden rounded-xl border border-white/[0.12] bg-black ${sizeCls}`}
     >
-      <div key={slideIdx} className="video-slide-in relative h-full w-full">
-        <img
-          src={current.image}
-          alt={current.title}
-          loading="eager"
-          decoding="async"
-          className="ken-burns h-full w-full object-cover"
-        />
-      </div>
+      {MOUAU_CAMPUS_SLIDES.map((slide, idx) => {
+        const isActive = idx === slideIdx;
+        return (
+          <div
+            key={slide.image}
+            aria-hidden={!isActive}
+            className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${
+              isActive ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
+            }`}
+          >
+            <img
+              src={slide.image}
+              alt={slide.title}
+              loading="eager"
+              decoding="async"
+              className="ken-burns h-full w-full object-cover"
+            />
+          </div>
+        );
+      })}
 
       {/* Prev / Next Controls */}
       <button

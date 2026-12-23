@@ -913,25 +913,31 @@ export function MarketplaceBrowser({
           </form>
 
           {/* Mobile Horizontal Category Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {categories.map((cat) => {
-              const active = initialCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => applyFilters({ category: cat })}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                    active
-                      ? "bg-brand-600 text-white"
-                      : "border border-white/[0.1] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
-                  }`}
-                >
-                  <CategorySvg category={cat} className="h-3.5 w-3.5" />
-                  <span>{cat === "All" ? "All Categories" : cat}</span>
-                </button>
-              );
-            })}
+          <div className="relative">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 pr-6 no-scrollbar">
+              {categories.map((cat) => {
+                const active = initialCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => applyFilters({ category: cat })}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? "bg-brand-600 text-white"
+                        : "border border-white/[0.1] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    <CategorySvg category={cat} className="h-3.5 w-3.5" />
+                    <span>{cat === "All" ? "All Categories" : cat}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-forest-950 to-transparent"
+            />
           </div>
 
           {/* Mobile Filter Bottom Sheet Drawer */}

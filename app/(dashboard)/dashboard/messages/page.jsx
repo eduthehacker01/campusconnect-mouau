@@ -1779,14 +1779,19 @@ function MessagesContent() {
           <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-400 sm:text-[11px]">
             MOUAU Messenger
           </p>
-          <h1 className="mt-0.5 flex items-center gap-2 truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
-            <span>Chats</span>
+          <div className="mt-0.5 flex items-center gap-2">
+            <h1 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
+              Chats
+            </h1>
             {totalUnread > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-600 px-1.5 text-[11px] font-bold text-white">
+              <span
+                aria-label={`${totalUnread} unread`}
+                className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-600 px-1.5 text-[11px] font-bold text-white"
+              >
                 {totalUnread}
               </span>
             )}
-          </h1>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Link

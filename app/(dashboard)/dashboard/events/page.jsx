@@ -73,7 +73,7 @@ export default function DashboardEventsPage() {
 
   return (
     <div className="space-y-6">
-      <EventsBackButton href="/events" label="Back to Events" />
+      <EventsBackButton href="/dashboard" label="Back to Dashboard" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">

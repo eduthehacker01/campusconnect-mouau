@@ -83,12 +83,26 @@ export default async function AccommodationPage({ searchParams }) {
       />
 
       {listings.length === 0 ? (
-        <EmptyState
-          icon="🏘️"
-          title="No accommodation listings match your filters"
-          description="Try adjusting your budget range, listing type, or campus location."
-          resetHref="/accommodation"
-        />
+        q.trim() ||
+        minPrice ||
+        maxPrice ||
+        (type && type !== "All") ||
+        (location && location !== "All Locations") ? (
+          <EmptyState
+            icon="🏘️"
+            title="No accommodation listings match your filters"
+            description="Try adjusting your budget range, listing type, or campus location."
+            resetHref="/accommodation"
+          />
+        ) : (
+          <EmptyState
+            icon="🏘️"
+            title="No accommodation listings posted yet"
+            description="Be the first to list an available room, lodge, or roommate spot around Umudike."
+            resetHref="/dashboard/publish?type=accommodation"
+            resetLabel="Post a Listing"
+          />
+        )
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {listings.map((item) => (

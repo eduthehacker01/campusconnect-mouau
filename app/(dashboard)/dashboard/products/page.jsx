@@ -510,9 +510,8 @@ function ProductsManagerContent() {
     const soldCount = listings.filter((l) => l.status === "sold").length;
     const draftCount = listings.filter((l) => l.status === "draft").length;
     const pendingCount = listings.filter((l) => l.status === "pending").length;
-    const rejectedCount = listings.filter(
-      (l) => l.status === "rejected" || l.status === "archived"
-    ).length;
+    const rejectedCount = listings.filter((l) => l.status === "rejected").length;
+    const archivedCount = listings.filter((l) => l.status === "archived").length;
 
     const tabs = [
       { key: "all", label: "All", count: listings.length },
@@ -526,16 +525,14 @@ function ProductsManagerContent() {
     if (rejectedCount > 0) {
       tabs.push({ key: "rejected", label: "Rejected", count: rejectedCount });
     }
+    if (archivedCount > 0) {
+      tabs.push({ key: "archived", label: "Archived", count: archivedCount });
+    }
     return tabs;
   }, [listings]);
 
   const filteredListings = useMemo(() => {
     if (statusFilter === "all") return listings;
-    if (statusFilter === "rejected") {
-      return listings.filter(
-        (l) => l.status === "rejected" || l.status === "archived"
-      );
-    }
     return listings.filter((l) => l.status === statusFilter);
   }, [listings, statusFilter]);
 
@@ -575,13 +572,14 @@ function ProductsManagerContent() {
             />
           ) : (
             <MarketplaceBackButton
-              mode="to-marketplace"
-              explicitHref={fromParam}
-              fallbackHref="/marketplace"
+              mode="custom"
+              explicitHref={fromParam || "/dashboard"}
+              fallbackHref="/dashboard"
+              label="Back to Dashboard"
               confirmMessage={
                 showForm && isDirty ? "Discard your unsaved product draft?" : ""
               }
-              ariaLabel="Back to Marketplace"
+              ariaLabel="Back to Dashboard"
             />
           )}
           <h1 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
@@ -593,7 +591,11 @@ function ProductsManagerContent() {
           onClick={handleStartNew}
           className="btn-primary min-h-[38px]"
         >
-          <PlusIcon className="h-3.5 w-3.5" />
+          {showForm && !editingListing ? (
+            <CloseIcon className="h-3.5 w-3.5" />
+          ) : (
+            <PlusIcon className="h-3.5 w-3.5" />
+          )}
           <span>
             {showForm && !editingListing ? "Close Form" : "Create New Listing"}
           </span>

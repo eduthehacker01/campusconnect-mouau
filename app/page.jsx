@@ -183,31 +183,37 @@ export default async function HomePage() {
 
               <HomeSearchForm />
 
-              <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:mt-4 sm:flex-wrap sm:overflow-visible">
-                {HERO_QUICK_LINKS.map(({ href, label, Icon, featured, promoted }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={`btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-                      featured
-                        ? "border-pink-500/30 text-pink-300 hover:border-pink-400/50"
-                        : promoted
-                        ? "border-gold-500/35 bg-gold-500/10 text-gold-200 hover:border-gold-400/60 hover:bg-gold-500/15"
-                        : ""
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 ${
+              <div className="relative mt-3 sm:mt-4">
+                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5 pr-6 sm:flex-wrap sm:overflow-visible sm:pr-0">
+                  {HERO_QUICK_LINKS.map(({ href, label, Icon, featured, promoted }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      className={`btn-secondary shrink-0 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
                         featured
-                          ? "fill-pink-400 text-pink-400"
+                          ? "border-pink-500/30 text-pink-300 hover:border-pink-400/50"
                           : promoted
-                          ? "text-gold-300"
-                          : "text-brand-400"
+                          ? "border-gold-500/35 bg-gold-500/10 text-gold-200 hover:border-gold-400/60 hover:bg-gold-500/15"
+                          : ""
                       }`}
-                    />
-                    <span>{label}</span>
-                  </Link>
-                ))}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 ${
+                          featured
+                            ? "fill-pink-400 text-pink-400"
+                            : promoted
+                            ? "text-gold-300"
+                            : "text-brand-400"
+                        }`}
+                      />
+                      <span>{label}</span>
+                    </Link>
+                  ))}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-forest-900 to-transparent sm:hidden"
+                />
               </div>
             </div>
 

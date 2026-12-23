@@ -133,10 +133,11 @@ function DashboardSavedContent() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <MarketplaceBackButton
-            mode="to-marketplace"
-            explicitHref={fromParam}
-            fallbackHref="/marketplace"
-            ariaLabel="Back to Marketplace"
+            mode="custom"
+            explicitHref={fromParam || "/dashboard"}
+            fallbackHref="/dashboard"
+            label="Back to Dashboard"
+            ariaLabel="Back to Dashboard"
           />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">

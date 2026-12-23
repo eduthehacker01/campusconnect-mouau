@@ -11,7 +11,7 @@ const MAX_ZOOM = 15;
 
 // Approximate geographic anchors so exact GPS is never exposed.
 const LOCATION_ANCHORS = [
-  { key: "82", match: ["82", "bus stop"], lat: 5.4835, lng: 7.526, spread: 0.008, label: "82" },
+  { key: "82", match: ["82", "bus stop"], lat: 5.4835, lng: 7.526, spread: 0.008, label: "82 Bus Stop" },
   { key: "ndoro", match: ["ndoro", "market", "oru"], lat: 5.4705, lng: 7.5565, spread: 0.008, label: "Ndoro" },
   { key: "ahiaeke", match: ["ahiaeke", "timber"], lat: 5.5045, lng: 7.5085, spread: 0.009, label: "Ahiaeke" },
   { key: "umuahia", match: ["umuahia", "isigate", "world bank"], lat: 5.5249, lng: 7.4922, spread: 0.014, label: "Umuahia" },
@@ -383,6 +383,45 @@ export function DatingAreaMap({
     });
   }
 
+  // Group overlapping pins into viewport clusters below zoom 15 so dense areas stay readable.
+  const clusteredEntries = [];
+  if (view.zoom < 15) {
+    const cellPx = view.zoom <= 11 ? 76 : 64;
+    const buckets = new Map();
+    for (const pin of visiblePins) {
+      const gx = Math.floor(pin.sx / cellPx);
+      const gy = Math.floor(pin.sy / cellPx);
+      const key = `${gx}:${gy}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(pin);
+    }
+    for (const [key, items] of buckets.entries()) {
+      if (items.length === 1) {
+        clusteredEntries.push({ type: "pin", ...items[0] });
+      } else {
+        const avgSx = items.reduce((s, i) => s + i.sx, 0) / items.length;
+        const avgSy = items.reduce((s, i) => s + i.sy, 0) / items.length;
+        const avgLat = items.reduce((s, i) => s + i.lat, 0) / items.length;
+        const avgLng = items.reduce((s, i) => s + i.lng, 0) / items.length;
+        clusteredEntries.push({
+          type: "cluster",
+          key: `cluster-${key}`,
+          sx: avgSx,
+          sy: avgSy,
+          lat: avgLat,
+          lng: avgLng,
+          count: items.length,
+          items,
+          lead: items[0],
+        });
+      }
+    }
+  } else {
+    for (const pin of visiblePins) {
+      clusteredEntries.push({ type: "pin", ...pin });
+    }
+  }
+
   return (
     <div className="w-full">
       <div
@@ -427,8 +466,50 @@ export function DatingAreaMap({
         </div>
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/35" />
 
-        {/* Circular profile photo bubbles directly on the map */}
-        {visiblePins.map(({ person, anchor, sx, sy, online }) => {
+        {/* Circular profile photo bubbles & zoom clusters directly on the map */}
+        {clusteredEntries.map((entry) => {
+          if (entry.type === "cluster") {
+            return (
+              <button
+                key={entry.key}
+                type="button"
+                data-map-control="true"
+                onClick={() =>
+                  setView((prev) => ({
+                    lat: entry.lat,
+                    lng: entry.lng,
+                    zoom: Math.min(MAX_ZOOM, prev.zoom + 2),
+                  }))
+                }
+                style={{ left: `${entry.sx}px`, top: `${entry.sy}px` }}
+                title={`${entry.count} people around ${entry.lead?.anchor?.label || "Umudike"} — click to zoom in`}
+                className="group absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:z-20 focus:outline-none hover:z-20"
+              >
+                <span className="relative flex h-14 w-14 items-center justify-center rounded-full border-2 border-rose-400 bg-zinc-900/95 p-[2px] ring-4 ring-rose-500/25 shadow-[0_0_20px_rgba(244,63,94,0.45)] transition-transform duration-150 group-hover:scale-110">
+                  {entry.lead?.person?.photo_url ? (
+                    <img
+                      src={entry.lead.person.photo_url}
+                      alt=""
+                      draggable={false}
+                      className="h-full w-full rounded-full object-cover opacity-55"
+                    />
+                  ) : (
+                    <span className="h-full w-full rounded-full bg-zinc-800" />
+                  )}
+                  <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-zinc-950/55 text-white">
+                    <span className="text-sm font-extrabold leading-none">
+                      {entry.count}
+                    </span>
+                    <span className="text-[8px] font-semibold uppercase tracking-wider text-rose-200">
+                      nearby
+                    </span>
+                  </span>
+                </span>
+              </button>
+            );
+          }
+
+          const { person, anchor, sx, sy, online } = entry;
           const isCampusZoom = view.zoom >= 11;
           const sizeClass = isCampusZoom ? "h-14 w-14 sm:h-16 sm:w-16" : "h-12 w-12 sm:h-14 sm:w-14";
           const alreadyViewed = viewedMapIds.includes(person.user_id);

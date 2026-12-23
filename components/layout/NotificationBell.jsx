@@ -212,16 +212,16 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
               <Link
                 href="/dashboard/messages"
                 onClick={() => setOpen(false)}
-                className="mt-1.5 flex items-center justify-between rounded-lg border border-brand-500/30 bg-brand-600/15 px-3 py-2 text-xs font-medium text-brand-300 transition hover:bg-brand-600/25"
+                className="mt-1.5 flex items-center justify-between gap-3 rounded-lg border border-brand-500/30 bg-brand-600/15 px-3 py-2 text-xs font-medium text-brand-300 transition hover:bg-brand-600/25"
               >
-                <span className="inline-flex items-center gap-2">
-                  <MessageSquareIcon className="h-3.5 w-3.5" />
-                  <span>
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <MessageSquareIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
                     {unreadMessages} unread direct{" "}
                     {unreadMessages === 1 ? "message" : "messages"}
                   </span>
                 </span>
-                <span>Open →</span>
+                <span className="shrink-0 font-semibold">Open →</span>
               </Link>
             )}
 
