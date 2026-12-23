@@ -69,12 +69,22 @@ export function PublicFooter() {
           )}
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-[11px] text-gray-300 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/[0.06] pt-6 text-[11px] text-gray-300 sm:flex-row">
           <p>© {new Date().getFullYear()} MOUAU Connect. All rights reserved.</p>
-          <p>
-            Public browsing enabled — explore freely, create an account when
-            ready to connect.
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            <Link href="/safety" className="transition hover:text-white">
+              Safety
+            </Link>
+            <Link href="/help" className="transition hover:text-white">
+              Help &amp; Support
+            </Link>
+            <Link href="/privacy" className="transition hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="transition hover:text-white">
+              Terms of Service
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

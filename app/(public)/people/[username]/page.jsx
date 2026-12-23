@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { PublicProfileActions } from "@/components/profile/PublicProfileActions";
 import { PublicProfileTabs } from "@/components/profile/PublicProfileTabs";
 import { ProfileHeaderMedia } from "@/components/profile/ProfileHeaderMedia";
@@ -118,11 +119,8 @@ export default async function PersonDetailPage({ params, searchParams }) {
               <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
                 {person.full_name}
               </h1>
-              {person.is_verified && (
-                <Badge variant="verified">
-                  <CheckCircleIcon className="h-3 w-3" />
-                  Verified
-                </Badge>
+              {(person.is_verified || person.kyc_status === "approved") && (
+                <VerifiedBadge label="Verified" size="sm" />
               )}
               <Badge variant="brand">{category}</Badge>
             </div>

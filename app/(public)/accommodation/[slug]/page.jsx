@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { Badge } from "@/components/ui/Badge";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
 import { getAccommodationBySlug } from "@/lib/data/publicQueries";
@@ -95,12 +96,14 @@ export default async function AccommodationDetailPage({ params }) {
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Listed By
             </h2>
-            <p className="mt-3 text-base font-semibold text-white">
-              {item.lister_name}{" "}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <p className="text-base font-semibold text-white">
+                {item.lister_name}
+              </p>
               {item.lister_verified && (
-                <span className="text-emerald-400">✔</span>
+                <VerifiedBadge label="Verified" size="xs" />
               )}
-            </p>
+            </div>
             <p className="mt-1 text-xs text-slate-400">
               {item.area} • {item.campus_location}
             </p>

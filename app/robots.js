@@ -4,7 +4,15 @@ export default function robots() {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/dashboard/", "/auth/", "/reset-password", "/api/"],
+        disallow: [
+          "/dashboard",
+          "/dashboard/",
+          "/admin-portal",
+          "/admin-portal/",
+          "/auth/",
+          "/reset-password",
+          "/api/",
+        ],
       },
     ],
     sitemap: "https://campusconnect-mouau.vercel.app/sitemap.xml",
