@@ -68,10 +68,27 @@ export function DatingProfileModal({
     }
   }, [person, currentUserId]);
 
+  const p = fullProfile || person;
+  const media = person ? getDatingMedia(p) : [];
+
+  useEffect(() => {
+    if (!person) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (zoomed) setZoomed(false);
+        else onClose?.();
+      } else if (e.key === "ArrowLeft" && media.length > 1) {
+        setMediaIdx((i) => (i - 1 + media.length) % media.length);
+      } else if (e.key === "ArrowRight" && media.length > 1) {
+        setMediaIdx((i) => (i + 1) % media.length);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [person, zoomed, media.length, onClose]);
+
   if (!person) return null;
 
-  const p = fullProfile || person;
-  const media = getDatingMedia(p);
   const safeIdx = media.length > 0 ? Math.min(mediaIdx, media.length - 1) : 0;
   const activeSlide = media[safeIdx] || null;
   const activeStatus = getActiveLabel(p.last_active_at || p.updated_at);
@@ -98,21 +115,6 @@ export function DatingProfileModal({
     if (media.length <= 1) return;
     setMediaIdx((i) => (i + 1) % media.length);
   };
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        if (zoomed) setZoomed(false);
-        else onClose?.();
-      } else if (e.key === "ArrowLeft" && media.length > 1) {
-        setMediaIdx((i) => (i - 1 + media.length) % media.length);
-      } else if (e.key === "ArrowRight" && media.length > 1) {
-        setMediaIdx((i) => (i + 1) % media.length);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [zoomed, media.length, onClose]);
 
   const startSwipe = (clientX, clientY) => {
     swipeStartRef.current = { x: clientX, y: clientY };
