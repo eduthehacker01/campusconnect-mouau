@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DATING_REPORT_REASONS,
   getActiveLabel,
@@ -47,6 +47,8 @@ export function DatingProfileModal({
   const [zoomed, setZoomed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const swipeStartRef = useRef(null);
+  const swipedRef = useRef(false);
 
   useEffect(() => {
     if (!person?.user_id) return;
@@ -97,6 +99,63 @@ export function DatingProfileModal({
     setMediaIdx((i) => (i + 1) % media.length);
   };
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (zoomed) setZoomed(false);
+        else onClose?.();
+      } else if (e.key === "ArrowLeft" && media.length > 1) {
+        setMediaIdx((i) => (i - 1 + media.length) % media.length);
+      } else if (e.key === "ArrowRight" && media.length > 1) {
+        setMediaIdx((i) => (i + 1) % media.length);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomed, media.length, onClose]);
+
+  const startSwipe = (clientX, clientY) => {
+    swipeStartRef.current = { x: clientX, y: clientY };
+    swipedRef.current = false;
+  };
+
+  const finishSwipe = (clientX, clientY, e) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || media.length <= 1) return;
+    const dx = clientX - start.x;
+    const dy = clientY - start.y;
+    if (Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy)) {
+      swipedRef.current = true;
+      e?.stopPropagation();
+      if (dx < 0) goNext();
+      else goPrev();
+      setTimeout(() => {
+        swipedRef.current = false;
+      }, 220);
+    }
+  };
+
+  const swipeHandlers = {
+    onTouchStart: (e) => {
+      if (e.touches?.[0]) startSwipe(e.touches[0].clientX, e.touches[0].clientY);
+    },
+    onTouchEnd: (e) => {
+      if (e.changedTouches?.[0]) {
+        finishSwipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY, e);
+      }
+    },
+    onPointerDown: (e) => {
+      if (e.pointerType === "touch") return;
+      if (e.button !== 0) return;
+      startSwipe(e.clientX, e.clientY);
+    },
+    onPointerUp: (e) => {
+      if (e.pointerType === "touch") return;
+      finishSwipe(e.clientX, e.clientY, e);
+    },
+  };
+
   const handleLikeClick = async () => {
     if (!onLike || busy) return;
     setBusy(true);
@@ -111,20 +170,27 @@ export function DatingProfileModal({
     onClose?.();
   };
 
-  if (zoomed && activeSlide?.type === "image") {
+  if (zoomed && activeSlide) {
     return (
       <div
         role="dialog"
         aria-label={`${p.display_name} photo`}
         data-keep-dark="true"
-        onClick={() => setZoomed(false)}
-        className="fixed inset-0 z-[110] flex flex-col items-center justify-center bg-black/95 p-4"
+        {...swipeHandlers}
+        onClick={() => {
+          if (swipedRef.current) return;
+          setZoomed(false);
+        }}
+        className="fixed inset-0 z-[110] flex select-none touch-pan-y flex-col items-center justify-center bg-black/95 p-4"
       >
         <button
           type="button"
-          onClick={() => setZoomed(false)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoomed(false);
+          }}
           aria-label="Close full photo"
-          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
         >
           <CloseIcon className="h-5 w-5" />
         </button>
@@ -135,7 +201,7 @@ export function DatingProfileModal({
               type="button"
               onClick={goPrev}
               aria-label="Previous photo"
-              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
+              className="hidden sm:flex absolute left-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
             >
               ‹
             </button>
@@ -143,23 +209,37 @@ export function DatingProfileModal({
               type="button"
               onClick={goNext}
               aria-label="Next photo"
-              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
+              className="hidden sm:flex absolute right-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white hover:bg-white/30"
             >
               ›
             </button>
           </>
         )}
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={activeSlide.url}
-          alt={`${p.display_name} photo ${safeIdx + 1}`}
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-[82dvh] max-w-full rounded-xl object-contain"
-        />
+        {activeSlide.type === "video" ? (
+          <video
+            key={activeSlide.url}
+            src={activeSlide.url}
+            controls
+            playsInline
+            autoPlay
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82dvh] max-w-full rounded-xl object-contain"
+          />
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={activeSlide.url}
+            alt={`${p.display_name} photo ${safeIdx + 1}`}
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82dvh] max-w-full select-none rounded-xl object-contain"
+          />
+        )}
         <p className="mt-3 text-xs text-slate-300">
           {p.display_name}
-          {p.age ? `, ${p.age}` : ""} · {safeIdx + 1}/{media.length} · Tap outside to close
+          {p.age ? `, ${p.age}` : ""} · {safeIdx + 1}/{media.length}
+          {media.length > 1 ? " · Swipe left or right" : " · Tap outside to close"}
         </p>
       </div>
     );
@@ -186,7 +266,11 @@ export function DatingProfileModal({
         </button>
 
         {/* Story / Multi-Media Header */}
-        <div data-keep-dark="true" className="relative h-[380px] w-full bg-forest-950">
+        <div
+          data-keep-dark="true"
+          {...swipeHandlers}
+          className="relative h-[380px] w-full select-none touch-pan-y bg-forest-950"
+        >
           {/* Top Story Progress Bars */}
           {media.length > 1 && (
             <div className="absolute inset-x-3 top-2.5 z-20 flex gap-1 pr-11">
@@ -225,14 +309,18 @@ export function DatingProfileModal({
             </div>
           ) : activeSlide?.type === "image" ? (
             <div
-              onClick={() => setZoomed(true)}
+              onClick={() => {
+                if (swipedRef.current) return;
+                setZoomed(true);
+              }}
               className="relative h-full w-full cursor-zoom-in"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeSlide.url}
                 alt={`${p.display_name} photo ${safeIdx + 1}`}
-                className="h-full w-full object-cover"
+                draggable={false}
+                className="h-full w-full select-none object-cover"
               />
               <span className="pointer-events-none absolute left-3 top-6 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
                 Tap to zoom · {safeIdx + 1}/{media.length}
@@ -244,14 +332,14 @@ export function DatingProfileModal({
             </div>
           )}
 
-          {/* Prev / Next arrows */}
+          {/* Prev / Next arrows (desktop convenience; mobile uses swipe) */}
           {media.length > 1 && (
             <>
               <button
                 type="button"
                 onClick={goPrev}
                 aria-label="Previous photo or video"
-                className="absolute left-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
+                className="hidden sm:flex absolute left-2.5 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
               >
                 ‹
               </button>
@@ -259,7 +347,7 @@ export function DatingProfileModal({
                 type="button"
                 onClick={goNext}
                 aria-label="Next photo or video"
-                className="absolute right-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
+                className="hidden sm:flex absolute right-2.5 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-bold text-white backdrop-blur transition hover:bg-black/80"
               >
                 ›
               </button>
