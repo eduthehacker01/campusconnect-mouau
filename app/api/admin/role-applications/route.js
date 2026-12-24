@@ -61,24 +61,30 @@ function getRowDocPaths(row) {
   return rawPaths;
 }
 
-async function signVerificationPaths(service, row) {
-  const rawPaths = getRowDocPaths(row);
-  const signedDocs = [];
-  for (const path of rawPaths) {
-    try {
-      const { data } = await service.storage
-        .from("verification-docs")
-        .createSignedUrl(path, 900);
-      if (data?.signedUrl) {
-        signedDocs.push({
-          path,
-          url: data.signedUrl,
-          isPdf: String(path).toLowerCase().endsWith(".pdf"),
-        });
+async function batchSignVerificationPaths(service, rows) {
+  const signedMap = new Map();
+  const uniquePaths = [];
+  const seen = new Set();
+  for (const row of rows) {
+    for (const p of getRowDocPaths(row)) {
+      if (p && !seen.has(p)) {
+        seen.add(p);
+        uniquePaths.push(p);
       }
-    } catch {}
+    }
   }
-  return signedDocs;
+  if (!uniquePaths.length) return signedMap;
+  try {
+    const { data } = await service.storage
+      .from("verification-docs")
+      .createSignedUrls(uniquePaths, 900);
+    for (const entry of data || []) {
+      if (entry?.path && entry?.signedUrl) {
+        signedMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  } catch {}
+  return signedMap;
 }
 
 async function fetchApplicantProfiles(service, userIds) {
@@ -123,9 +129,11 @@ export async function GET(request) {
 
   const { data: allReqRows, error: reqErr } = await admin.service
     .from("verification_requests")
-    .select("*")
+    .select(
+      "id, user_id, category, request_kind, target_role, supporting_info, id_document_type, id_document_path, supporting_doc_paths, application_data, liveness_checks, status, reviewer_notes, suspension_reason, created_at, reviewed_at, suspended_at"
+    )
     .order("created_at", { ascending: false })
-    .limit(250);
+    .limit(120);
 
   if (reqErr) {
     return NextResponse.json({ error: reqErr.message }, { status: 500 });
@@ -143,46 +151,55 @@ export async function GET(request) {
   const userIds = Array.from(
     new Set(roleApps.map((r) => r.user_id).filter(Boolean))
   );
-  const profilesMap = await fetchApplicantProfiles(admin.service, userIds);
-
-  const { data: historyRows } = await admin.service
-    .from("admin_activity_logs")
-    .select("id, admin_id, admin_role, action, target_type, target_id, reason, metadata, created_at")
-    .in("target_type", ["role_application", "user_role"])
-    .order("created_at", { ascending: false })
-    .limit(80);
-
   const canManage = canManageRoleVerification(admin);
 
-  const enriched = await Promise.all(
-    roleApps.map(async (row) => {
-      const lc =
-        row?.liveness_checks && typeof row.liveness_checks === "object"
-          ? row.liveness_checks
-          : {};
-      const applicant = profilesMap.get(row.user_id) || null;
-      const signedDocs = canManage
-        ? await signVerificationPaths(admin.service, row)
-        : [];
-      const targetRole = getRowTargetRole(row);
-      const roleMeta = getProfessionalRoleMeta(targetRole);
-      const appData =
-        row.application_data && Object.keys(row.application_data).length > 0
-          ? row.application_data
-          : lc.application_data || {};
+  const [profilesMap, historyRes, signedUrlMap] = await Promise.all([
+    fetchApplicantProfiles(admin.service, userIds),
+    admin.service
+      .from("admin_activity_logs")
+      .select("id, admin_id, admin_role, action, target_type, target_id, reason, metadata, created_at")
+      .in("target_type", ["role_application", "user_role"])
+      .order("created_at", { ascending: false })
+      .limit(30),
+    canManage ? batchSignVerificationPaths(admin.service, roleApps) : Promise.resolve(new Map()),
+  ]);
 
-      return {
-        ...row,
-        target_role: targetRole,
-        role_label: roleMeta.label,
-        application_data: appData,
-        status: lc.role_status || row.status,
-        suspension_reason: row.suspension_reason || lc.suspension_reason || null,
-        applicant,
-        signed_docs: signedDocs,
-      };
-    })
-  );
+  const historyRows = historyRes?.data || [];
+
+  const enriched = roleApps.map((row) => {
+    const lc =
+      row?.liveness_checks && typeof row.liveness_checks === "object"
+        ? row.liveness_checks
+        : {};
+    const applicant = profilesMap.get(row.user_id) || null;
+    const signedDocs = canManage
+      ? getRowDocPaths(row)
+          .map((path) => {
+            const url = signedUrlMap.get(path);
+            return url
+              ? { path, url, isPdf: String(path).toLowerCase().endsWith(".pdf") }
+              : null;
+          })
+          .filter(Boolean)
+      : [];
+    const targetRole = getRowTargetRole(row);
+    const roleMeta = getProfessionalRoleMeta(targetRole);
+    const appData =
+      row.application_data && Object.keys(row.application_data).length > 0
+        ? row.application_data
+        : lc.application_data || {};
+
+    return {
+      ...row,
+      target_role: targetRole,
+      role_label: roleMeta.label,
+      application_data: appData,
+      status: lc.role_status || row.status,
+      suspension_reason: row.suspension_reason || lc.suspension_reason || null,
+      applicant,
+      signed_docs: signedDocs,
+    };
+  });
 
   const filtered = search
     ? enriched.filter((item) => {
