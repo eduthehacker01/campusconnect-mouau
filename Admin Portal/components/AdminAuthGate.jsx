@@ -94,7 +94,7 @@ export function AdminAuthGate({ children }) {
           const sessionRes = await Promise.race([
             supabase.auth.getSession(),
             new Promise((resolve) =>
-              setTimeout(() => resolve({ data: { session: null } }), 4500)
+              setTimeout(() => resolve({ data: { session: null } }), 10000)
             ),
           ]);
           current = sessionRes?.data?.session || null;
@@ -122,15 +122,27 @@ export function AdminAuthGate({ children }) {
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timeoutId = controller
-      ? setTimeout(() => controller.abort(), 8000)
+      ? setTimeout(() => controller.abort(), 20000)
       : null;
 
     try {
-      const res = await fetch("/api/admin/session", {
-        headers: { Authorization: `Bearer ${current.access_token}` },
-        cache: "no-store",
-        ...(controller ? { signal: controller.signal } : {}),
-      });
+      let res;
+      try {
+        res = await fetch("/api/admin/session", {
+          headers: { Authorization: `Bearer ${current.access_token}` },
+          cache: "no-store",
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+      } catch (firstErr) {
+        if (firstErr?.name === "AbortError") throw firstErr;
+        // Brief retry once on transient network hiccup
+        await new Promise((r) => setTimeout(r, 700));
+        res = await fetch("/api/admin/session", {
+          headers: { Authorization: `Bearer ${current.access_token}` },
+          cache: "no-store",
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+      }
       const json = await res.json().catch(() => ({}));
 
       if (res.ok && json?.authorized) {
@@ -242,7 +254,10 @@ export function AdminAuthGate({ children }) {
             <ShieldIcon className="h-6 w-6" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            You are not authorised to access the Admin Portal.
+            {sessionState.error === "You are not authorised to access the Admin Portal." ||
+            !sessionState.error
+              ? "You are not authorised to access the Admin Portal."
+              : "Unable to verify Admin Portal session"}
           </h1>
           <p className="text-xs leading-relaxed text-slate-600">
             {sessionState.error &&
