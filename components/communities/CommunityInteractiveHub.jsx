@@ -6,6 +6,7 @@ import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   getCommunityMembershipState,
   toggleCommunityMembership,
+  fetchCommunityManagementState,
   fetchCommunityPosts,
   createCommunityPost,
   deleteCommunityPost,
@@ -16,6 +17,7 @@ import {
   fetchUserLikedCommentIds,
   toggleCommentLike,
 } from "@/lib/data/socialClient";
+import { CommunitySettingsModal } from "@/components/communities/CommunitySettingsModal";
 import { uploadChatMedia } from "@/lib/data/chatMediaClient";
 
 function isVideoMediaUrl(url = "") {
@@ -30,6 +32,7 @@ import {
   CheckCircleIcon,
   HeartIcon,
   MessageSquareIcon,
+  PenLineIcon,
   PlusIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
@@ -496,9 +499,46 @@ export function CommunityInteractiveHub({ community }) {
   const { isAuthenticated, user, profile, openAuthPrompt, showToast } =
     useAuthGate();
 
+  const [communityData, setCommunityData] = useState(community);
+  const [manageState, setManageState] = useState({
+    permissions: null,
+    members: [],
+    supportsExtendedFields: true,
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [isMember, setIsMember] = useState(false);
   const [extraMembers, setExtraMembers] = useState(0);
   const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    setCommunityData(community);
+  }, [community]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id || !community.slug) {
+      setManageState({
+        permissions: null,
+        members: [],
+        supportsExtendedFields: true,
+      });
+      return () => {
+        active = false;
+      };
+    }
+    fetchCommunityManagementState(community.slug).then((state) => {
+      if (!active || !state) return;
+      setManageState({
+        permissions: state.permissions || null,
+        members: Array.isArray(state.members) ? state.members : [],
+        supportsExtendedFields: state.supportsExtendedFields !== false,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, community.slug]);
 
   const [posts, setPosts] = useState([]);
   const [likedIds, setLikedIds] = useState(new Set());
@@ -575,7 +615,7 @@ export function CommunityInteractiveHub({ community }) {
     setIsMember(next);
     setExtraMembers((n) => (next ? n + 1 : Math.max(0, n - 1)));
     showToast(
-      next ? `Joined ${community.name}!` : `Left ${community.name}.`
+      next ? `Joined ${communityData.name}!` : `Left ${communityData.name}.`
     );
   };
 
@@ -616,7 +656,7 @@ export function CommunityInteractiveHub({ community }) {
 
     if (!isAuthenticated) {
       openAuthPrompt({
-        title: `Post in ${community.name}`,
+        title: `Post in ${communityData.name}`,
         message:
           "Sign up or log in to publish discussions and engage with MOUAU & Umudike community members.",
         nextUrl: sanitizeNextUrl(`/communities/${community.slug}`, "/communities"),
@@ -655,7 +695,7 @@ export function CommunityInteractiveHub({ community }) {
       authorUsername: profile?.username || user?.user_metadata?.username || null,
       authorAvatarUrl: profile?.avatar_url || null,
       communitySlug: community.slug,
-      communityName: community.name,
+      communityName: communityData.name,
       title,
       content,
       mediaUrls: uploadedUrls,
@@ -733,64 +773,119 @@ export function CommunityInteractiveHub({ community }) {
     );
   };
 
-  const totalMembers = Number(community.member_count || 0) + extraMembers;
+  const totalMembers = Number(communityData.member_count || 0) + extraMembers;
+  const canEditCommunity = Boolean(manageState.permissions?.canEdit);
 
   return (
     <div className="space-y-6">
       {/* Community Header Card */}
-      <section className="surface-panel p-6 sm:p-8">
+      <section className="surface-panel overflow-hidden p-6 sm:p-8">
+        {communityData.image_url && (
+          <div className="-mx-6 -mt-6 mb-5 overflow-hidden border-b border-white/[0.08] bg-forest-950 sm:-mx-8 sm:-mt-8">
+            <img
+              src={communityData.image_url}
+              alt={`${communityData.name} cover`}
+              className="h-36 w-full object-cover sm:h-48"
+            />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
+          <div className="min-w-0 max-w-2xl flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="brand">{community.category}</Badge>
+              <Badge variant="brand">{communityData.category}</Badge>
               <Badge variant="subtle">
                 <UsersIcon className="h-3 w-3" />
                 {totalMembers.toLocaleString()} Members
               </Badge>
-              <Badge variant="subtle">{community.campus_location}</Badge>
+              <Badge variant="subtle">{communityData.campus_location}</Badge>
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {community.name}
-            </h1>
-            <p className="mt-1 text-xs font-medium text-slate-400">
-              Admin: <span className="text-slate-200">{community.admin_name}</span>
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              {community.description}
+
+            <div className="mt-3 flex items-center gap-3.5">
+              {communityData.avatar_url && (
+                <img
+                  src={communityData.avatar_url}
+                  alt={`${communityData.name} profile picture`}
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-white/[0.14] object-cover sm:h-16 sm:w-16"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  {communityData.name}
+                </h1>
+                <p className="mt-1 text-xs font-medium text-slate-400">
+                  Admin: <span className="text-slate-200">{communityData.admin_name}</span>
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 break-words text-sm leading-relaxed text-slate-300">
+              {communityData.description}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleJoinToggle}
-            disabled={joining}
-            className={isMember ? "btn-secondary px-5 py-2.5" : "btn-primary px-5 py-2.5"}
-          >
-            {isMember ? (
-              <>
-                <CheckCircleIcon className="h-4 w-4 text-brand-400" />
-                <span>Joined Community</span>
-              </>
-            ) : (
-              <>
-                <PlusIcon className="h-4 w-4" />
-                <span>Join Community</span>
-              </>
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditCommunity && (
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="btn-secondary px-4 py-2.5 text-xs font-semibold"
+              >
+                <PenLineIcon className="h-3.5 w-3.5 text-brand-400" />
+                <span>Community Settings</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={handleJoinToggle}
+              disabled={joining}
+              className={isMember ? "btn-secondary px-5 py-2.5" : "btn-primary px-5 py-2.5"}
+            >
+              {isMember ? (
+                <>
+                  <CheckCircleIcon className="h-4 w-4 text-brand-400" />
+                  <span>Joined Community</span>
+                </>
+              ) : (
+                <>
+                  <PlusIcon className="h-4 w-4" />
+                  <span>Join Community</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
-        {community.latest_post_preview && (
+        {communityData.latest_post_preview && (
           <div className="mt-6 rounded-xl border border-brand-500/20 bg-brand-600/[0.06] p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Pinned Topic
             </p>
             <p className="mt-1 text-sm text-slate-200">
-              {community.latest_post_preview}
+              {communityData.latest_post_preview}
             </p>
           </div>
         )}
       </section>
+
+      <CommunitySettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        community={communityData}
+        permissions={manageState.permissions}
+        initialMembers={manageState.members}
+        supportsExtendedFields={manageState.supportsExtendedFields}
+        onUpdated={(updated) => setCommunityData((prev) => ({ ...prev, ...updated }))}
+        onMembersRefresh={(nextState) => {
+          if (!nextState) return;
+          setManageState({
+            permissions: nextState.permissions || manageState.permissions,
+            members: Array.isArray(nextState.members) ? nextState.members : [],
+            supportsExtendedFields: nextState.supportsExtendedFields !== false,
+          });
+        }}
+      />
 
       {/* Post Composer */}
       <form
@@ -812,7 +907,7 @@ export function CommunityInteractiveHub({ community }) {
           rows={3}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={`Share an update, question, photo, or video with ${community.name}…`}
+          placeholder={`Share an update, question, photo, or video with ${communityData.name}…`}
           maxLength={1200}
           className={INPUT_CLASS}
         />
@@ -915,7 +1010,7 @@ export function CommunityInteractiveHub({ community }) {
               No discussions posted yet
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Be the first member to start a conversation in {community.name}.
+              Be the first member to start a conversation in {communityData.name}.
             </p>
           </div>
         ) : (

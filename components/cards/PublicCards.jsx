@@ -583,13 +583,24 @@ export function CommunityCard({ community, onMembershipChange }) {
               />
             </div>
           )}
-          <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
-            {community.name}
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Admin: <span className="text-slate-300">{community.admin_name}</span> ·{" "}
-            {community.campus_location}
-          </p>
+          <div className="flex items-center gap-2.5">
+            {community.avatar_url && (
+              <img
+                src={community.avatar_url}
+                alt={`${community.name} profile`}
+                className="h-9 w-9 shrink-0 rounded-xl border border-white/10 object-cover"
+              />
+            )}
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-semibold leading-snug text-white transition group-hover:text-brand-300">
+                {community.name}
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Admin: <span className="text-slate-300">{community.admin_name}</span> ·{" "}
+                {community.campus_location}
+              </p>
+            </div>
+          </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">
             {community.description}
           </p>

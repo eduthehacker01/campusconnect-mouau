@@ -1,0 +1,513 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
+import { getServiceClient } from "@/lib/server/datingPayments";
+
+export const dynamic = "force-dynamic";
+
+const MIN_NAME_LENGTH = 3;
+const MAX_NAME_LENGTH = 100;
+const MIN_DESC_LENGTH = 10;
+const MAX_DESC_LENGTH = 1200;
+
+function isValidSupabaseImageUrl(value) {
+  if (value === null || value === "") return true;
+  if (typeof value !== "string" || value.length > 600) return false;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const expectedBase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (expectedBase) {
+      const baseOrigin = new URL(expectedBase).origin;
+      if (parsed.origin !== baseOrigin) return false;
+    }
+    return parsed.pathname.includes("/storage/v1/object/public/");
+  } catch {
+    return false;
+  }
+}
+
+async function ensureActiveUser(service, userId) {
+  const { data: profile, error } = await service
+    .from("profiles")
+    .select("id, full_name, username, account_status, suspended_until")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error || !profile) {
+    return { profile: null, error: null };
+  }
+
+  const status = String(profile.account_status || "active").toLowerCase();
+  if (status === "banned" || status === "deleted") {
+    return {
+      profile,
+      error: "Your account is restricted from managing communities.",
+      status: 403,
+    };
+  }
+  if (status === "suspended") {
+    const untilMs = profile.suspended_until
+      ? new Date(profile.suspended_until).getTime()
+      : 0;
+    if (!Number.isFinite(untilMs) || untilMs > Date.now()) {
+      return {
+        profile,
+        error: "Suspended accounts cannot edit community settings.",
+        status: 403,
+      };
+    }
+  }
+  return { profile, error: null };
+}
+
+function getPermissionContext(community, callerId, membershipRole = null) {
+  const isOwner = Boolean(callerId && community?.admin_id === callerId);
+  const authIds = Array.isArray(community?.authorized_admin_ids)
+    ? community.authorized_admin_ids.map((id) => String(id))
+    : [];
+  const isAuthorizedAdmin = Boolean(
+    callerId && !isOwner && authIds.includes(String(callerId))
+  );
+  // Moderators and ordinary members cannot change community identity unless explicitly authorised by owner
+  const canEdit = Boolean(isOwner || isAuthorizedAdmin);
+  const canManageAdmins = isOwner;
+
+  let roleLabel = membershipRole || "visitor";
+  if (isOwner) roleLabel = "owner";
+  else if (isAuthorizedAdmin) roleLabel = "authorized_admin";
+
+  return {
+    isOwner,
+    isAuthorizedAdmin,
+    canEdit,
+    canManageAdmins,
+    roleLabel,
+    authIds,
+  };
+}
+
+export async function GET(request) {
+  const service = getServiceClient();
+  if (!service) {
+    return NextResponse.json(
+      { error: "Community management service is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const auth = await requireAuthenticatedUser(request);
+  if (auth.error) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const caller = auth.user;
+
+  const accountCheck = await ensureActiveUser(service, caller.id);
+  if (accountCheck.error) {
+    return NextResponse.json(
+      { error: accountCheck.error },
+      { status: accountCheck.status || 403 }
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const slug = String(searchParams.get("slug") || "").trim();
+  if (!slug) {
+    return NextResponse.json({ error: "Community slug is required." }, { status: 400 });
+  }
+
+  const { data: community, error: commErr } = await service
+    .from("communities")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (commErr || !community) {
+    return NextResponse.json({ error: "Community not found." }, { status: 404 });
+  }
+
+  const { data: callerMembership } = await service
+    .from("community_memberships")
+    .select("role")
+    .eq("community_slug", slug)
+    .eq("user_id", caller.id)
+    .maybeSingle();
+
+  const ctx = getPermissionContext(
+    community,
+    caller.id,
+    callerMembership?.role || null
+  );
+
+  let members = [];
+  if (ctx.isOwner) {
+    const { data: memRows } = await service
+      .from("community_memberships")
+      .select("user_id, role, created_at")
+      .eq("community_slug", slug)
+      .order("created_at", { ascending: true })
+      .limit(100);
+
+    const memberIds = Array.from(
+      new Set([
+        ...(Array.isArray(memRows) ? memRows.map((m) => m.user_id) : []),
+        ...ctx.authIds,
+      ].filter(Boolean))
+    );
+
+    const profileMap = new Map();
+    if (memberIds.length > 0) {
+      const { data: profs } = await service
+        .from("public_profiles")
+        .select("id, full_name, username, avatar_url")
+        .in("id", memberIds);
+      if (Array.isArray(profs)) {
+        for (const p of profs) {
+          if (p?.id) profileMap.set(String(p.id), p);
+        }
+      }
+    }
+
+    const memById = new Map(
+      (memRows || []).map((m) => [String(m.user_id), m])
+    );
+
+    members = memberIds
+      .filter((id) => String(id) !== String(community.admin_id))
+      .map((id) => {
+        const sid = String(id);
+        const prof = profileMap.get(sid);
+        const mem = memById.get(sid);
+        return {
+          userId: sid,
+          fullName: prof?.full_name || "MOUAU Member",
+          username: prof?.username || null,
+          avatarUrl: prof?.avatar_url || null,
+          role: mem?.role || "member",
+          isAuthorizedAdmin: ctx.authIds.includes(sid),
+        };
+      });
+  }
+
+  return NextResponse.json({
+    permissions: {
+      isOwner: ctx.isOwner,
+      isAuthorizedAdmin: ctx.isAuthorizedAdmin,
+      canEdit: ctx.canEdit,
+      canManageAdmins: ctx.canManageAdmins,
+      roleLabel: ctx.roleLabel,
+    },
+    members,
+    supportsExtendedFields: Object.prototype.hasOwnProperty.call(
+      community,
+      "authorized_admin_ids"
+    ),
+  });
+}
+
+export async function POST(request) {
+  const service = getServiceClient();
+  if (!service) {
+    return NextResponse.json(
+      { error: "Community management service is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const auth = await requireAuthenticatedUser(request);
+  if (auth.error) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const caller = auth.user;
+
+  const accountCheck = await ensureActiveUser(service, caller.id);
+  if (accountCheck.error) {
+    return NextResponse.json(
+      { error: accountCheck.error },
+      { status: accountCheck.status || 403 }
+    );
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+  }
+
+  const action = String(body.action || "").trim();
+  const slug = String(body.slug || "").trim();
+  if (!slug) {
+    return NextResponse.json({ error: "Community slug is required." }, { status: 400 });
+  }
+
+  const { data: existing, error: fetchErr } = await service
+    .from("communities")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (fetchErr || !existing) {
+    return NextResponse.json({ error: "Community not found." }, { status: 404 });
+  }
+
+  const ctx = getPermissionContext(existing, caller.id);
+
+  if (action === "update_identity") {
+    if (!ctx.canEdit) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the community owner or an owner-authorised community admin can edit this community.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const cleanName = String(body.name ?? existing.name ?? "").trim();
+    const cleanDescription = String(
+      body.description ?? existing.description ?? ""
+    ).trim();
+    const nextCoverUrl =
+      body.coverUrl === undefined
+        ? existing.image_url || null
+        : body.coverUrl
+        ? String(body.coverUrl).trim()
+        : null;
+    const nextAvatarUrl =
+      body.avatarUrl === undefined
+        ? existing.avatar_url || null
+        : body.avatarUrl
+        ? String(body.avatarUrl).trim()
+        : null;
+
+    if (cleanName.length < MIN_NAME_LENGTH || cleanName.length > MAX_NAME_LENGTH) {
+      return NextResponse.json(
+        {
+          error: `Community name must be between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (
+      cleanDescription.length < MIN_DESC_LENGTH ||
+      cleanDescription.length > MAX_DESC_LENGTH
+    ) {
+      return NextResponse.json(
+        {
+          error: `Community description must be between ${MIN_DESC_LENGTH} and ${MAX_DESC_LENGTH} characters.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (!isValidSupabaseImageUrl(nextCoverUrl)) {
+      return NextResponse.json(
+        { error: "Invalid community cover photo URL." },
+        { status: 400 }
+      );
+    }
+    if (!isValidSupabaseImageUrl(nextAvatarUrl)) {
+      return NextResponse.json(
+        { error: "Invalid community profile picture URL." },
+        { status: 400 }
+      );
+    }
+
+    const updatePayload = {
+      name: cleanName,
+      description: cleanDescription,
+      image_url: nextCoverUrl,
+      avatar_url: nextAvatarUrl,
+    };
+
+    let schemaWarning = null;
+    let { data: updated, error: updateErr } = await service
+      .from("communities")
+      .update(updatePayload)
+      .eq("id", existing.id)
+      .select("*")
+      .single();
+
+    if (
+      updateErr &&
+      /avatar_url|schema cache|42703/i.test(
+        `${updateErr.message || ""} ${updateErr.code || ""}`
+      )
+    ) {
+      const avatarChanged = nextAvatarUrl !== (existing.avatar_url || null);
+      if (avatarChanged && nextAvatarUrl) {
+        return NextResponse.json(
+          {
+            error:
+              "Database migration 068_community_edit_and_permissions.sql must be applied before saving a separate community profile picture.",
+          },
+          { status: 400 }
+        );
+      }
+      const { avatar_url: _omit, ...fallbackPayload } = updatePayload;
+      const retry = await service
+        .from("communities")
+        .update(fallbackPayload)
+        .eq("id", existing.id)
+        .select("*")
+        .single();
+      updated = retry.data;
+      updateErr = retry.error;
+      if (!retry.error) {
+        schemaWarning =
+          "Name, description, and cover photo saved. Run migration 068 in Supabase SQL Editor to enable separate profile picture and admin delegation columns.";
+      }
+    }
+
+    if (updateErr || !updated) {
+      return NextResponse.json(
+        { error: updateErr?.message || "Could not update community details." },
+        { status: 500 }
+      );
+    }
+
+    // Preserve all existing memberships and posts; keep display names in sync without changing IDs or slugs
+    if (cleanName !== existing.name) {
+      await service
+        .from("community_memberships")
+        .update({ community_name: cleanName })
+        .eq("community_slug", existing.slug);
+    }
+
+    try {
+      await service.from("account_activities").insert({
+        user_id: caller.id,
+        event_type: "community_edited",
+        description: `Updated community ${updated.name}`,
+        metadata: {
+          community_id: updated.id,
+          community_slug: updated.slug,
+          edited_by_role: ctx.isOwner ? "owner" : "authorized_admin",
+        },
+      });
+    } catch {}
+
+    revalidatePath("/communities");
+    revalidatePath(`/communities/${existing.slug}`);
+    revalidatePath("/dashboard/communities");
+
+    return NextResponse.json({ community: updated, schemaWarning });
+  }
+
+  if (action === "set_admin_edit_permission") {
+    if (!ctx.canManageAdmins) {
+      return NextResponse.json(
+        { error: "Only the community owner can manage admin edit permissions." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      !Object.prototype.hasOwnProperty.call(existing, "authorized_admin_ids")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Please apply supabase/migrations/068_community_edit_and_permissions.sql first to manage owner-authorised community admins.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const authorize = Boolean(body.authorized);
+    let targetUserId = body.targetUserId ? String(body.targetUserId).trim() : "";
+    const targetUsername = body.targetUsername
+      ? String(body.targetUsername).trim().replace(/^@+/, "")
+      : "";
+
+    if (!targetUserId && targetUsername) {
+      const { data: prof } = await service
+        .from("public_profiles")
+        .select("id")
+        .ilike("username", targetUsername)
+        .maybeSingle();
+      if (prof?.id) targetUserId = String(prof.id);
+    }
+
+    if (!targetUserId) {
+      return NextResponse.json(
+        { error: "Member could not be found. Check their @username and try again." },
+        { status: 404 }
+      );
+    }
+
+    if (targetUserId === String(existing.admin_id)) {
+      return NextResponse.json(
+        { error: "The community owner already has full editing permission." },
+        { status: 400 }
+      );
+    }
+
+    if (authorize) {
+      const { data: mem } = await service
+        .from("community_memberships")
+        .select("id")
+        .eq("community_slug", existing.slug)
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      if (!mem) {
+        return NextResponse.json(
+          {
+            error:
+              "This user must join the community first before you can authorise them as a community admin.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const currentSet = new Set(ctx.authIds);
+    if (authorize) currentSet.add(targetUserId);
+    else currentSet.delete(targetUserId);
+    const nextAuthIds = Array.from(currentSet);
+
+    const { error: updErr } = await service
+      .from("communities")
+      .update({ authorized_admin_ids: nextAuthIds })
+      .eq("id", existing.id);
+
+    if (updErr) {
+      return NextResponse.json(
+        { error: updErr.message || "Could not update admin edit permission." },
+        { status: 500 }
+      );
+    }
+
+    await service
+      .from("community_memberships")
+      .update({ role: authorize ? "admin" : "member" })
+      .eq("community_slug", existing.slug)
+      .eq("user_id", targetUserId);
+
+    try {
+      await service.from("account_activities").insert({
+        user_id: caller.id,
+        event_type: authorize
+          ? "community_admin_authorized"
+          : "community_admin_revoked",
+        description: `${
+          authorize ? "Authorised" : "Revoked"
+        } community edit permission in ${existing.name}`,
+        metadata: {
+          community_id: existing.id,
+          community_slug: existing.slug,
+          target_user_id: targetUserId,
+        },
+      });
+    } catch {}
+
+    revalidatePath(`/communities/${existing.slug}`);
+
+    return NextResponse.json({
+      ok: true,
+      authorizedAdminIds: nextAuthIds,
+    });
+  }
+
+  return NextResponse.json({ error: "Unsupported action." }, { status: 400 });
+}
