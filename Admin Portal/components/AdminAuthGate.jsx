@@ -16,7 +16,7 @@ export function useAdminPortal() {
 }
 
 const ADMIN_SESSION_CACHE_KEY = "mouau_admin_session_cache_v2";
-const ADMIN_SESSION_CACHE_TTL_MS = 15 * 60 * 1000;
+const ADMIN_SESSION_CACHE_TTL_MS = 60 * 60 * 1000;
 
 function readCachedAdminSession() {
   if (typeof window === "undefined") return null;
