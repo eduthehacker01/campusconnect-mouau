@@ -10,7 +10,7 @@ import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
 import { MediaSlideshow } from "@/components/media/MediaSlideshow";
-import { extractBlogMedia, extractBusinessMedia, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
+import { extractAccommodationMedia, extractBlogMedia, extractBusinessMedia, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -718,9 +718,21 @@ export function PersonCard({ person, matchReasons = [] }) {
 }
 
 export function AccommodationCard({ item }) {
+  const { mediaItems, cleanText } = extractAccommodationMedia(item);
+
   return (
     <article className="surface-card flex flex-col justify-between p-5">
       <div>
+        {mediaItems.length > 0 && (
+          <MediaSlideshow
+            mediaItems={mediaItems}
+            href={`/accommodation/${item.slug}`}
+            alt={item.title}
+            containerClassName="mb-3.5 rounded-xl border border-white/[0.08] bg-forest-950/70"
+            mediaHeightClass="h-48 w-full"
+            imageFitClass="object-contain"
+          />
+        )}
         <div className="flex items-center justify-between gap-2">
           <Badge
             variant={item.listing_type.includes("Roommate") ? "gold" : "brand"}
@@ -743,7 +755,7 @@ export function AccommodationCard({ item }) {
         </Link>
 
         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          {item.description}
+          {cleanText}
         </p>
 
         <p className="mt-4 text-lg font-bold tabular-nums text-white">

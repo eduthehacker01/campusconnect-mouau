@@ -14,6 +14,7 @@ import {
   publishAccommodationListing,
   publishLostFoundListing,
   updateEventListing,
+  uploadAccommodationMedia,
   uploadBlogImage,
   uploadBlogMedia,
   uploadBusinessImage,
@@ -399,6 +400,7 @@ function PublishHubContent() {
     description: "",
   });
   const [businessMedia, setBusinessMedia] = useState([]); // [{ id, kind, file, previewUrl, durationSec }], max 10, max 2 videos
+  const [accomMedia, setAccomMedia] = useState([]); // [{ id, kind, file, previewUrl, durationSec }], max 10, max 2 videos
 
   const [opportunityForm, setOpportunityForm] = useState({
     title: "",
@@ -1038,6 +1040,16 @@ function PublishHubContent() {
         setSubmitting(false);
         return setError("Please type your accommodation location.");
       }
+      const uploadedAccomMedia = [];
+      for (const item of accomMedia.slice(0, MAX_GALLERY_MEDIA_ITEMS)) {
+        const uploaded = await uploadAccommodationMedia(user.id, item.file);
+        if (uploaded.error) {
+          setSubmitting(false);
+          setError(uploaded.error);
+          return;
+        }
+        if (uploaded.url) uploadedAccomMedia.push({ url: uploaded.url, type: uploaded.type || item.kind });
+      }
       result = await publishAccommodationListing({
         userId: user.id,
         listerName: displayName,
@@ -1047,6 +1059,7 @@ function PublishHubContent() {
           accomForm.campusLocation === "Other"
             ? accomForm.customLocation.trim()
             : accomForm.campusLocation,
+        mediaItems: uploadedAccomMedia,
       });
       href = `/accommodation/${result.item?.slug || ""}`;
     } else if (activeTab === "lost-found") {
@@ -1149,6 +1162,8 @@ function PublishHubContent() {
         content: "",
       }));
     } else if (activeTab === "accommodation") {
+      accomMedia.forEach((m) => m?.previewUrl && URL.revokeObjectURL(m.previewUrl));
+      setAccomMedia([]);
       setAccomForm((p) => ({ ...p, title: "", customLocation: "", priceNgn: "", area: "", description: "" }));
     } else if (activeTab === "lost-found") {
       if (lfPhoto?.previewUrl) URL.revokeObjectURL(lfPhoto.previewUrl);
@@ -1716,6 +1731,15 @@ function PublishHubContent() {
                 className={INPUT_CLASS}
               />
             </div>
+
+            <MediaGalleryPickerField
+              title="Room / Lodge Photos & Short Videos (Optional)"
+              subtitle="Add up to 10 items total (e.g. photos of the room, bathroom, compound, and up to 2 short video tours)."
+              items={accomMedia}
+              onAddFiles={(files) => addGalleryMediaFiles(files, accomMedia, setAccomMedia)}
+              onRemoveItem={(id) => removeGalleryMediaItem(id, setAccomMedia)}
+              onOpenCamera={() => setCameraTarget("accommodation")}
+            />
           </>
         )}
 
@@ -2276,6 +2300,10 @@ function PublishHubContent() {
               }
               if (cameraTarget === "business") {
                 addGalleryMediaFiles([file], businessMedia, setBusinessMedia);
+                return;
+              }
+              if (cameraTarget === "accommodation") {
+                addGalleryMediaFiles([file], accomMedia, setAccomMedia);
                 return;
               }
               if (cameraTarget === "blog") {

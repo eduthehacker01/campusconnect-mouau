@@ -5,8 +5,9 @@ import { Badge } from "@/components/ui/Badge";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { ListingDetailActions } from "@/components/listings/ListingDetailActions";
+import { MediaSlideshow } from "@/components/media/MediaSlideshow";
 import { getAccommodationBySlug } from "@/lib/data/publicQueries";
-import { formatNaira } from "@/lib/utils/format";
+import { extractAccommodationMedia, formatNaira } from "@/lib/utils/format";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -22,6 +23,8 @@ export default async function AccommodationDetailPage({ params }) {
   const { slug } = await params;
   const item = await getAccommodationBySlug(slug);
   if (!item) notFound();
+
+  const { mediaItems, cleanText } = extractAccommodationMedia(item);
 
   return (
     <div className="space-y-6">
@@ -60,12 +63,23 @@ export default async function AccommodationDetailPage({ params }) {
             </p>
           </div>
 
+          {mediaItems.length > 0 && (
+            <MediaSlideshow
+              mediaItems={mediaItems}
+              alt={item.title}
+              containerClassName="overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/75"
+              mediaHeightClass="h-64 sm:h-80 w-full"
+              imageFitClass="object-contain"
+              enableLightbox
+            />
+          )}
+
           <div>
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
               Description
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              {item.description}
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+              {cleanText}
             </p>
           </div>
 
