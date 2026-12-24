@@ -186,7 +186,7 @@ export function DatingProfileModal({
         </button>
 
         {/* Story / Multi-Media Header */}
-        <div className="relative h-[380px] w-full bg-forest-950">
+        <div data-keep-dark="true" className="relative h-[380px] w-full bg-forest-950">
           {/* Top Story Progress Bars */}
           {media.length > 1 && (
             <div className="absolute inset-x-3 top-2.5 z-20 flex gap-1 pr-11">
@@ -268,7 +268,7 @@ export function DatingProfileModal({
 
           {/* Bottom Name Overlay */}
           {activeSlide?.type !== "video" && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-14">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent px-4 pb-3.5 pt-16">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xl font-bold text-white">
                   {p.display_name}
