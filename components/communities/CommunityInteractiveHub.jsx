@@ -867,6 +867,25 @@ export function CommunityInteractiveHub({ community }) {
             </p>
           </div>
         )}
+
+        {communityData.rules && communityData.rules.trim() && (
+          <div className="mt-4 rounded-xl border border-white/[0.08] bg-forest-950/50 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
+              Community Rules
+            </p>
+            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-300">
+              {communityData.rules
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean)
+                .map((rule, idx) => (
+                  <li key={`${idx}-${rule.slice(0, 20)}`} className="whitespace-pre-wrap">
+                    {rule}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <CommunitySettingsModal

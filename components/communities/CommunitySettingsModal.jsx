@@ -11,6 +11,10 @@ import {
   uploadCommunityImage,
   validateCommunityImageFile,
 } from "@/lib/data/socialClient";
+import {
+  COMMUNITY_EDIT_CATEGORIES,
+  SUGGESTED_COMMUNITY_RULES,
+} from "@/lib/utils/communityMeta";
 import { INPUT_CLASS, initials } from "@/lib/utils/format";
 import {
   AlertIcon,
@@ -38,7 +42,10 @@ export function CommunitySettingsModal({
   const [activeTab, setActiveTab] = useState("edit");
 
   const [name, setName] = useState(community?.name || "");
+  const [category, setCategory] = useState("Technology");
+  const [customCategory, setCustomCategory] = useState("");
   const [description, setDescription] = useState(community?.description || "");
+  const [rules, setRules] = useState(community?.rules || "");
 
   const [avatarUrl, setAvatarUrl] = useState(community?.avatar_url || "");
   const [avatarFile, setAvatarFile] = useState(null);
@@ -66,7 +73,25 @@ export function CommunitySettingsModal({
   useEffect(() => {
     if (!open) return;
     setName(community?.name || "");
+    const existingCat = String(community?.category || "").trim();
+    const isPresetCat = COMMUNITY_EDIT_CATEGORIES.some(
+      (c) => c !== "Other" && c.toLowerCase() === existingCat.toLowerCase()
+    );
+    if (isPresetCat) {
+      const matched = COMMUNITY_EDIT_CATEGORIES.find(
+        (c) => c !== "Other" && c.toLowerCase() === existingCat.toLowerCase()
+      );
+      setCategory(matched || "Technology");
+      setCustomCategory("");
+    } else if (existingCat) {
+      setCategory("Other");
+      setCustomCategory(existingCat);
+    } else {
+      setCategory("Technology");
+      setCustomCategory("");
+    }
     setDescription(community?.description || "");
+    setRules(community?.rules || "");
     setAvatarUrl(community?.avatar_url || "");
     setCoverUrl(community?.image_url || "");
     setAvatarFile(null);
@@ -152,13 +177,24 @@ export function CommunitySettingsModal({
     setFormError("");
 
     const cleanName = name.trim();
+    const resolvedCategory =
+      category === "Other" ? customCategory.trim() || "General" : category;
     const cleanDescription = description.trim();
+    const cleanRules = rules.trim();
     if (cleanName.length < 3 || cleanName.length > 100) {
       setFormError("Community name must be between 3 and 100 characters.");
       return;
     }
+    if (resolvedCategory.length < 2 || resolvedCategory.length > 60) {
+      setFormError("Please enter a valid community category (2–60 characters).");
+      return;
+    }
     if (cleanDescription.length < 10 || cleanDescription.length > 1200) {
       setFormError("Description must be between 10 and 1,200 characters.");
+      return;
+    }
+    if (cleanRules.length > 1500) {
+      setFormError("Community rules must be 1,500 characters or fewer.");
       return;
     }
 
@@ -199,7 +235,9 @@ export function CommunitySettingsModal({
       await updateCommunityIdentity({
         slug: community.slug,
         name: cleanName,
+        category: resolvedCategory,
         description: cleanDescription,
+        rules: cleanRules,
         avatarUrl: finalAvatarUrl,
         coverUrl: finalCoverUrl,
       });
@@ -461,26 +499,70 @@ export function CommunitySettingsModal({
                 </div>
               </div>
 
-              {/* Community Name */}
-              <div>
-                <label
-                  htmlFor="edit-community-name"
-                  className="mb-1.5 block text-xs font-semibold text-white"
-                >
-                  Community Name *
-                </label>
-                <input
-                  id="edit-community-name"
-                  type="text"
-                  required
-                  minLength={3}
-                  maxLength={100}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter community name"
-                  className={INPUT_CLASS}
-                />
+              {/* Community Name & Category */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="edit-community-name"
+                    className="mb-1.5 block text-xs font-semibold text-white"
+                  >
+                    Community Name *
+                  </label>
+                  <input
+                    id="edit-community-name"
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={100}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter community name"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-community-category"
+                    className="mb-1.5 block text-xs font-semibold text-white"
+                  >
+                    Category *
+                  </label>
+                  <select
+                    id="edit-community-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {COMMUNITY_EDIT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {category === "Other" && (
+                <div>
+                  <label
+                    htmlFor="edit-community-custom-category"
+                    className="mb-1.5 block text-xs font-semibold text-white"
+                  >
+                    Custom Category *
+                  </label>
+                  <input
+                    id="edit-community-custom-category"
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Type your community category…"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              )}
 
               {/* Community Description */}
               <div>
@@ -503,6 +585,44 @@ export function CommunitySettingsModal({
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
                   Existing members, posts, comments, and your community link remain unchanged.
+                </p>
+              </div>
+
+              {/* Suggested Community Rules (Optional) */}
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="edit-community-rules"
+                    className="text-xs font-semibold text-white"
+                  >
+                    Community Rules (Optional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const starter = SUGGESTED_COMMUNITY_RULES.map(
+                        (r, i) => `${i + 1}. ${r}`
+                      ).join("\n");
+                      setRules((prev) =>
+                        prev.trim() ? `${prev.trim()}\n${starter}` : starter
+                      );
+                    }}
+                    className="text-[11px] font-semibold text-brand-400 transition hover:text-brand-300"
+                  >
+                    + Use Suggested Campus Rules
+                  </button>
+                </div>
+                <textarea
+                  id="edit-community-rules"
+                  rows={4}
+                  maxLength={1500}
+                  value={rules}
+                  onChange={(e) => setRules(e.target.value)}
+                  placeholder={"Optional — list rules on separate lines, e.g.\n1. Be respectful to all members.\n2. Stay on topic and avoid spam."}
+                  className={INPUT_CLASS}
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Optional. Put each rule on a new line; leave empty if you don&apos;t need rules.
                 </p>
               </div>
 

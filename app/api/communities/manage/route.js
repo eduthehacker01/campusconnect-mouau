@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
+import {
+  encodeFallbackLatestPostPreview,
+  hydrateCommunityRow,
+} from "@/lib/utils/communityMeta";
 
 export const dynamic = "force-dynamic";
 
 const MIN_NAME_LENGTH = 3;
 const MAX_NAME_LENGTH = 100;
+const MIN_CATEGORY_LENGTH = 2;
+const MAX_CATEGORY_LENGTH = 60;
 const MIN_DESC_LENGTH = 10;
 const MAX_DESC_LENGTH = 1200;
+const MAX_RULES_LENGTH = 1500;
 
 function isValidSupabaseImageUrl(value) {
   if (value === null || value === "") return true;
@@ -264,19 +271,28 @@ export async function POST(request) {
       );
     }
 
-    const cleanName = String(body.name ?? existing.name ?? "").trim();
-    const cleanDescription = String(
-      body.description ?? existing.description ?? ""
+    const hydratedExisting = hydrateCommunityRow(existing);
+    const cleanName = String(body.name ?? hydratedExisting.name ?? "").trim();
+    const cleanCategory = String(
+      body.category ?? hydratedExisting.category ?? ""
     ).trim();
+    const cleanDescription = String(
+      body.description ?? hydratedExisting.description ?? ""
+    ).trim();
+    const cleanRulesRaw =
+      body.rules === undefined
+        ? hydratedExisting.rules || ""
+        : String(body.rules || "");
+    const cleanRules = cleanRulesRaw.trim() ? cleanRulesRaw.trim() : null;
     const nextCoverUrl =
       body.coverUrl === undefined
-        ? existing.image_url || null
+        ? hydratedExisting.image_url || null
         : body.coverUrl
         ? String(body.coverUrl).trim()
         : null;
     const nextAvatarUrl =
       body.avatarUrl === undefined
-        ? existing.avatar_url || null
+        ? hydratedExisting.avatar_url || null
         : body.avatarUrl
         ? String(body.avatarUrl).trim()
         : null;
@@ -290,12 +306,31 @@ export async function POST(request) {
       );
     }
     if (
+      cleanCategory.length < MIN_CATEGORY_LENGTH ||
+      cleanCategory.length > MAX_CATEGORY_LENGTH
+    ) {
+      return NextResponse.json(
+        {
+          error: `Community category must be between ${MIN_CATEGORY_LENGTH} and ${MAX_CATEGORY_LENGTH} characters.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (
       cleanDescription.length < MIN_DESC_LENGTH ||
       cleanDescription.length > MAX_DESC_LENGTH
     ) {
       return NextResponse.json(
         {
           error: `Community description must be between ${MIN_DESC_LENGTH} and ${MAX_DESC_LENGTH} characters.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (cleanRules && cleanRules.length > MAX_RULES_LENGTH) {
+      return NextResponse.json(
+        {
+          error: `Community rules must be ${MAX_RULES_LENGTH} characters or fewer.`,
         },
         { status: 400 }
       );
@@ -315,12 +350,15 @@ export async function POST(request) {
 
     const updatePayload = {
       name: cleanName,
+      category: cleanCategory,
       description: cleanDescription,
+      rules: cleanRules,
       image_url: nextCoverUrl,
       avatar_url: nextAvatarUrl,
+      // Restore plain pinned topic text when native columns exist
+      latest_post_preview: hydratedExisting.latest_post_preview || null,
     };
 
-    let schemaWarning = null;
     let { data: updated, error: updateErr } = await service
       .from("communities")
       .update(updatePayload)
@@ -330,21 +368,23 @@ export async function POST(request) {
 
     if (
       updateErr &&
-      /avatar_url|schema cache|42703/i.test(
+      /avatar_url|rules|schema cache|42703/i.test(
         `${updateErr.message || ""} ${updateErr.code || ""}`
       )
     ) {
-      const avatarChanged = nextAvatarUrl !== (existing.avatar_url || null);
-      if (avatarChanged && nextAvatarUrl) {
-        return NextResponse.json(
-          {
-            error:
-              "Database migration 068_community_edit_and_permissions.sql must be applied before saving a separate community profile picture.",
-          },
-          { status: 400 }
-        );
-      }
-      const { avatar_url: _omit, ...fallbackPayload } = updatePayload;
+      // Seamless fallback when migration 068 columns are not yet applied in Postgres:
+      // save name, category, description, cover photo natively and encode avatar_url + rules
+      // transparently inside latest_post_preview (hydrated cleanly on read).
+      const fallbackPayload = {
+        name: cleanName,
+        category: cleanCategory,
+        description: cleanDescription,
+        image_url: nextCoverUrl,
+        latest_post_preview: encodeFallbackLatestPostPreview(
+          existing.latest_post_preview,
+          { avatarUrl: nextAvatarUrl, rules: cleanRules }
+        ),
+      };
       const retry = await service
         .from("communities")
         .update(fallbackPayload)
@@ -353,10 +393,6 @@ export async function POST(request) {
         .single();
       updated = retry.data;
       updateErr = retry.error;
-      if (!retry.error) {
-        schemaWarning =
-          "Name, description, and cover photo saved. Run migration 068 in Supabase SQL Editor to enable separate profile picture and admin delegation columns.";
-      }
     }
 
     if (updateErr || !updated) {
@@ -365,6 +401,8 @@ export async function POST(request) {
         { status: 500 }
       );
     }
+
+    const hydratedUpdated = hydrateCommunityRow(updated);
 
     // Preserve all existing memberships and posts; keep display names in sync without changing IDs or slugs
     if (cleanName !== existing.name) {
@@ -378,10 +416,10 @@ export async function POST(request) {
       await service.from("account_activities").insert({
         user_id: caller.id,
         event_type: "community_edited",
-        description: `Updated community ${updated.name}`,
+        description: `Updated community ${hydratedUpdated.name}`,
         metadata: {
-          community_id: updated.id,
-          community_slug: updated.slug,
+          community_id: hydratedUpdated.id,
+          community_slug: hydratedUpdated.slug,
           edited_by_role: ctx.isOwner ? "owner" : "authorized_admin",
         },
       });
@@ -391,7 +429,7 @@ export async function POST(request) {
     revalidatePath(`/communities/${existing.slug}`);
     revalidatePath("/dashboard/communities");
 
-    return NextResponse.json({ community: updated, schemaWarning });
+    return NextResponse.json({ community: hydratedUpdated });
   }
 
   if (action === "set_admin_edit_permission") {

@@ -4,9 +4,12 @@
 -- slugs, IDs, memberships, posts, or comments.
 -- ============================================================================
 
--- 1. Add separate Community Profile Picture (avatar_url) and Owner-Authorised Admins list
+-- 1. Add separate Community Profile Picture (avatar_url), optional rules, and Owner-Authorised Admins list
 alter table public.communities
   add column if not exists avatar_url text;
+
+alter table public.communities
+  add column if not exists rules text;
 
 alter table public.communities
   add column if not exists authorized_admin_ids uuid[] not null default '{}'::uuid[];
@@ -36,6 +39,7 @@ grant update (
   category,
   campus_location,
   description,
+  rules,
   is_public,
   image_url,
   avatar_url,
@@ -77,10 +81,9 @@ begin
   new.is_sample := old.is_sample;
   new.created_at := old.created_at;
 
-  -- Only the Community Owner may alter authorized_admin_ids, category, campus_location, or is_public
+  -- Only the Community Owner may alter authorized_admin_ids, campus_location, or is_public
   if not v_is_owner then
     if new.authorized_admin_ids is distinct from old.authorized_admin_ids
-       or new.category is distinct from old.category
        or new.campus_location is distinct from old.campus_location
        or new.is_public is distinct from old.is_public then
       raise exception 'Only the community owner can manage community admin permissions or structural settings.'
