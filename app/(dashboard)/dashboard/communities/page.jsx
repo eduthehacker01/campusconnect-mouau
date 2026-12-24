@@ -10,17 +10,16 @@ import {
   fetchUserFollowing,
   toggleCommunityMembership,
   toggleFollowUser,
+  validateCommunityImageFile,
 } from "@/lib/data/socialClient";
+import {
+  COMMUNITY_EDIT_CATEGORIES,
+  SUGGESTED_COMMUNITY_RULES,
+} from "@/lib/utils/communityMeta";
+import { initials } from "@/lib/utils/format";
 import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, UsersIcon } from "@/components/ui/Icons";
 
-const COMMUNITY_CATEGORIES = [
-  "Technology",
-  "Business",
-  "Sports",
-  "Career",
-  "Academics",
-  "Other",
-];
+const COMMUNITY_CATEGORIES = COMMUNITY_EDIT_CATEGORIES;
 
 export default function DashboardCommunitiesPage() {
   const router = useRouter();
@@ -35,6 +34,9 @@ export default function DashboardCommunitiesPage() {
   const [cCustomCategory, setCCustomCategory] = useState("");
   const [cLocation, setCLocation] = useState("MOUAU, Umudike");
   const [cDescription, setCDescription] = useState("");
+  const [cRules, setCRules] = useState("");
+  const [cAvatarFile, setCAvatarFile] = useState(null);
+  const [cAvatarPreview, setCAvatarPreview] = useState("");
   const [cImageFile, setCImageFile] = useState(null);
   const [cImagePreview, setCImagePreview] = useState("");
   const [creating, setCreating] = useState(false);
@@ -103,11 +105,27 @@ export default function DashboardCommunitiesPage() {
     }
   };
 
+  const handleSelectAvatar = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const check = validateCommunityImageFile(file, "avatar");
+    if (!check.ok) {
+      showToast(check.error);
+      e.target.value = "";
+      return;
+    }
+    if (cAvatarPreview) URL.revokeObjectURL(cAvatarPreview);
+    setCAvatarFile(file);
+    setCAvatarPreview(URL.createObjectURL(file));
+  };
+
   const handleSelectImage = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast("Please select a picture file.");
+    const check = validateCommunityImageFile(file, "cover");
+    if (!check.ok) {
+      showToast(check.error);
+      e.target.value = "";
       return;
     }
     if (cImagePreview) URL.revokeObjectURL(cImagePreview);
@@ -132,7 +150,9 @@ export default function DashboardCommunitiesPage() {
       category: resolvedCategory,
       campusLocation: cLocation,
       description: cDescription,
+      rules: cRules,
       imageFile: cImageFile,
+      avatarFile: cAvatarFile,
     });
     setCreating(false);
     if (error || !community) {
@@ -145,13 +165,20 @@ export default function DashboardCommunitiesPage() {
         id: community.id || `new-${Date.now()}`,
         community_slug: community.slug,
         community_name: community.name,
+        avatar_url: community.avatar_url || null,
+        image_url: community.image_url || null,
+        category: community.category || null,
         created_at: new Date().toISOString(),
       },
       ...prev,
     ]);
     setCName("");
     setCDescription("");
+    setCRules("");
     setCCustomCategory("");
+    if (cAvatarPreview) URL.revokeObjectURL(cAvatarPreview);
+    setCAvatarFile(null);
+    setCAvatarPreview("");
     if (cImagePreview) URL.revokeObjectURL(cImagePreview);
     setCImageFile(null);
     setCImagePreview("");
@@ -290,35 +317,99 @@ export default function DashboardCommunitiesPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Community Cover Image (Optional)
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleSelectImage}
-              className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-300 hover:file:bg-brand-500/30"
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-medium text-slate-300">
+                Community Rules (Optional)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const starter = SUGGESTED_COMMUNITY_RULES.map(
+                    (r, i) => `${i + 1}. ${r}`
+                  ).join("\n");
+                  setCRules((prev) =>
+                    prev.trim() ? `${prev.trim()}\n${starter}` : starter
+                  );
+                }}
+                className="rounded-lg border border-brand-500/30 bg-brand-600/10 px-2.5 py-1 text-[11px] font-semibold text-brand-300 transition hover:bg-brand-600/20"
+              >
+                + Use Suggested Campus Rules
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              maxLength={1500}
+              value={cRules}
+              onChange={(e) => setCRules(e.target.value)}
+              placeholder={"Optional — list rules on separate lines, e.g.\n1. Be respectful to all members."}
+              className="input-field min-h-[84px]"
             />
-            {cImagePreview && (
-              <div className="mt-2 flex items-center gap-3">
-                <img
-                  src={cImagePreview}
-                  alt="Cover preview"
-                  className="h-20 w-32 rounded-xl border border-white/10 object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    URL.revokeObjectURL(cImagePreview);
-                    setCImageFile(null);
-                    setCImagePreview("");
-                  }}
-                  className="text-xs font-medium text-rose-400 hover:underline"
-                >
-                  Remove image
-                </button>
-              </div>
-            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Community Profile Picture (Optional · max 3MB)
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleSelectAvatar}
+                className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-300 hover:file:bg-brand-500/30"
+              />
+              {cAvatarPreview && (
+                <div className="mt-2 flex items-center gap-3">
+                  <img
+                    src={cAvatarPreview}
+                    alt="Profile picture preview"
+                    className="h-14 w-14 rounded-2xl border border-white/10 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(cAvatarPreview);
+                      setCAvatarFile(null);
+                      setCAvatarPreview("");
+                    }}
+                    className="text-xs font-medium text-rose-400 hover:underline"
+                  >
+                    Remove picture
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Community Cover Photo (Optional · max 5MB)
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleSelectImage}
+                className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-300 hover:file:bg-brand-500/30"
+              />
+              {cImagePreview && (
+                <div className="mt-2 flex items-center gap-3">
+                  <img
+                    src={cImagePreview}
+                    alt="Cover preview"
+                    className="h-20 w-32 rounded-xl border border-white/10 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(cImagePreview);
+                      setCImageFile(null);
+                      setCImagePreview("");
+                    }}
+                    className="text-xs font-medium text-rose-400 hover:underline"
+                  >
+                    Remove image
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1">
@@ -366,42 +457,88 @@ export default function DashboardCommunitiesPage() {
           </div>
         ) : (
           <div className="mt-4 space-y-2.5">
-            {communities.map((c) => (
-              <div
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4"
-              >
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/communities/${c.community_slug}`}
-                    className="block truncate text-sm font-semibold text-white transition hover:text-brand-300"
-                  >
-                    {c.community_name}
-                  </Link>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Joined{" "}
-                    {new Date(c.created_at).toLocaleDateString("en-NG", {
-                      dateStyle: "medium",
-                    })}
-                  </p>
+            {communities.map((c) => {
+              const avatarSrc = c.avatar_url || c.image_url || "";
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => router.push(`/communities/${c.community_slug}`)}
+                  role="link"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      router.push(`/communities/${c.community_slug}`);
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 transition hover:border-brand-500/40"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Link
+                      href={`/communities/${c.community_slug}`}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Open ${c.community_name}`}
+                      className="shrink-0"
+                    >
+                      {avatarSrc ? (
+                        <img
+                          src={avatarSrc}
+                          alt={c.community_name}
+                          className="h-11 w-11 rounded-xl border border-white/[0.12] object-cover transition group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-xs font-bold text-brand-300">
+                          {initials(c.community_name)}
+                        </div>
+                      )}
+                    </Link>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/communities/${c.community_slug}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300"
+                        >
+                          {c.community_name}
+                        </Link>
+                        {c.category && (
+                          <span className="rounded-md border border-brand-500/25 bg-brand-600/10 px-2 py-0.5 text-[10px] font-semibold text-brand-400">
+                            {c.category}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Joined{" "}
+                        {new Date(c.created_at).toLocaleDateString("en-NG", {
+                          dateStyle: "medium",
+                        })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Link
+                      href={`/communities/${c.community_slug}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="btn-secondary px-3 py-1.5"
+                    >
+                      Open
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleLeave(c);
+                      }}
+                      className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
+                    >
+                      Leave
+                    </button>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Link
-                    href={`/communities/${c.community_slug}`}
-                    className="btn-secondary px-3 py-1.5"
-                  >
-                    Open
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleLeave(c)}
-                    className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
-                  >
-                    Leave
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

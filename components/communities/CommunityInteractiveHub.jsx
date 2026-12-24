@@ -506,6 +506,7 @@ export function CommunityInteractiveHub({ community }) {
     supportsExtendedFields: true,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState(null);
 
   const [isMember, setIsMember] = useState(false);
   const [extraMembers, setExtraMembers] = useState(0);
@@ -782,11 +783,23 @@ export function CommunityInteractiveHub({ community }) {
       <section className="surface-panel overflow-hidden p-6 sm:p-8">
         {communityData.image_url && (
           <div className="-mx-6 -mt-6 mb-5 overflow-hidden border-b border-white/[0.08] bg-forest-950 sm:-mx-8 sm:-mt-8">
-            <img
-              src={communityData.image_url}
-              alt={`${communityData.name} cover`}
-              className="h-36 w-full object-cover sm:h-48"
-            />
+            <button
+              type="button"
+              onClick={() =>
+                setLightboxMedia({
+                  url: communityData.image_url,
+                  label: `${communityData.name} Cover Photo`,
+                })
+              }
+              aria-label={`View ${communityData.name} cover photo`}
+              className="block w-full cursor-zoom-in text-left"
+            >
+              <img
+                src={communityData.image_url}
+                alt={`${communityData.name} cover`}
+                className="h-36 w-full object-cover transition hover:opacity-95 sm:h-48"
+              />
+            </button>
           </div>
         )}
 
@@ -803,11 +816,23 @@ export function CommunityInteractiveHub({ community }) {
 
             <div className="mt-3 flex items-center gap-3.5">
               {communityData.avatar_url && (
-                <img
-                  src={communityData.avatar_url}
-                  alt={`${communityData.name} profile picture`}
-                  className="h-14 w-14 shrink-0 rounded-2xl border border-white/[0.14] object-cover sm:h-16 sm:w-16"
-                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxMedia({
+                      url: communityData.avatar_url,
+                      label: `${communityData.name} Profile Picture`,
+                    })
+                  }
+                  aria-label={`View ${communityData.name} profile picture`}
+                  className="shrink-0 cursor-zoom-in rounded-2xl transition hover:opacity-90"
+                >
+                  <img
+                    src={communityData.avatar_url}
+                    alt={`${communityData.name} profile picture`}
+                    className="h-14 w-14 rounded-2xl border border-white/[0.14] object-cover sm:h-16 sm:w-16"
+                  />
+                </button>
               )}
               <div className="min-w-0">
                 <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -905,6 +930,35 @@ export function CommunityInteractiveHub({ community }) {
           });
         }}
       />
+
+      {lightboxMedia && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxMedia(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxMedia.label}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90dvh] max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxMedia(null)}
+              aria-label="Close image preview"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white transition hover:bg-black"
+            >
+              ✕
+            </button>
+            <img
+              src={lightboxMedia.url}
+              alt={lightboxMedia.label}
+              className="max-h-[85dvh] w-auto max-w-full object-contain"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Post Composer */}
       <form

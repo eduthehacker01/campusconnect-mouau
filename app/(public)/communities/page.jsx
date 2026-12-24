@@ -15,7 +15,7 @@ export const metadata = {
     "Discover student and local communities across technology, entrepreneurship, sports, and careers around MOUAU and Umudike.",
 };
 
-const COMMUNITY_CATEGORIES = ["All", "Technology", "Business", "Sports", "Career"];
+const COMMUNITY_CATEGORIES = ["All", "Technology", "Business", "Sports", "Career", "Academics"];
 
 export default async function CommunitiesPage({ searchParams }) {
   const sp = (await searchParams) || {};

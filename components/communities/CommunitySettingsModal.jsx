@@ -607,7 +607,7 @@ export function CommunitySettingsModal({
                         prev.trim() ? `${prev.trim()}\n${starter}` : starter
                       );
                     }}
-                    className="text-[11px] font-semibold text-brand-400 transition hover:text-brand-300"
+                    className="rounded-lg border border-brand-500/30 bg-brand-600/10 px-2.5 py-1 text-[11px] font-semibold text-brand-400 transition hover:bg-brand-600/20"
                   >
                     + Use Suggested Campus Rules
                   </button>
