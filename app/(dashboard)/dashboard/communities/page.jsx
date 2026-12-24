@@ -33,6 +33,7 @@ export default function DashboardCommunitiesPage() {
   const [communities, setCommunities] = useState([]);
   const [following, setFollowing] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [cName, setCName] = useState("");
@@ -196,12 +197,12 @@ export default function DashboardCommunitiesPage() {
     <div className="min-w-0 space-y-6">
       <div>
         <Link
-          href="/dashboard"
-          aria-label="Back to Dashboard"
+          href="/communities"
+          aria-label="Back to Communities"
           className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/[0.12] bg-forest-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-brand-500/40 hover:text-white"
         >
           <ArrowLeftIcon className="h-4 w-4 shrink-0" />
-          <span>Back to Dashboard</span>
+          <span>Back to Communities</span>
         </Link>
       </div>
 
@@ -481,30 +482,36 @@ export default function DashboardCommunitiesPage() {
                   className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 transition hover:border-brand-500/40"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Link
-                      href={communityHref}
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={`Open ${c.community_name}`}
-                      className="shrink-0"
-                    >
-                      {avatarSrc ? (
+                    {avatarSrc ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPreviewPhoto({
+                            url: avatarSrc,
+                            label: c.community_name,
+                          });
+                        }}
+                        aria-label={`View ${c.community_name} profile picture`}
+                        className="shrink-0 cursor-zoom-in rounded-xl"
+                      >
                         <img
                           src={avatarSrc}
                           alt={c.community_name}
-                          className="h-11 w-11 rounded-xl border border-white/[0.12] object-cover transition group-hover:scale-[1.03]"
+                          className="h-11 w-11 rounded-xl border border-white/[0.12] object-cover transition hover:opacity-90"
                         />
-                      ) : (
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-xs font-bold text-brand-300">
-                          {initials(c.community_name)}
-                        </div>
-                      )}
-                    </Link>
+                      </button>
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-600/20 text-xs font-bold text-brand-300">
+                        {initials(c.community_name)}
+                      </div>
+                    )}
 
                     <div className="min-w-0 flex-1">
                       <Link
                         href={communityHref}
                         onClick={(e) => e.stopPropagation()}
-                        className="block break-words text-sm font-semibold leading-snug text-white transition group-hover:text-brand-300"
+                        className="block truncate text-sm font-semibold text-white transition group-hover:text-brand-300"
                       >
                         {c.community_name}
                       </Link>
@@ -607,6 +614,35 @@ export default function DashboardCommunitiesPage() {
           </div>
         )}
       </section>
+
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewPhoto(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewPhoto.label}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90dvh] max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewPhoto(null)}
+              aria-label="Close community picture"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white transition hover:bg-black"
+            >
+              ✕
+            </button>
+            <img
+              src={previewPhoto.url}
+              alt={previewPhoto.label}
+              className="max-h-[85dvh] w-auto max-w-full object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
