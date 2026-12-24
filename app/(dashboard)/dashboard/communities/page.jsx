@@ -17,7 +17,13 @@ import {
   SUGGESTED_COMMUNITY_RULES,
 } from "@/lib/utils/communityMeta";
 import { initials } from "@/lib/utils/format";
-import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, UsersIcon } from "@/components/ui/Icons";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  PlusIcon,
+  UsersIcon,
+  VerifiedBadgeIcon,
+} from "@/components/ui/Icons";
 
 const COMMUNITY_CATEGORIES = COMMUNITY_EDIT_CATEGORIES;
 
@@ -183,7 +189,7 @@ export default function DashboardCommunitiesPage() {
     setCImageFile(null);
     setCImagePreview("");
     setShowCreateForm(false);
-    router.push(`/communities/${community.slug}`);
+    router.push(`/communities/${community.slug}?from=my-communities`);
   };
 
   return (
@@ -459,23 +465,24 @@ export default function DashboardCommunitiesPage() {
           <div className="mt-4 space-y-2.5">
             {communities.map((c) => {
               const avatarSrc = c.avatar_url || c.image_url || "";
+              const communityHref = `/communities/${c.community_slug}?from=my-communities`;
               return (
                 <div
                   key={c.id}
-                  onClick={() => router.push(`/communities/${c.community_slug}`)}
+                  onClick={() => router.push(communityHref)}
                   role="link"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      router.push(`/communities/${c.community_slug}`);
+                      router.push(communityHref);
                     }
                   }}
-                  className="group flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 transition hover:border-brand-500/40"
+                  className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-forest-950/60 p-4 transition hover:border-brand-500/40"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Link
-                      href={`/communities/${c.community_slug}`}
+                      href={communityHref}
                       onClick={(e) => e.stopPropagation()}
                       aria-label={`Open ${c.community_name}`}
                       className="shrink-0"
@@ -494,20 +501,13 @@ export default function DashboardCommunitiesPage() {
                     </Link>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`/communities/${c.community_slug}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="truncate text-sm font-semibold text-white transition group-hover:text-brand-300"
-                        >
-                          {c.community_name}
-                        </Link>
-                        {c.category && (
-                          <span className="rounded-md border border-brand-500/25 bg-brand-600/10 px-2 py-0.5 text-[10px] font-semibold text-brand-400">
-                            {c.category}
-                          </span>
-                        )}
-                      </div>
+                      <Link
+                        href={communityHref}
+                        onClick={(e) => e.stopPropagation()}
+                        className="block break-words text-sm font-semibold leading-snug text-white transition group-hover:text-brand-300"
+                      >
+                        {c.community_name}
+                      </Link>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         Joined{" "}
                         {new Date(c.created_at).toLocaleDateString("en-NG", {
@@ -517,25 +517,16 @@ export default function DashboardCommunitiesPage() {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Link
-                      href={`/communities/${c.community_slug}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="btn-secondary px-3 py-1.5"
-                    >
-                      Open
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleLeave(c);
-                      }}
-                      className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
-                    >
-                      Leave
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleLeave(c);
+                    }}
+                    className="shrink-0 text-xs font-medium text-slate-500 transition hover:text-rose-400"
+                  >
+                    Leave
+                  </button>
                 </div>
               );
             })}
@@ -580,9 +571,15 @@ export default function DashboardCommunitiesPage() {
                 <div className="min-w-0 flex-1 basis-[140px]">
                   <Link
                     href={`/people/${f.target_username}`}
-                    className="block truncate text-sm font-semibold text-white transition hover:text-brand-300"
+                    className="inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-white transition hover:text-brand-300"
                   >
-                    {f.target_name || `@${f.target_username}`}
+                    <span className="truncate">{f.target_name || `@${f.target_username}`}</span>
+                    {f.is_verified && (
+                      <VerifiedBadgeIcon
+                        className="h-4 w-4 shrink-0"
+                        title="Verified Member"
+                      />
+                    )}
                   </Link>
                   <p className="truncate text-xs text-brand-400">
                     @{f.target_username}

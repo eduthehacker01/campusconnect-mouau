@@ -16,14 +16,20 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function CommunityDetailPage({ params }) {
+export default async function CommunityDetailPage({ params, searchParams }) {
   const { slug } = await params;
+  const sp = (await searchParams) || {};
+  const fromMyCommunities = sp?.from === "my-communities";
   const community = await getCommunityBySlug(slug);
   if (!community) notFound();
 
   return (
     <div className="space-y-6">
-      <ExploreBackButton fallbackHref="/communities" label="Back to Communities" />
+      <ExploreBackButton
+        forceHref={fromMyCommunities ? "/dashboard/communities" : ""}
+        fallbackHref="/communities"
+        label="Back to Communities"
+      />
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },

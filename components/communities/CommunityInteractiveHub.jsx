@@ -780,9 +780,9 @@ export function CommunityInteractiveHub({ community }) {
   return (
     <div className="space-y-6">
       {/* Community Header Card */}
-      <section className="surface-panel overflow-hidden p-6 sm:p-8">
+      <section className="surface-panel overflow-hidden p-4 sm:p-6 lg:p-8">
         {communityData.image_url && (
-          <div className="-mx-6 -mt-6 mb-5 overflow-hidden border-b border-white/[0.08] bg-forest-950 sm:-mx-8 sm:-mt-8">
+          <div className="-mx-4 -mt-4 mb-4 overflow-hidden border-b border-white/[0.08] bg-forest-950 sm:-mx-6 sm:-mt-6 sm:mb-5 lg:-mx-8 lg:-mt-8">
             <button
               type="button"
               onClick={() =>
@@ -797,14 +797,14 @@ export function CommunityInteractiveHub({ community }) {
               <img
                 src={communityData.image_url}
                 alt={`${communityData.name} cover`}
-                className="h-36 w-full object-cover transition hover:opacity-95 sm:h-48"
+                className="h-40 w-full object-cover transition hover:opacity-95 sm:h-52"
               />
             </button>
           </div>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 max-w-2xl flex-1">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0 w-full md:max-w-2xl md:flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="brand">{communityData.category}</Badge>
               <Badge variant="subtle">
@@ -814,7 +814,7 @@ export function CommunityInteractiveHub({ community }) {
               <Badge variant="subtle">{communityData.campus_location}</Badge>
             </div>
 
-            <div className="mt-3 flex items-center gap-3.5">
+            <div className="mt-3.5 flex items-center gap-3.5">
               {communityData.avatar_url && (
                 <button
                   type="button"
@@ -834,8 +834,8 @@ export function CommunityInteractiveHub({ community }) {
                   />
                 </button>
               )}
-              <div className="min-w-0">
-                <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <div className="min-w-0 flex-1">
+                <h1 className="break-words text-xl font-bold leading-snug tracking-tight text-white sm:text-3xl">
                   {communityData.name}
                 </h1>
                 <p className="mt-1 text-xs font-medium text-slate-400">
@@ -849,7 +849,7 @@ export function CommunityInteractiveHub({ community }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 md:shrink-0">
             {canEditCommunity && (
               <button
                 type="button"
