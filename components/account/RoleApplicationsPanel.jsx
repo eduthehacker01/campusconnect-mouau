@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
   ACADEMIC_LEVELS,
@@ -110,8 +110,17 @@ export function RoleApplicationsPanel() {
   });
 
   // Role Verification Application Form
+  const appFormRef = useRef(null);
   const [selectedRoleKey, setSelectedRoleKey] = useState("accommodation_agent");
   const [showAppForm, setShowAppForm] = useState(false);
+
+  useEffect(() => {
+    if (!showAppForm) return;
+    const t = setTimeout(() => {
+      appFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
+    return () => clearTimeout(t);
+  }, [showAppForm, selectedRoleKey]);
   const [submittingApp, setSubmittingApp] = useState(false);
   const [appError, setAppError] = useState("");
   const [appForm, setAppForm] = useState({
@@ -686,6 +695,7 @@ export function RoleApplicationsPanel() {
         </div>
       ) : (
         <form
+          ref={appFormRef}
           onSubmit={handleSubmitApplication}
           className="min-w-0 w-full max-w-full space-y-3.5 rounded-xl border border-brand-500/25 bg-forest-950/75 p-3.5 sm:p-4"
         >
