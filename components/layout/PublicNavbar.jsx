@@ -125,7 +125,14 @@ export function PublicNavbar() {
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const nextValue = e.target.value;
+                  const hadQuery = Boolean(searchQuery.trim());
+                  setSearchQuery(nextValue);
+                  if (pathname === "/search" && nextValue === "" && hadQuery) {
+                    router.push("/search");
+                  }
+                }}
                 placeholder="Search…"
                 aria-label="Search MOUAU Connect"
                 className="w-28 rounded-lg border border-white/[0.1] bg-forest-900/90 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder-slate-400 transition-all focus:w-40 focus:border-brand-500/70 focus:outline-none focus:ring-2 focus:ring-brand-500/20 xl:w-44 xl:focus:w-52"

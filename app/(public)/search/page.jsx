@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { ExploreBackButton } from "@/components/explore/ExploreBackButton";
 import { UrlFilterBar } from "@/components/filters/UrlFilterBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { runGlobalSearch } from "@/lib/data/globalSearch";
@@ -63,6 +64,10 @@ export default async function GlobalSearchPage({ searchParams }) {
 
   return (
     <div className="space-y-6">
+      <div>
+        <ExploreBackButton forceHref="/" fallbackHref="/" label="Back to Home" />
+      </div>
+
       <PageHeader
         eyebrow="Global Search"
         title={q ? `Search Results for “${q}”` : "Search MOUAU Connect"}
@@ -75,6 +80,7 @@ export default async function GlobalSearchPage({ searchParams }) {
         initialQ={q}
         initialLocation={location}
         initialCategory={category}
+        defaultCategory="all"
         categoryParamName="category"
         searchPlaceholder="Search across products, jobs, events, people, services, articles…"
       />

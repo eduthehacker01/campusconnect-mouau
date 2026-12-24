@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { LOCATIONS } from "@/lib/constants/locations";
 import { INPUT_CLASS } from "@/lib/utils/format";
@@ -11,6 +11,7 @@ export function UrlFilterBar({
   initialQ = "",
   initialLocation = "All Locations",
   initialCategory = "All",
+  defaultCategory = "All",
   initialCondition = "All",
   initialMinPrice = "",
   initialMaxPrice = "",
@@ -30,6 +31,7 @@ export function UrlFilterBar({
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState(initialQ);
+  const autoClearingRef = useRef(false);
   const [location, setLocation] = useState(initialLocation);
   const [locDropdownOpen, setLocDropdownOpen] = useState(false);
   const [locQuery, setLocQuery] = useState(
@@ -60,6 +62,12 @@ export function UrlFilterBar({
 
   // Keep local form inputs synced when URL searchParams change (Reset, Back/Forward, Navbar search)
   useEffect(() => {
+    if (autoClearingRef.current) {
+      autoClearingRef.current = false;
+      // Preserve text if the user already started typing a new query while auto-clearing finished.
+      setQ((prev) => (prev && initialQ === "" ? prev : initialQ));
+      return;
+    }
     setQ(initialQ);
   }, [initialQ]);
 
@@ -130,7 +138,7 @@ export function UrlFilterBar({
     if (showLocation && nextLoc && nextLoc !== "All Locations") {
       params.set("location", nextLoc);
     }
-    if (nextCat && nextCat !== "All") {
+    if (nextCat && nextCat !== defaultCategory && nextCat !== "All") {
       params.set(categoryParamName, nextCat);
     }
     if (conditionOptions.length > 0 && nextCond && nextCond !== "All") {
@@ -153,12 +161,23 @@ export function UrlFilterBar({
     router.push(qs ? `${pathname}?${qs}` : pathname);
   };
 
+  const handleSearchChange = (e) => {
+    const nextValue = e.target.value;
+    setQ(nextValue);
+    if (nextValue === "" && initialQ.trim()) {
+      autoClearingRef.current = true;
+      pushParams({ q: "" });
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    autoClearingRef.current = false;
     pushParams();
   };
 
   const handleReset = () => {
+    autoClearingRef.current = false;
     setQ("");
     setLocation("All Locations");
     setLocQuery("");
@@ -184,7 +203,9 @@ export function UrlFilterBar({
   ].filter(Boolean).length;
 
   const hasActiveFilters =
-    Boolean(initialQ) || initialCategory !== "All" || activeAdvancedCount > 0;
+    Boolean(initialQ) ||
+    (initialCategory !== defaultCategory && initialCategory !== "All") ||
+    activeAdvancedCount > 0;
 
   const locationField = showLocation && (
     <div className="relative">
@@ -277,7 +298,7 @@ export function UrlFilterBar({
                   id="filter-q"
                   type="search"
                   value={q}
-                  onChange={(e) => setQ(e.target.value)}
+                  onChange={handleSearchChange}
                   placeholder={searchPlaceholder}
                   className={INPUT_CLASS}
                 />
@@ -487,7 +508,7 @@ export function UrlFilterBar({
                   id="filter-q"
                   type="search"
                   value={q}
-                  onChange={(e) => setQ(e.target.value)}
+                  onChange={handleSearchChange}
                   placeholder={searchPlaceholder}
                   className={INPUT_CLASS}
                 />
