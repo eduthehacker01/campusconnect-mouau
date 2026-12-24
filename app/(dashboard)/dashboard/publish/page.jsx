@@ -26,6 +26,7 @@ import { LostFoundCameraModal } from "@/components/publish/LostFoundCameraModal"
 import {
   ACCOMMODATION_PUBLISH_FEE_NGN,
   EVENT_PUBLISH_FEE_NGN,
+  IS_ACCOMMODATION_PUBLISHING_PAID,
   IS_EVENT_PUBLISHING_PAID,
   getPublishingPlanStatus,
 } from "@/lib/constants/publishingPlan";
@@ -835,7 +836,11 @@ function PublishHubContent() {
 
     setSubmitting(true);
 
-    if (!editingEventId && ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation")) {
+    if (
+      !editingEventId &&
+      ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) ||
+        (activeTab === "accommodation" && IS_ACCOMMODATION_PUBLISHING_PAID))
+    ) {
       const feeNgn =
         activeTab === "event" ? EVENT_PUBLISH_FEE_NGN : ACCOMMODATION_PUBLISH_FEE_NGN;
       try {
@@ -1216,7 +1221,8 @@ function PublishHubContent() {
       )}
 
       <form onSubmit={handleSubmit} className="surface-panel space-y-4 p-6" noValidate>
-        {((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation") && (
+        {((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) ||
+          (activeTab === "accommodation" && IS_ACCOMMODATION_PUBLISHING_PAID)) && (
           <div
             className={`rounded-xl border px-3.5 py-2.5 text-xs ${
               planStatus.isFreePromoActive
@@ -2309,7 +2315,8 @@ function PublishHubContent() {
               : editingEventId
               ? "Save Event Changes"
               : !planStatus.isFreePromoActive &&
-                ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) || activeTab === "accommodation")
+                ((activeTab === "event" && IS_EVENT_PUBLISHING_PAID) ||
+                  (activeTab === "accommodation" && IS_ACCOMMODATION_PUBLISHING_PAID))
               ? `Pay ₦${(activeTab === "event"
                   ? EVENT_PUBLISH_FEE_NGN
                   : ACCOMMODATION_PUBLISH_FEE_NGN
