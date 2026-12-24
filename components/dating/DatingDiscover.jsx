@@ -1175,13 +1175,23 @@ export function DatingWhoViewed({
   showToast,
   onMatch,
   onOpenUpgrade,
+  onViewsLoaded,
 }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
-    fetchWhoViewedMe().then(setItems);
+    let active = true;
+    fetchWhoViewedMe().then((rows) => {
+      if (!active) return;
+      setItems(rows);
+      onViewsLoaded?.(rows);
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey, isPremium]);
 
   const handleLikeViewer = async (person) => {

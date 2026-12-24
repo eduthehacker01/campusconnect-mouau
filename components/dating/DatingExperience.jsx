@@ -15,6 +15,7 @@ import {
 import {
   deleteDatingProfile,
   fetchDatingState,
+  markDatingViewsSeen,
   startDatingCheckout,
   touchDatingPresence,
 } from "@/lib/data/datingClient";
@@ -226,7 +227,7 @@ function DatingBottomDock({
                 />
                 {badge > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white/25">
-                    {badge > 9 ? "9+" : badge}
+                    {badge > 99 ? "99+" : badge}
                   </span>
                 )}
               </span>
@@ -474,7 +475,33 @@ export function DatingExperience() {
 
   const selectTab = (nextTab) => {
     if (nextTab !== tab) setPreviousTab(tab);
+
+    // Clear unread Views notification badge once the user opens or leaves the Views tab
+    if ((nextTab === "views" || tab === "views") && user?.id) {
+      if (Array.isArray(state?.whoViewedMeList) && state.whoViewedMeList.length > 0) {
+        markDatingViewsSeen(user.id, state.whoViewedMeList);
+      }
+      setState((prev) => (prev ? { ...prev, viewsCount: 0 } : prev));
+    }
+
     setTab(nextTab);
+
+    if (user?.id && nextTab !== "views") {
+      fetchDatingState(user.id).then((fresh) => {
+        if (!fresh) return;
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                incomingLikesCount: fresh.incomingLikesCount || 0,
+                viewsCount: fresh.viewsCount || 0,
+                whoViewedMeList: fresh.whoViewedMeList || [],
+                unreadChatCount: fresh.unreadChatCount || 0,
+              }
+            : fresh
+        );
+      });
+    }
   };
 
   const load = useCallback(async () => {
@@ -492,6 +519,37 @@ export function DatingExperience() {
     if (isAuthenticated) load();
     else setState(null);
   }, [isAuthenticated, load]);
+
+  // Periodically refresh badge counts and on window focus so new views surface automatically
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    const syncBadges = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      fetchDatingState(user.id).then((fresh) => {
+        if (!fresh) return;
+        if (tab === "views" && Array.isArray(fresh.whoViewedMeList)) {
+          markDatingViewsSeen(user.id, fresh.whoViewedMeList);
+        }
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                incomingLikesCount: fresh.incomingLikesCount || 0,
+                viewsCount: tab === "views" ? 0 : fresh.viewsCount || 0,
+                whoViewedMeList: fresh.whoViewedMeList || [],
+                unreadChatCount: fresh.unreadChatCount || 0,
+              }
+            : fresh
+        );
+      });
+    };
+    const timer = setInterval(syncBadges, 45000);
+    window.addEventListener("focus", syncBadges);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", syncBadges);
+    };
+  }, [isAuthenticated, user?.id, tab]);
 
   const handlePay = async () => {
     setPayError("");
@@ -726,6 +784,22 @@ export function DatingExperience() {
             isPremium={isPremium}
             refreshKey={refreshKey}
             showToast={showToast}
+            onViewsLoaded={(loadedRows) => {
+              if (user?.id && Array.isArray(loadedRows)) {
+                markDatingViewsSeen(user.id, loadedRows);
+              }
+              setState((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      viewsCount: 0,
+                      whoViewedMeList: Array.isArray(loadedRows)
+                        ? loadedRows
+                        : prev.whoViewedMeList,
+                    }
+                  : prev
+              );
+            }}
             onMatch={(matchData) => {
               setNewMatch(matchData);
               setRefreshKey((k) => k + 1);
@@ -967,17 +1041,17 @@ export function DatingExperience() {
         showBack={isAuthenticated && Boolean(state?.profile) && !activeChat && (tab !== "discover" || editing)}
         onBack={() => {
           if (editing) { setEditing(false); return; }
-          setTab(previousTab === tab ? "discover" : previousTab);
+          selectTab(previousTab === tab ? "discover" : previousTab);
         }}
         onSelectProfile={() => {
           setActiveChat(null);
           setEditing(false);
-          setTab("me");
+          selectTab("me");
         }}
         onSelectDiscover={() => {
           setActiveChat(null);
           setEditing(false);
-          setTab("discover");
+          selectTab("discover");
         }}
         onOpenUpgrade={(reason) => setUpgradeModal({ open: true, reason })}
       />
