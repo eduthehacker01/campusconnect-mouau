@@ -16,7 +16,7 @@ import { SearchIcon } from "@/components/ui/Icons";
 export function VerificationSection() {
   const sp = useSearchParams();
   const initialSearch = sp.get("search") || "";
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("pending");
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const { data, loading, error, reload, mutate } = useAdminApi(
     `/api/admin/verification?status=${encodeURIComponent(statusFilter)}`

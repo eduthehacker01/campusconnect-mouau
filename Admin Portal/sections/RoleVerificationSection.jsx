@@ -17,7 +17,7 @@ const ROLE_OPTIONS = PROFESSIONAL_ROLE_OPTIONS.filter((r) => r.supportsApplicati
 export function RoleVerificationSection() {
   const { can } = useAdminPortal();
   const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
   const [noteById, setNoteById] = useState({});
   const [busyId, setBusyId] = useState("");
