@@ -116,19 +116,43 @@ export function MediaSlideshow({
     }
   };
 
+  const showAmbientBackdrop = imageFitClass.includes("object-contain");
+
   const imageElement = (
-    <img
-      src={activeSlide.url}
-      alt={`${alt}${hasMultiple ? ` (${safeIndex + 1} of ${count})` : ""}`}
-      loading={safeIndex === 0 ? "lazy" : "eager"}
-      decoding="async"
-      onError={(e) => {
-        if (e.currentTarget.dataset.fallbackApplied) return;
-        e.currentTarget.dataset.fallbackApplied = "1";
-        e.currentTarget.src = "/mouau-admin-block.jpg";
-      }}
-      className={`${mediaHeightClass} ${imageFitClass} transition duration-300`}
-    />
+    <div className={`relative w-full overflow-hidden ${mediaHeightClass}`}>
+      {showAmbientBackdrop && (
+        <>
+          <img
+            src={activeSlide.url}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            onError={(e) => {
+              if (e.currentTarget.dataset.fallbackApplied) return;
+              e.currentTarget.dataset.fallbackApplied = "1";
+              e.currentTarget.src = "/mouau-admin-block.jpg";
+            }}
+            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-75 blur-xl brightness-90 saturate-125"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-black/15"
+          />
+        </>
+      )}
+      <img
+        src={activeSlide.url}
+        alt={`${alt}${hasMultiple ? ` (${safeIndex + 1} of ${count})` : ""}`}
+        loading={safeIndex === 0 ? "lazy" : "eager"}
+        decoding="async"
+        onError={(e) => {
+          if (e.currentTarget.dataset.fallbackApplied) return;
+          e.currentTarget.dataset.fallbackApplied = "1";
+          e.currentTarget.src = "/mouau-admin-block.jpg";
+        }}
+        className={`relative z-[1] h-full w-full ${imageFitClass} transition duration-300`}
+      />
+    </div>
   );
 
   return (
