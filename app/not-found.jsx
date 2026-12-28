@@ -4,7 +4,7 @@ import { SearchIcon } from "@/components/ui/Icons";
 
 export default function NotFound() {
   return (
-    <PublicShell>
+    <PublicShell showFooter>
       <div className="mx-auto my-12 max-w-lg rounded-2xl border border-white/[0.08] bg-forest-900/90 p-8 text-center">
         <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-brand-400">
           <SearchIcon className="h-5 w-5" />

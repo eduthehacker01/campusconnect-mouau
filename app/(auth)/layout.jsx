@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
+import { IndependentPlatformNotice } from "@/components/layout/IndependentPlatformNotice";
 import { ArrowLeftIcon } from "@/components/ui/Icons";
 
 export default function AuthLayout({ children }) {
@@ -21,9 +22,7 @@ export default function AuthLayout({ children }) {
           {children}
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-slate-500">
-          Independent platform serving MOUAU, Umudike & surrounding communities.
-        </p>
+        <IndependentPlatformNotice variant="compact" className="mt-5" />
       </div>
     </div>
   );
