@@ -18,7 +18,6 @@ import {
   fetchWhoViewedMe,
   likeDatingProfile,
   recordDatingPass,
-  recordDatingView,
   unlikeDatingProfile,
   unpassDatingProfile,
   updateDatingInterestedIn,
@@ -90,7 +89,6 @@ export function DatingDiscover({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [inspecting, setInspecting] = useState(null);
-  const [cardMediaIdx, setCardMediaIdx] = useState(0);
 
   // Swipe gesture & smooth exit animation state
   const [dragX, setDragX] = useState(0);
@@ -162,7 +160,6 @@ export function DatingDiscover({
       );
     }
   };
-  const viewedSetRef = useRef(new Set());
   const likingIdsRef = useRef(new Set());
   const likesLeftRef = useRef(likesLeft);
 
@@ -246,15 +243,6 @@ export function DatingDiscover({
   });
 
   const current = queue[0];
-
-  // Reset media index and record a profile view whenever a new card appears
-  useEffect(() => {
-    setCardMediaIdx(0);
-    if (!current?.user_id || !userId) return;
-    if (viewedSetRef.current.has(current.user_id)) return;
-    viewedSetRef.current.add(current.user_id);
-    recordDatingView(userId, current.user_id);
-  }, [current?.user_id, userId]);
 
   const removeProfile = (targetId, saveToSkipped = false) => {
     setDragX(0);
@@ -696,8 +684,7 @@ export function DatingDiscover({
   const likeOpacity = exitDir === "right" ? 1 : Math.min(1, Math.max(0, (dragX - 25) / 70));
   const skipOpacity = exitDir === "left" ? 1 : Math.min(1, Math.max(0, (-dragX - 25) / 70));
   const media = getDatingMedia(current);
-  const safeMediaIdx = media.length > 0 ? Math.min(cardMediaIdx, media.length - 1) : 0;
-  const activeMedia = media[safeMediaIdx] || null;
+  const primaryMedia = media[0] || null;
   const activeStatus = getActiveLabel(current.last_active_at || current.updated_at);
   const compatibility = getCompatibilitySummary(me, current);
 
@@ -728,38 +715,27 @@ export function DatingDiscover({
             className="relative min-h-[220px] flex-1 cursor-pointer overflow-hidden sm:h-[340px] sm:flex-none"
           >
             {media.length > 1 && (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                className="absolute inset-x-3 top-2.5 z-20 flex gap-1"
-              >
+              <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex gap-1">
                 {media.map((m, idx) => (
-                  <button
+                  <span
                     key={`${m.type}-${idx}`}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCardMediaIdx(idx);
-                    }}
-                    aria-label={`Show media ${idx + 1}`}
-                    className={`h-1 flex-1 rounded-full transition ${
-                      idx === safeMediaIdx
-                        ? "bg-white"
-                        : "bg-white/35 hover:bg-white/60"
+                    className={`h-1 flex-1 rounded-full ${
+                      idx === 0 ? "bg-white" : "bg-white/35"
                     }`}
                   />
                 ))}
               </div>
             )}
 
-            {activeMedia?.type === "video" ? (
+            {primaryMedia?.type === "video" ? (
               <div
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
                 className="relative h-full w-full bg-black"
               >
                 <video
-                  key={activeMedia.url}
-                  src={activeMedia.url}
+                  key={primaryMedia.url}
+                  src={primaryMedia.url}
                   controls
                   playsInline
                   muted
@@ -771,39 +747,10 @@ export function DatingDiscover({
               </div>
             ) : (
               <Photo
-                url={activeMedia?.url || current.photo_url}
+                url={primaryMedia?.url || current.photo_url}
                 name={current.display_name}
                 className="h-full w-full text-5xl"
               />
-            )}
-
-            {media.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCardMediaIdx((i) => (i - 1 + media.length) % media.length);
-                  }}
-                  aria-label="Previous media"
-                  className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-base font-bold text-white backdrop-blur transition hover:bg-black/80"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCardMediaIdx((i) => (i + 1) % media.length);
-                  }}
-                  aria-label="Next media"
-                  className="absolute right-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-base font-bold text-white backdrop-blur transition hover:bg-black/80"
-                >
-                  ›
-                </button>
-              </>
             )}
 
             <div
@@ -842,7 +789,7 @@ export function DatingDiscover({
               </div>
             )}
 
-            {activeMedia?.type !== "video" && (
+            {primaryMedia?.type !== "video" && (
               <div
                 data-keep-dark="true"
                 className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/95 via-black/55 to-transparent px-4 pb-3.5 pt-16"

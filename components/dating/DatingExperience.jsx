@@ -15,7 +15,6 @@ import {
 import {
   deleteDatingProfile,
   fetchDatingState,
-  markDatingViewsSeen,
   startDatingCheckout,
   touchDatingPresence,
 } from "@/lib/data/datingClient";
@@ -171,7 +170,6 @@ function DatingBottomDock({
   activeTab,
   onSelect,
   incomingLikesCount,
-  viewsCount,
   unreadChatCount,
 }) {
   const items = [
@@ -187,7 +185,6 @@ function DatingBottomDock({
       id: "views",
       label: "Views",
       Icon: EyeIcon,
-      badge: viewsCount > 0 ? viewsCount : 0,
     },
     {
       id: "chat",
@@ -475,15 +472,6 @@ export function DatingExperience() {
 
   const selectTab = (nextTab) => {
     if (nextTab !== tab) setPreviousTab(tab);
-
-    // Clear unread Views notification badge once the user opens or leaves the Views tab
-    if ((nextTab === "views" || tab === "views") && user?.id) {
-      if (Array.isArray(state?.whoViewedMeList) && state.whoViewedMeList.length > 0) {
-        markDatingViewsSeen(user.id, state.whoViewedMeList);
-      }
-      setState((prev) => (prev ? { ...prev, viewsCount: 0 } : prev));
-    }
-
     setTab(nextTab);
 
     if (user?.id && nextTab !== "views") {
@@ -494,7 +482,6 @@ export function DatingExperience() {
             ? {
                 ...prev,
                 incomingLikesCount: fresh.incomingLikesCount || 0,
-                viewsCount: fresh.viewsCount || 0,
                 whoViewedMeList: fresh.whoViewedMeList || [],
                 unreadChatCount: fresh.unreadChatCount || 0,
               }
@@ -527,15 +514,11 @@ export function DatingExperience() {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       fetchDatingState(user.id).then((fresh) => {
         if (!fresh) return;
-        if (tab === "views" && Array.isArray(fresh.whoViewedMeList)) {
-          markDatingViewsSeen(user.id, fresh.whoViewedMeList);
-        }
         setState((prev) =>
           prev
             ? {
                 ...prev,
                 incomingLikesCount: fresh.incomingLikesCount || 0,
-                viewsCount: tab === "views" ? 0 : fresh.viewsCount || 0,
                 whoViewedMeList: fresh.whoViewedMeList || [],
                 unreadChatCount: fresh.unreadChatCount || 0,
               }
@@ -785,14 +768,10 @@ export function DatingExperience() {
             refreshKey={refreshKey}
             showToast={showToast}
             onViewsLoaded={(loadedRows) => {
-              if (user?.id && Array.isArray(loadedRows)) {
-                markDatingViewsSeen(user.id, loadedRows);
-              }
               setState((prev) =>
                 prev
                   ? {
                       ...prev,
-                      viewsCount: 0,
                       whoViewedMeList: Array.isArray(loadedRows)
                         ? loadedRows
                         : prev.whoViewedMeList,
@@ -1065,7 +1044,6 @@ export function DatingExperience() {
           activeTab={tab}
           onSelect={selectTab}
           incomingLikesCount={state.incomingLikesCount || 0}
-          viewsCount={state.viewsCount || 0}
           unreadChatCount={state.unreadChatCount || 0}
         />
       )}
