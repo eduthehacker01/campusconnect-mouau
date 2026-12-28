@@ -65,7 +65,11 @@ export function DatingProfileModal({
     const viewKey = `${currentUserId || ""}::${person.user_id}`;
     if (currentUserId && person.user_id !== currentUserId && recordedViewForRef.current !== viewKey) {
       recordedViewForRef.current = viewKey;
-      recordDatingView(currentUserId, person.user_id);
+      const visitId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      recordDatingView(currentUserId, person.user_id, visitId);
     }
 
     if (!person.bio || !person.interests || person.photos === undefined) {

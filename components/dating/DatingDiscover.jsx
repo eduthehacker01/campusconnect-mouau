@@ -1256,11 +1256,12 @@ export function DatingWhoViewed({
 
   return (
     <div className="space-y-4">
-      {!isPremium && (
+      {!isPremium ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/25 bg-gradient-to-r from-rose-500/15 via-pink-600/10 to-transparent p-4">
           <div className="min-w-0">
             <p className="text-sm font-bold text-white">
-              {items.length} {items.length === 1 ? "profile view" : "profile views"} 👀
+              Your profile has been viewed {items.length}{" "}
+              {items.length === 1 ? "time" : "times"} 👀
             </p>
             <p className="mt-0.5 text-xs text-slate-300">
               Upgrade to Premium (₦{DATING_FEE_NGN}/month) to see who checked you out.
@@ -1273,6 +1274,16 @@ export function DatingWhoViewed({
           >
             Unlock for ₦{DATING_FEE_NGN}
           </button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+          <p className="text-xs font-semibold text-white">
+            Your profile has been viewed {items.length}{" "}
+            {items.length === 1 ? "time" : "times"} 👀
+          </p>
+          <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-300 tabular-nums">
+            {items.length}
+          </span>
         </div>
       )}
 

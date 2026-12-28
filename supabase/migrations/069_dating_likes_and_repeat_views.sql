@@ -85,6 +85,13 @@ begin
   end loop;
 end $$;
 
+alter table public.dating_views
+  add column if not exists visit_id text;
+
+create unique index if not exists dating_views_visit_id_uidx
+  on public.dating_views (visit_id)
+  where visit_id is not null;
+
 create index if not exists dating_views_viewer_viewed_idx
   on public.dating_views (viewer_id, viewed_id, viewed_at desc);
 
