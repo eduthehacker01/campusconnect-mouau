@@ -151,10 +151,9 @@ export function PeopleDiscoveryGrid({ people }) {
         }
       }
 
-      // 5. Same campus location & academic level
+      // 5. Same campus location & academic level (keep location as quiet ranking boost without badge)
       if (myLocation && norm(person.campus_location) === myLocation) {
         score += 12;
-        matchReasons.push("Same location");
       }
       if (myLevel && norm(person.level) === myLevel) {
         score += 8;
