@@ -11,6 +11,7 @@ import {
   getDatingMedia,
 } from "@/lib/constants/dating";
 import {
+  declineDatingLike,
   fetchDatingMatches,
   fetchDiscoverProfiles,
   fetchWhoILiked,
@@ -960,6 +961,26 @@ export function DatingDiscover({
 }
 
 /* ----------------------------- WHO LIKED YOU ----------------------------- */
+function isOnlineNow(ts) {
+  if (!ts) return false;
+  const diffMs = Date.now() - new Date(ts).getTime();
+  return diffMs >= 0 && diffMs < 15 * 60 * 1000;
+}
+
+function formatViewTimestamp(ts) {
+  if (!ts) return "";
+  try {
+    return new Date(ts).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
 export function DatingLikedYou({
   userId,
   isPremium,
@@ -967,14 +988,25 @@ export function DatingLikedYou({
   showToast,
   onMatch,
   onOpenUpgrade,
+  onLikesLoaded,
+  onPassDone,
 }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [inspecting, setInspecting] = useState(null);
 
   useEffect(() => {
-    fetchWhoLikedMe().then(setItems);
-  }, [refreshKey, isPremium]);
+    let active = true;
+    fetchWhoLikedMe(userId).then((rows) => {
+      if (!active) return;
+      setItems(rows);
+      onLikesLoaded?.(rows);
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, refreshKey, isPremium]);
 
   const handleLikeBack = async (person) => {
     if (!person.user_id || busyId) return;
@@ -992,6 +1024,17 @@ export function DatingLikedYou({
         photo_url: person.photo_url,
       });
     }
+  };
+
+  const handlePassBack = async (person) => {
+    if (!person.user_id || busyId) return;
+    setBusyId(person.user_id);
+    const { error } = await declineDatingLike(userId, person.user_id);
+    setBusyId(null);
+    if (error) return showToast(error);
+    setItems((prev) => (prev || []).filter((p) => p.user_id !== person.user_id));
+    onPassDone?.(person);
+    showToast(`Passed on ${person.display_name}`);
   };
 
   if (items === null) {
@@ -1037,6 +1080,7 @@ export function DatingLikedYou({
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((person, idx) => {
           const locked = Boolean(person.is_locked || !isPremium);
+          const isActiveNow = isOnlineNow(person.last_active_at);
           return (
             <li
               key={person.user_id || `locked-like-${idx}`}
@@ -1055,6 +1099,15 @@ export function DatingLikedYou({
                     locked ? "scale-110 blur-md brightness-75" : ""
                   }`}
                 />
+                {isActiveNow && (
+                  <span
+                    data-keep-dark="true"
+                    className="pointer-events-none absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 backdrop-blur"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    <span>Active</span>
+                  </span>
+                )}
                 {locked && (
                   <button
                     type="button"
@@ -1076,25 +1129,45 @@ export function DatingLikedYou({
                   type="button"
                   disabled={locked}
                   onClick={() => !locked && setInspecting(person)}
-                  className="block w-full truncate text-left text-xs font-semibold text-white hover:text-rose-200 disabled:hover:text-white"
+                  className="flex w-full items-center gap-1.5 text-left text-xs font-semibold text-white hover:text-rose-200 disabled:hover:text-white"
                 >
-                  {locked
-                    ? "Someone nearby"
-                    : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
+                  {isActiveNow && (
+                    <span
+                      title="Active now"
+                      className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                    />
+                  )}
+                  <span className="truncate">
+                    {locked
+                      ? "Someone nearby"
+                      : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
+                  </span>
                 </button>
                 <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {person.location || "MOUAU · Umudike"}
                 </p>
                 {!locked && (
-                  <button
-                    type="button"
-                    disabled={busyId === person.user_id}
-                    onClick={() => handleLikeBack(person)}
-                    className="btn-love mt-2.5 w-full py-2 text-[11px]"
-                  >
-                    <HeartIcon className="h-3.5 w-3.5" />
-                    <span>{busyId === person.user_id ? "Matching…" : "Like Back"}</span>
-                  </button>
+                  <div className="mt-2.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busyId === person.user_id}
+                      onClick={() => handlePassBack(person)}
+                      aria-label={`Pass on ${person.display_name}`}
+                      title="Not interested / Pass"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.05] text-slate-300 transition hover:border-rose-400/50 hover:text-rose-300 disabled:opacity-50"
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === person.user_id}
+                      onClick={() => handleLikeBack(person)}
+                      className="btn-love flex-1 py-1.5 text-[11px]"
+                    >
+                      <HeartIcon className="h-3.5 w-3.5" />
+                      <span>{busyId === person.user_id ? "…" : "Like Back"}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </li>
@@ -1107,6 +1180,7 @@ export function DatingLikedYou({
         currentUserId={userId}
         onClose={() => setInspecting(null)}
         onLike={handleLikeBack}
+        onPass={handlePassBack}
         likeLabel="Like Back"
         showToast={showToast}
       />
@@ -1202,9 +1276,10 @@ export function DatingWhoViewed({
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((person, idx) => {
           const locked = Boolean(person.is_locked || !isPremium);
+          const viewedTimeText = formatViewTimestamp(person.viewed_at);
           return (
             <li
-              key={person.user_id || `locked-view-${idx}`}
+              key={`${person.user_id || "locked-view"}-${person.viewed_at || idx}-${idx}`}
               className="surface-panel overflow-hidden"
             >
               <div
@@ -1247,9 +1322,14 @@ export function DatingWhoViewed({
                     ? "Someone nearby"
                     : `${person.display_name}${person.age ? `, ${person.age}` : ""}`}
                 </button>
-                <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {person.location || "MOUAU · Umudike"}
                 </p>
+                {viewedTimeText && (
+                  <p className="mt-0.5 truncate text-[10px] text-slate-500">
+                    Viewed {viewedTimeText}
+                  </p>
+                )}
                 {!locked && (
                   <button
                     type="button"

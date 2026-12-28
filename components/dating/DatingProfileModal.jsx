@@ -34,6 +34,7 @@ export function DatingProfileModal({
   currentUserId,
   onClose,
   onLike,
+  onPass,
   onOpenChat,
   onBlocked,
   isMatched = false,
@@ -49,15 +50,21 @@ export function DatingProfileModal({
   const [busy, setBusy] = useState(false);
   const swipeStartRef = useRef(null);
   const swipedRef = useRef(false);
+  const recordedViewForRef = useRef("");
 
   useEffect(() => {
-    if (!person?.user_id) return;
+    if (!person?.user_id) {
+      recordedViewForRef.current = "";
+      return;
+    }
     setFullProfile(person);
     setMediaIdx(0);
     setZoomed(false);
     setReporting(false);
 
-    if (currentUserId && person.user_id !== currentUserId) {
+    const viewKey = `${currentUserId || ""}::${person.user_id}`;
+    if (currentUserId && person.user_id !== currentUserId && recordedViewForRef.current !== viewKey) {
+      recordedViewForRef.current = viewKey;
       recordDatingView(currentUserId, person.user_id);
     }
 
@@ -601,17 +608,38 @@ export function DatingProfileModal({
                   <span>Open Chat</span>
                 </button>
               ) : (
-                canLike &&
-                onLike && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleLikeClick}
-                    className="btn-love flex-1 py-3 text-sm"
-                  >
-                    <HeartIcon className="h-4 w-4" />
-                    <span>{busy ? "…" : likeLabel}</span>
-                  </button>
+                canLike && (
+                  <>
+                    {onPass && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (!p?.user_id || busy) return;
+                          setBusy(true);
+                          await onPass(p);
+                          setBusy(false);
+                          onClose?.();
+                        }}
+                        aria-label="Decline or pass"
+                        className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.04] px-4 text-xs font-semibold text-slate-200 transition hover:border-slate-400 hover:bg-white/[0.1] disabled:opacity-50"
+                      >
+                        <CloseIcon className="h-4 w-4" />
+                        <span>Pass</span>
+                      </button>
+                    )}
+                    {onLike && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleLikeClick}
+                        className="btn-love flex-1 py-3 text-sm"
+                      >
+                        <HeartIcon className="h-4 w-4" />
+                        <span>{busy ? "…" : likeLabel}</span>
+                      </button>
+                    )}
+                  </>
                 )
               )}
 

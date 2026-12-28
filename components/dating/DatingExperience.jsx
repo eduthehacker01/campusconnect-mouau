@@ -15,6 +15,8 @@ import {
 import {
   deleteDatingProfile,
   fetchDatingState,
+  markDatingLikesSeen,
+  markDatingViewsSeen,
   startDatingCheckout,
   touchDatingPresence,
 } from "@/lib/data/datingClient";
@@ -170,6 +172,7 @@ function DatingBottomDock({
   activeTab,
   onSelect,
   incomingLikesCount,
+  viewsCount,
   unreadChatCount,
 }) {
   const items = [
@@ -185,6 +188,7 @@ function DatingBottomDock({
       id: "views",
       label: "Views",
       Icon: EyeIcon,
+      badge: viewsCount > 0 ? viewsCount : 0,
     },
     {
       id: "chat",
@@ -472,9 +476,26 @@ export function DatingExperience() {
 
   const selectTab = (nextTab) => {
     if (nextTab !== tab) setPreviousTab(tab);
+
+    // Clear unread Likes notification badge once the user opens or leaves the Likes tab
+    if ((nextTab === "likes" || tab === "likes") && user?.id) {
+      if (Array.isArray(state?.whoLikedMeList) && state.whoLikedMeList.length > 0) {
+        markDatingLikesSeen(user.id, state.whoLikedMeList);
+      }
+      setState((prev) => (prev ? { ...prev, incomingLikesCount: 0 } : prev));
+    }
+
+    // Clear unread Views notification badge once the user opens or leaves the Views tab
+    if ((nextTab === "views" || tab === "views") && user?.id) {
+      if (Array.isArray(state?.whoViewedMeList) && state.whoViewedMeList.length > 0) {
+        markDatingViewsSeen(user.id, state.whoViewedMeList);
+      }
+      setState((prev) => (prev ? { ...prev, viewsCount: 0 } : prev));
+    }
+
     setTab(nextTab);
 
-    if (user?.id && nextTab !== "views") {
+    if (user?.id && nextTab !== "views" && nextTab !== "likes") {
       fetchDatingState(user.id).then((fresh) => {
         if (!fresh) return;
         setState((prev) =>
@@ -482,6 +503,8 @@ export function DatingExperience() {
             ? {
                 ...prev,
                 incomingLikesCount: fresh.incomingLikesCount || 0,
+                whoLikedMeList: fresh.whoLikedMeList || [],
+                viewsCount: fresh.viewsCount || 0,
                 whoViewedMeList: fresh.whoViewedMeList || [],
                 unreadChatCount: fresh.unreadChatCount || 0,
               }
@@ -507,18 +530,26 @@ export function DatingExperience() {
     else setState(null);
   }, [isAuthenticated, load]);
 
-  // Periodically refresh badge counts and on window focus so new views surface automatically
+  // Periodically refresh badge counts and on window focus so new likes/views surface automatically
   useEffect(() => {
     if (!isAuthenticated || !user?.id) return;
     const syncBadges = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       fetchDatingState(user.id).then((fresh) => {
         if (!fresh) return;
+        if (tab === "likes" && Array.isArray(fresh.whoLikedMeList)) {
+          markDatingLikesSeen(user.id, fresh.whoLikedMeList);
+        }
+        if (tab === "views" && Array.isArray(fresh.whoViewedMeList)) {
+          markDatingViewsSeen(user.id, fresh.whoViewedMeList);
+        }
         setState((prev) =>
           prev
             ? {
                 ...prev,
-                incomingLikesCount: fresh.incomingLikesCount || 0,
+                incomingLikesCount: tab === "likes" ? 0 : fresh.incomingLikesCount || 0,
+                whoLikedMeList: fresh.whoLikedMeList || [],
+                viewsCount: tab === "views" ? 0 : fresh.viewsCount || 0,
                 whoViewedMeList: fresh.whoViewedMeList || [],
                 unreadChatCount: fresh.unreadChatCount || 0,
               }
@@ -692,8 +723,8 @@ export function DatingExperience() {
                 {
                   id: "liked-you",
                   label:
-                    state.incomingLikesCount > 0
-                      ? `Liked You (${state.incomingLikesCount})`
+                    (state.whoLikedMeList?.length || 0) > 0
+                      ? `Liked You (${state.whoLikedMeList.length})`
                       : "Liked You",
                 },
                 { id: "you-liked", label: "You Liked" },
@@ -720,15 +751,45 @@ export function DatingExperience() {
                 isPremium={isPremium}
                 refreshKey={refreshKey}
                 showToast={showToast}
+                onLikesLoaded={(loadedRows) => {
+                  if (user?.id && Array.isArray(loadedRows)) {
+                    markDatingLikesSeen(user.id, loadedRows);
+                  }
+                  setState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          incomingLikesCount: 0,
+                          whoLikedMeList: Array.isArray(loadedRows)
+                            ? loadedRows
+                            : prev.whoLikedMeList,
+                        }
+                      : prev
+                  );
+                }}
+                onPassDone={(passed) => {
+                  setState((s) =>
+                    s
+                      ? {
+                          ...s,
+                          incomingLikesCount: 0,
+                          whoLikedMeList: (s.whoLikedMeList || []).filter(
+                            (p) => p.user_id !== passed?.user_id
+                          ),
+                        }
+                      : s
+                  );
+                  setRefreshKey((k) => k + 1);
+                }}
                 onMatch={(matchData) => {
                   setNewMatch(matchData);
                   setState((s) =>
                     s
                       ? {
                           ...s,
-                          incomingLikesCount: Math.max(
-                            0,
-                            (s.incomingLikesCount || 1) - 1
+                          incomingLikesCount: 0,
+                          whoLikedMeList: (s.whoLikedMeList || []).filter(
+                            (p) => p.user_id !== matchData?.user_id
                           ),
                         }
                       : s
@@ -768,10 +829,14 @@ export function DatingExperience() {
             refreshKey={refreshKey}
             showToast={showToast}
             onViewsLoaded={(loadedRows) => {
+              if (user?.id && Array.isArray(loadedRows)) {
+                markDatingViewsSeen(user.id, loadedRows);
+              }
               setState((prev) =>
                 prev
                   ? {
                       ...prev,
+                      viewsCount: 0,
                       whoViewedMeList: Array.isArray(loadedRows)
                         ? loadedRows
                         : prev.whoViewedMeList,
@@ -1044,6 +1109,7 @@ export function DatingExperience() {
           activeTab={tab}
           onSelect={selectTab}
           incomingLikesCount={state.incomingLikesCount || 0}
+          viewsCount={state.viewsCount || 0}
           unreadChatCount={state.unreadChatCount || 0}
         />
       )}
