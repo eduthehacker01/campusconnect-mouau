@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { extractClipboardImageFile } from "@/lib/utils/clipboardMedia";
 import { CloseIcon } from "@/components/ui/Icons";
 
 const QUICK_EMOJIS = ["❤️", "😍", "😂", "🔥", "👋", "😊", "🙏", "🎉"];
@@ -152,6 +153,12 @@ export function DatingChatInputBar({
               maxLength={1500}
               value={draft}
               onChange={(e) => onChangeDraft(e.target.value)}
+              onPaste={(e) => {
+                const pastedImg = extractClipboardImageFile(e.clipboardData);
+                if (!pastedImg) return;
+                e.preventDefault();
+                onPickedFile?.({ target: { files: [pastedImg], value: "" } });
+              }}
               onFocus={onFocusInput}
               onKeyDown={onKeyDown}
               placeholder={pendingPhoto ? "Add a caption…" : `Message ${peerName}…`}

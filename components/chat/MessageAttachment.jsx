@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { copyImageToClipboard } from "@/lib/utils/clipboardMedia";
 
 export const ATTACHMENT_LABELS = {
   image: "📷 Photo",
@@ -525,6 +526,24 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   const [lightbox, setLightbox] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [viewingOnce, setViewingOnce] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("idle"); // idle | copying | copied | error
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyPhoto = async (e) => {
+    e?.stopPropagation?.();
+    if (!msg?.attachment_url || copyStatus === "copying") return;
+    setCopyStatus("copying");
+    const res = await copyImageToClipboard(msg.attachment_url);
+    setCopyStatus(res.ok ? "copied" : "error");
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyStatus("idle"), 2200);
+  };
 
   if (!msg?.attachment_url) return null;
 
@@ -625,20 +644,51 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
   if (msg.attachment_type === "image") {
     return (
       <>
-        <button
-          type="button"
-          onClick={() => setLightbox(true)}
-          className="-mx-1.5 -mt-0.5 mb-1 block overflow-hidden rounded-xl"
-          aria-label="Open photo"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={msg.attachment_url}
-            alt={msg.attachment_name || "Shared photo"}
-            loading="lazy"
-            className="max-h-72 w-full max-w-full object-cover"
-          />
-        </button>
+        <div className="group/img relative -mx-1.5 -mt-0.5 mb-1 overflow-hidden rounded-xl">
+          <button
+            type="button"
+            onClick={() => setLightbox(true)}
+            className="block w-full"
+            aria-label="Open photo"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={msg.attachment_url}
+              alt={msg.attachment_name || "Shared photo"}
+              crossOrigin="anonymous"
+              loading="lazy"
+              className="max-h-72 w-full max-w-full object-cover"
+            />
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={handleCopyPhoto}
+            aria-label="Copy image"
+            title="Copy image to clipboard"
+            className={`absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border border-white/20 px-2 py-1 text-[10px] font-semibold text-white shadow backdrop-blur-sm transition active:scale-95 ${
+              copyStatus === "copied"
+                ? "bg-emerald-600/90 opacity-100"
+                : copyStatus === "error"
+                ? "bg-rose-600/90 opacity-100"
+                : "bg-black/60 opacity-85 hover:bg-black/85 sm:opacity-0 sm:group-hover/img:opacity-100"
+            }`}
+          >
+            {copyStatus === "copied" ? (
+              <span>Copied ✓</span>
+            ) : copyStatus === "error" ? (
+              <span>Right-click Copy</span>
+            ) : (
+              <>
+                <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <span>{copyStatus === "copying" ? "…" : "Copy"}</span>
+              </>
+            )}
+          </button>
+        </div>
         {lightbox &&
           typeof document !== "undefined" &&
           createPortal(
@@ -653,6 +703,7 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
               <img
                 src={msg.attachment_url}
                 alt={msg.attachment_name || "Shared photo"}
+                crossOrigin="anonymous"
                 onClick={(e) => e.stopPropagation()}
                 className="max-h-full max-w-full rounded-lg object-contain"
               />
@@ -661,6 +712,29 @@ export function MessageAttachment({ msg, isMe, onViewOnceOpened }) {
                 className="absolute right-4 top-4 flex items-center gap-2"
                 style={{ top: "max(1rem, env(safe-area-inset-top))" }}
               >
+                <button
+                  type="button"
+                  onClick={handleCopyPhoto}
+                  aria-label="Copy photo"
+                  title="Copy photo to clipboard"
+                  className={`flex h-9 items-center gap-1.5 rounded-full border border-white/25 px-3 text-xs font-semibold text-white backdrop-blur transition ${
+                    copyStatus === "copied"
+                      ? "bg-emerald-600/90"
+                      : "bg-white/15 hover:bg-white/25"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  <span>
+                    {copyStatus === "copied"
+                      ? "Copied ✓"
+                      : copyStatus === "copying"
+                      ? "Copying…"
+                      : "Copy"}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>

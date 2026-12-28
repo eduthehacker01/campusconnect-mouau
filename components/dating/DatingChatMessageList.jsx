@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ExpandableChatText } from "@/components/chat/ExpandableChatText";
 import {
   MessageAttachment,
   isPlaceholderBody,
@@ -388,9 +389,11 @@ export function DatingChatMessageList({
                             );
                           }
                           return (
-                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[13px] leading-relaxed">
-                              {msg.body}
-                            </p>
+                            <ExpandableChatText
+                              text={msg.body}
+                              isMe={isMe}
+                              accent="rose"
+                            />
                           );
                         })()}
                       </>

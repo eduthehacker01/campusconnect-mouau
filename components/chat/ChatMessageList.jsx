@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { normalizeUsername } from "@/lib/utils/auth";
+import { ExpandableChatText } from "@/components/chat/ExpandableChatText";
 import { MessageAttachment } from "@/components/chat/MessageAttachment";
 import {
   MessageReactionChips,
@@ -469,9 +470,11 @@ export function ChatMessageList({
                               );
                             }
                             return (
-                              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[13px] leading-relaxed">
-                                {msg.body}
-                              </p>
+                              <ExpandableChatText
+                                text={msg.body}
+                                isMe={isMe}
+                                accent="brand"
+                              />
                             );
                           })()}
                       </>

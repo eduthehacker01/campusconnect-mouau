@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { extractClipboardImageFile } from "@/lib/utils/clipboardMedia";
 import { AlertIcon, CloseIcon } from "@/components/ui/Icons";
 
 export function ChatMessageInput({
@@ -266,12 +267,18 @@ export function ChatMessageInput({
             <textarea
               ref={inputRef}
               rows={1}
-              maxLength={1000}
+              maxLength={1500}
               value={draft}
               onChange={(e) => {
                 const val = e.target.value;
                 setDraft(val);
                 emitTyping(val.trim().length > 0);
+              }}
+              onPaste={(e) => {
+                const pastedImg = extractClipboardImageFile(e.clipboardData);
+                if (!pastedImg) return;
+                e.preventDefault();
+                handlePickedFile?.({ target: { files: [pastedImg], value: "" } });
               }}
               onFocus={() => {
                 syncMobileChatViewport();
