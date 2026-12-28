@@ -1260,7 +1260,7 @@ export function DatingWhoViewed({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/25 bg-gradient-to-r from-rose-500/15 via-pink-600/10 to-transparent p-4">
           <div className="min-w-0">
             <p className="text-sm font-bold text-white">
-              {items.length} {items.length === 1 ? "person viewed" : "people viewed"} your profile 👀
+              {items.length} {items.length === 1 ? "profile view" : "profile views"} 👀
             </p>
             <p className="mt-0.5 text-xs text-slate-300">
               Upgrade to Premium (₦{DATING_FEE_NGN}/month) to see who checked you out.
