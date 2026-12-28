@@ -1108,6 +1108,21 @@ export function DatingLikedYou({
                     <span>Active</span>
                   </span>
                 )}
+                {!locked && (
+                  <button
+                    type="button"
+                    disabled={busyId === person.user_id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePassBack(person);
+                    }}
+                    aria-label={`Decline ${person.display_name}`}
+                    title="Decline"
+                    className="absolute right-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur transition hover:bg-rose-600 active:scale-95 disabled:opacity-50"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 {locked && (
                   <button
                     type="button"
@@ -1147,27 +1162,15 @@ export function DatingLikedYou({
                   {person.location || "MOUAU · Umudike"}
                 </p>
                 {!locked && (
-                  <div className="mt-2.5 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={busyId === person.user_id}
-                      onClick={() => handlePassBack(person)}
-                      aria-label={`Pass on ${person.display_name}`}
-                      title="Not interested / Pass"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.05] text-slate-300 transition hover:border-rose-400/50 hover:text-rose-300 disabled:opacity-50"
-                    >
-                      <CloseIcon className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === person.user_id}
-                      onClick={() => handleLikeBack(person)}
-                      className="btn-love flex-1 py-1.5 text-[11px]"
-                    >
-                      <HeartIcon className="h-3.5 w-3.5" />
-                      <span>{busyId === person.user_id ? "…" : "Like Back"}</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === person.user_id}
+                    onClick={() => handleLikeBack(person)}
+                    className="btn-love mt-2.5 w-full py-2 text-[11px]"
+                  >
+                    <HeartIcon className="h-3.5 w-3.5" />
+                    <span>{busyId === person.user_id ? "Matching…" : "Like Back"}</span>
+                  </button>
                 )}
               </div>
             </li>
