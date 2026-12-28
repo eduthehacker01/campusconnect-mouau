@@ -99,7 +99,7 @@ export function ChatHeader({
               onClick={handleCloseConversation}
               aria-label="Back to Marketplace Inbox"
               title="Back to Inbox"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-slate-200 transition hover:bg-white/[0.08] hover:text-white active:scale-95"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-slate-200 transition hover:bg-white/[0.08] hover:text-white active:scale-95 lg:hidden"
             >
               <svg
                 viewBox="0 0 24 24"
