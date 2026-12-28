@@ -164,3 +164,7 @@ drop trigger if exists trg_notify_dating_view on public.dating_views;
 create trigger trg_notify_dating_view
   after insert or update of viewed_at on public.dating_views
   for each row execute function public.notify_on_dating_view();
+
+-- 5. Ensure service_role has grants on account_activities and profiles too
+grant all on table public.account_activities to service_role;
+grant all on table public.profiles to service_role;
