@@ -44,11 +44,13 @@ function DashboardSavedContent() {
   const searchParams = useSearchParams();
   const { user, showToast } = useAuthGate();
 
-  const fromParam = sanitizeNextUrl(searchParams.get("from") || "", "");
+  const rawFrom = (searchParams.get("from") || "").trim();
+  const fromParam =
+    rawFrom === "marketplace"
+      ? "/marketplace"
+      : sanitizeNextUrl(rawFrom, "");
   const initialFilter =
-    fromParam === "/marketplace" || searchParams.get("type") === "product"
-      ? "product"
-      : "all";
+    searchParams.get("type") === "product" ? "product" : "all";
 
   const [items, setItems] = useState([]);
   const [productMap, setProductMap] = useState({});
@@ -133,11 +135,10 @@ function DashboardSavedContent() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <MarketplaceBackButton
-            mode="custom"
-            explicitHref={fromParam || "/dashboard"}
-            fallbackHref="/dashboard"
-            label="Back to Dashboard"
-            ariaLabel="Back to Dashboard"
+            mode={fromParam && fromParam !== "/marketplace" ? "custom" : "to-marketplace"}
+            explicitHref={fromParam && fromParam !== "/marketplace" ? fromParam : ""}
+            fallbackHref="/marketplace"
+            ariaLabel="Back to Marketplace"
           />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
@@ -215,7 +216,7 @@ function DashboardSavedContent() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {filteredItems.map((item) => {
             const typeKey = normalizeSavedType(item.item_type);
             const typeLabel = TYPE_LABELS[typeKey] || item.item_type;
@@ -236,9 +237,9 @@ function DashboardSavedContent() {
             return (
               <div
                 key={item.id}
-                className="surface-panel flex items-center justify-between gap-3 p-3.5 sm:p-4"
+                className="surface-panel flex min-w-0 w-full flex-col gap-3 overflow-hidden p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
                   {typeKey === "product" && (
                     <Link
                       href={item.item_href}
@@ -283,14 +284,14 @@ function DashboardSavedContent() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                  <Link href={item.item_href} className="btn-secondary px-3 py-1.5">
+                <div className="flex shrink-0 items-center justify-end gap-3 border-t border-white/[0.06] pt-2.5 sm:border-t-0 sm:pt-0">
+                  <Link href={item.item_href} className="btn-secondary px-3.5 py-1.5 text-xs">
                     Open
                   </Link>
                   <button
                     type="button"
                     onClick={() => handleRemove(item)}
-                    className="min-h-[32px] px-1 text-[11px] font-medium text-slate-400 transition hover:text-rose-400"
+                    className="min-h-[32px] px-1 text-xs font-medium text-slate-400 transition hover:text-rose-400"
                   >
                     Remove
                   </button>
