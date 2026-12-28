@@ -9,7 +9,6 @@ const SAFETY_TIPS = [
   "Inspect products physically in a safe, public place before making any payment.",
   "Avoid sending deposits or advance payments to unfamiliar sellers.",
   "Confirm every bank transfer directly inside your own banking app before releasing an item.",
-  "Never trust payment screenshots or forwarded SMS alerts as proof of payment.",
   "Never share OTPs, passwords, ATM PINs, or sensitive banking information with anyone.",
   "Be cautious of suspicious payment links and sellers or buyers pressuring you to act quickly.",
 ];
@@ -146,10 +145,8 @@ export function MarketplaceSafetyNotice({
         </span>
         <p className="text-xs leading-relaxed text-slate-300">
           <strong className="font-semibold text-white">
-            MOUAU Connect does not currently receive or hold payments
-          </strong>{" "}
-          for direct buyer–seller transactions. Trade carefully and verify
-          everything yourself.
+            MOUAU Connect does not currently receive or hold payments.
+          </strong>
         </p>
       </div>
 

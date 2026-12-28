@@ -51,7 +51,11 @@ function ProductsManagerContent() {
   const searchParams = useSearchParams();
   const { user, profile, showToast } = useAuthGate();
 
-  const fromParam = sanitizeNextUrl(searchParams.get("from") || "", "");
+  const rawFrom = (searchParams.get("from") || "").trim();
+  const fromParam =
+    rawFrom === "marketplace"
+      ? "/marketplace"
+      : sanitizeNextUrl(rawFrom, "");
   const editSlugParam = (searchParams.get("edit") || "").trim();
   const autoOpenedEditRef = useRef("");
 
@@ -572,14 +576,21 @@ function ProductsManagerContent() {
             />
           ) : (
             <MarketplaceBackButton
-              mode="custom"
-              explicitHref={fromParam || "/dashboard"}
-              fallbackHref="/dashboard"
-              label="Back to Dashboard"
+              mode={fromParam === "/marketplace" ? "to-marketplace" : "custom"}
+              explicitHref={
+                fromParam === "/marketplace" ? "" : fromParam || "/dashboard"
+              }
+              fallbackHref={
+                fromParam === "/marketplace" ? "/marketplace" : "/dashboard"
+              }
               confirmMessage={
                 showForm && isDirty ? "Discard your unsaved product draft?" : ""
               }
-              ariaLabel="Back to Dashboard"
+              ariaLabel={
+                fromParam === "/marketplace"
+                  ? "Back to Marketplace"
+                  : "Back to Dashboard"
+              }
             />
           )}
           <h1 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">

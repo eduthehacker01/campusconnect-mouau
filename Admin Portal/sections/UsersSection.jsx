@@ -339,7 +339,19 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                     <AdminStatusBadge status={u.kyc_status || "unverified"} />
                   </td>
                   <td className="px-4 py-3 text-slate-500">
-                    {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
+                    {u.created_at ? (
+                      <div>
+                        <div>{new Date(u.created_at).toLocaleDateString()}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {new Date(u.created_at).toLocaleTimeString(undefined, {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -417,7 +429,15 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[10px] font-bold uppercase text-slate-500">Registered</p>
                     <p className="mt-1 font-semibold text-slate-900">
-                      {new Date(detailData.user.created_at).toLocaleDateString()}
+                      {detailData.user.created_at
+                        ? new Date(detailData.user.created_at).toLocaleString(undefined, {
+                            year: "numeric",
+                            month: "numeric",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })
+                        : "—"}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">

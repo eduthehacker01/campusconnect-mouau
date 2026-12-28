@@ -4,14 +4,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 const MOUAU_CAMPUS_SLIDES = [
   {
-    title: "Michael Okpara University of Agriculture — Admin Block",
-    subtitle: "MOUAU Campus · Umudike",
-    image: "/mouau-admin-block.jpg",
+    title: "Student Community: Socialising",
+    subtitle: "MOUAU Campus · Connect, Collaborate & Grow Together",
+    image: "/slides/student-community-socialising.jpg",
   },
   {
-    title: "MOUAU & Umudike Student Community",
-    subtitle: "Connect, Collaborate & Grow Together",
-    image: "/slides/mouau-students.jpg",
+    title: "Connections & Opportunities",
+    subtitle: "Young adults interacting at campus events & community gatherings",
+    image: "/slides/connections-and-opportunities.jpg",
   },
   {
     title: "Campus Dining & Local Food Spots",
@@ -104,7 +104,7 @@ export function CampusSlideVideoPlayer({ compact = false, hero = false }) {
               alt={slide.title}
               loading="eager"
               decoding="async"
-              className="ken-burns h-full w-full object-cover"
+              className="ken-burns h-full w-full object-cover object-[center_25%]"
             />
           </div>
         );
