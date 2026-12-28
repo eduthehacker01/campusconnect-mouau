@@ -70,30 +70,44 @@ export function RoleVerificationSection() {
     await reload();
   };
 
+  const headerBlock = (
+    <AdminSectionHeader
+      eyebrow="Role & Permission Control"
+      title="Role & Verification Management"
+      description="Review Accommodation Agent, Property Owner / Landlord, Business Owner, Service Provider, Employer, and Blogger applications. Only Super Admins or explicitly authorised admins can approve, reject, suspend, or restore role privileges."
+      actions={
+        <button
+          type="button"
+          onClick={() => reload()}
+          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Refresh
+        </button>
+      }
+    />
+  );
+
   if (loading && !data) {
-    return <AdminLoadingSkeleton rows={6} />;
+    return (
+      <div className="space-y-5">
+        {headerBlock}
+        <AdminLoadingSkeleton rows={6} />
+      </div>
+    );
   }
 
   if (error && !data) {
-    return <AdminErrorCard error={error} onRetry={reload} />;
+    return (
+      <div className="space-y-5">
+        {headerBlock}
+        <AdminErrorCard error={error} onRetry={reload} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-5">
-      <AdminSectionHeader
-        eyebrow="Role & Permission Control"
-        title="Role & Verification Management"
-        description="Review Accommodation Agent, Property Owner / Landlord, Business Owner, Service Provider, Employer, and Blogger applications. Only Super Admins or explicitly authorised admins can approve, reject, suspend, or restore role privileges."
-        actions={
-          <button
-            type="button"
-            onClick={() => reload()}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Refresh
-          </button>
-        }
-      />
+      {headerBlock}
 
       {!canManage && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">

@@ -127,13 +127,43 @@ export async function GET(request) {
   const statusFilter = (searchParams.get("status") || "all").trim().toLowerCase();
   const search = (searchParams.get("search") || "").trim().toLowerCase();
 
-  const { data: allReqRows, error: reqErr } = await admin.service
+  let allReqRows = null;
+  let reqErr = null;
+
+  const primaryRes = await admin.service
     .from("verification_requests")
     .select(
       "id, user_id, category, request_kind, target_role, supporting_info, id_document_type, id_document_path, supporting_doc_paths, application_data, liveness_checks, status, reviewer_notes, suspension_reason, created_at, reviewed_at, suspended_at"
     )
     .order("created_at", { ascending: false })
     .limit(120);
+  allReqRows = primaryRes.data;
+  reqErr = primaryRes.error;
+
+  // Fallback when migration 065 columns (request_kind, target_role, etc.) have not been applied yet
+  if (reqErr) {
+    const pre065Res = await admin.service
+      .from("verification_requests")
+      .select(
+        "id, user_id, category, supporting_info, id_document_type, id_document_path, liveness_checks, status, reviewer_notes, created_at, reviewed_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(120);
+    allReqRows = pre065Res.data;
+    reqErr = pre065Res.error;
+  }
+
+  if (reqErr) {
+    const coreRes = await admin.service
+      .from("verification_requests")
+      .select(
+        "id, user_id, category, supporting_info, status, reviewer_notes, created_at, updated_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(120);
+    allReqRows = coreRes.data;
+    reqErr = coreRes.error;
+  }
 
   if (reqErr) {
     return NextResponse.json({ error: reqErr.message }, { status: 500 });
