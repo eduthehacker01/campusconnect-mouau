@@ -262,6 +262,42 @@ export default function DashboardProfilePage() {
     if (!supabase) return setError("Database service is not configured.");
 
     setSaving(true);
+    const currentUsername = normalizeUsername(
+      profile?.username || user?.user_metadata?.username || ""
+    );
+    const usernameChanged = Boolean(
+      currentUsername && currentUsername !== usernameCheck.value
+    );
+
+    if (usernameChanged) {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) {
+          const renameRes = await fetch("/api/profile/rename-username", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              username: usernameCheck.value,
+              full_name: cleanName,
+            }),
+          });
+          if (!renameRes.ok && renameRes.status !== 503) {
+            const renameJson = await renameRes.json().catch(() => ({}));
+            setSaving(false);
+            return setError(
+              renameJson?.error || "Could not update username cleanly."
+            );
+          }
+        }
+      } catch {
+        // Fall through to standard availability check + upsert
+      }
+    }
+
     const { available } = await checkUsernameAvailability(
       usernameCheck.value,
       user.id
