@@ -184,7 +184,7 @@ export function DashboardShell({ children }) {
                 href={`/people/${username}`}
                 className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-brand-400"
               >
-                <span>Public Profile</span>
+                <span>{profile?.is_public === false ? "View Profile" : "Public Profile"}</span>
                 <ArrowRightIcon className="h-3 w-3" />
               </Link>
             )}
@@ -299,7 +299,7 @@ export function DashboardShell({ children }) {
                     href={`/people/${username}`}
                     className="inline-flex items-center gap-1 font-medium text-brand-400 transition hover:text-brand-300"
                   >
-                    <span>Public Profile</span>
+                    <span>{profile?.is_public === false ? "View Profile" : "Public Profile"}</span>
                     <ArrowRightIcon className="h-3 w-3" />
                   </Link>
                 )}

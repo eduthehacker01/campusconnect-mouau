@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   calculateProfileCompletion,
   formatMemberSince,
@@ -10,8 +11,8 @@ import {
 import {
   fetchAccountActivities,
   fetchDashboardSummaryCounts,
+  logAccountActivity,
 } from "@/lib/data/profileClient";
-import { Badge } from "@/components/ui/Badge";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -19,18 +20,87 @@ import {
   BookmarkIcon,
   CheckCircleIcon,
   ClockIcon,
+  EyeIcon,
+  LockIcon,
   ShoppingBagIcon,
 } from "@/components/ui/Icons";
 
 export default function DashboardOverviewPage() {
-  const { user, profile, isEmailVerified } = useAuthGate();
+  const { user, profile, isEmailVerified, refreshProfile, showToast } =
+    useAuthGate();
   const [activities, setActivities] = useState([]);
   const [loadingActivities, setLoadingActivities] = useState(true);
+  const [savingVisibility, setSavingVisibility] = useState(false);
   const [summary, setSummary] = useState({
     savedCount: 0,
     listingsCount: 0,
     unreadNotifications: 0,
   });
+
+  const isPublicProfile = profile?.is_public !== false;
+
+  const handleToggleVisibility = async (nextPublic) => {
+    if (!user?.id || savingVisibility || nextPublic === isPublicProfile) return;
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      showToast("Unable to update visibility right now.");
+      return;
+    }
+
+    setSavingVisibility(true);
+    let updated = false;
+    let errorMsg = "";
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (token) {
+        const res = await fetch("/api/profile/visibility", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ is_public: nextPublic }),
+        });
+        if (res.ok) {
+          updated = true;
+        } else {
+          const json = await res.json().catch(() => ({}));
+          errorMsg = json?.error || "";
+        }
+      }
+    } catch {
+      // Fall back to direct owner-scoped update
+    }
+
+    if (!updated) {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_public: nextPublic })
+        .eq("id", user.id);
+      if (error) {
+        setSavingVisibility(false);
+        showToast(errorMsg || error.message || "Could not update profile visibility.");
+        return;
+      }
+      await logAccountActivity(
+        user.id,
+        "preferences_updated",
+        `Set profile visibility to ${nextPublic ? "Public" : "Private"}`,
+        { is_public: nextPublic }
+      );
+    }
+
+    await refreshProfile();
+    setSavingVisibility(false);
+    showToast(
+      nextPublic
+        ? "Profile is now Public — you appear in Explore People."
+        : "Profile is now Private — hidden from People list unless searched or linked from your posts."
+    );
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -88,7 +158,7 @@ export default function DashboardOverviewPage() {
             </Link>
             {username && (
               <Link href={`/people/${username}`} className="btn-secondary">
-                View Public Profile
+                {isPublicProfile ? "View Public Profile" : "View Profile"}
               </Link>
             )}
           </div>
@@ -148,16 +218,54 @@ export default function DashboardOverviewPage() {
         </div>
 
         <div className="surface-panel p-4">
-          <p className="text-[11px] font-medium text-slate-400">
-            Profile Visibility
-          </p>
-          <div className="mt-2">
-            <Badge variant={profile?.is_public === false ? "gold" : "brand"}>
-              {profile?.is_public === false ? "Private" : "Public"}
-            </Badge>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-slate-400">
+              Profile Visibility
+            </p>
+            {savingVisibility && (
+              <span className="text-[10px] font-medium text-brand-400">
+                Saving…
+              </span>
+            )}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">
-            Manage in Account Settings
+          <div
+            role="group"
+            aria-label="Profile visibility"
+            className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.09] bg-forest-950/70 p-1"
+          >
+            <button
+              type="button"
+              disabled={savingVisibility}
+              aria-pressed={isPublicProfile}
+              onClick={() => handleToggleVisibility(true)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                isPublicProfile
+                  ? "bg-brand-600 text-white shadow-sm ring-1 ring-inset ring-white/15"
+                  : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+              }`}
+            >
+              <EyeIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Public</span>
+            </button>
+            <button
+              type="button"
+              disabled={savingVisibility}
+              aria-pressed={!isPublicProfile}
+              onClick={() => handleToggleVisibility(false)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                !isPublicProfile
+                  ? "border border-amber-500/40 bg-amber-500/15 text-amber-300 shadow-sm"
+                  : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+              }`}
+            >
+              <LockIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Private</span>
+            </button>
+          </div>
+          <p className="mt-2 text-[11px] leading-snug text-slate-400">
+            {isPublicProfile
+              ? "Shown in Explore People, search & posts."
+              : "Hidden from People list; found via search or posts."}
           </p>
         </div>
 

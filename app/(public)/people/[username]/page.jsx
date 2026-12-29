@@ -123,6 +123,9 @@ export default async function PersonDetailPage({ params, searchParams }) {
                 <VerifiedBadge label="Verified" size="sm" />
               )}
               <Badge variant="brand">{category}</Badge>
+              {person.is_public === false && (
+                <Badge variant="gold">Private Profile</Badge>
+              )}
             </div>
 
             {person.username && (

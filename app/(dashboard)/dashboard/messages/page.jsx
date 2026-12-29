@@ -553,13 +553,27 @@ function MessagesContent() {
           .select("id, username, full_name")
           .eq("id", sellerId)
           .maybeSingle()
-          .then(({ data }) => {
+          .then(async ({ data }) => {
             if (!active) return;
-            const resolvedUser = normalizeUsername(data?.username || "");
+            let resolved = data;
+            if (!resolved?.username) {
+              try {
+                const res = await fetch(
+                  `/api/people/lookup?mode=resolve&ids=${encodeURIComponent(sellerId)}`,
+                  { cache: "no-store" }
+                );
+                if (res.ok) {
+                  const json = await res.json();
+                  if (json?.profiles?.[0]) resolved = json.profiles[0];
+                }
+              } catch {}
+            }
+            if (!active) return;
+            const resolvedUser = normalizeUsername(resolved?.username || "");
             setActivePeer({
               id: sellerId,
               username: resolvedUser || sellerId,
-              name: name || data?.full_name || "Seller",
+              name: name || resolved?.full_name || "Seller",
             });
           });
       }

@@ -217,6 +217,20 @@ export default function DashboardAccountPage() {
       "preferences_updated",
       `Updated privacy (${isPublic ? "Public" : "Private"}) & notification preferences`
     );
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (token) {
+        await fetch("/api/profile/visibility", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ is_public: isPublic, skip_log: true }),
+        });
+      }
+    } catch {}
     await refreshProfile();
     showToast("Privacy and notification preferences saved.");
   };
@@ -556,7 +570,7 @@ export default function DashboardAccountPage() {
             <ToggleRow
               id="pref-public"
               label="Public Profile Visibility"
-              description="Allow visitors and members to discover your public profile in the People directory."
+              description="Show your profile in the Explore People directory. When off (Private), you stay hidden from People unless someone searches your name or username, or clicks from your posts."
               checked={isPublic}
               onChange={setIsPublic}
             />
