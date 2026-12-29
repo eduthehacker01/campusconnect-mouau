@@ -9,6 +9,7 @@ import { EventRsvpButton } from "@/components/events/EventRsvpButton";
 import { formatEventEntryFee } from "@/lib/utils/events";
 import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
+import { PersonFollowButton } from "@/components/people/PersonFollowButton";
 import { MediaSlideshow } from "@/components/media/MediaSlideshow";
 import { extractAccommodationMedia, extractBlogMedia, extractBusinessMedia, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
@@ -617,7 +618,12 @@ export function CommunityCard({ community, onMembershipChange }) {
   );
 }
 
-export function PersonCard({ person, matchReasons = [] }) {
+export function PersonCard({
+  person,
+  matchReasons = [],
+  initialIsFollowing,
+  onFollowChange,
+}) {
   if (!person?.username) return null;
   const profileHref = `/people/${encodeURIComponent(person.username)}`;
   return (
@@ -703,15 +709,13 @@ export function PersonCard({ person, matchReasons = [] }) {
         >
           <span className="truncate">View Profile</span>
         </Link>
-        <ProtectedActionButton
-          href={profileHref}
-          promptTitle={`Connect with ${person.full_name}`}
-          promptMessage="Join MOUAU Connect to follow people, send direct messages, and build your campus network."
-          className="btn-primary min-w-0 flex-1 px-3 py-2"
-        >
-          <PlusIcon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">Follow</span>
-        </ProtectedActionButton>
+        <PersonFollowButton
+          username={person.username}
+          fullName={person.full_name}
+          profileHref={profileHref}
+          initialIsFollowing={initialIsFollowing}
+          onFollowChange={onFollowChange}
+        />
       </div>
     </article>
   );
