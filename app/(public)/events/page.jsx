@@ -44,7 +44,13 @@ export default async function EventsPage({ searchParams }) {
 
   const events = await getEvents({ q, category, location, when, price, from, to });
   const upcomingEvents = events.filter((e) => !e.is_past && !e.is_cancelled);
-  const pastEvents = events.filter((e) => e.is_past && !e.is_cancelled);
+  const pastEvents = events
+    .filter((e) => e.is_past && !e.is_cancelled)
+    .sort((a, b) => {
+      const aTime = Date.parse(a.ends_at || a.starts_at || "") || 0;
+      const bTime = Date.parse(b.ends_at || b.starts_at || "") || 0;
+      return bTime - aTime;
+    });
   const cancelledEvents = events.filter((e) => e.is_cancelled);
 
   return (
