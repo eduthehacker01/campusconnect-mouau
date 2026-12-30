@@ -984,6 +984,7 @@ function formatViewTimestamp(ts) {
 export function DatingLikedYou({
   userId,
   isPremium,
+  initialItems = null,
   refreshKey,
   showToast,
   onMatch,
@@ -991,7 +992,9 @@ export function DatingLikedYou({
   onLikesLoaded,
   onPassDone,
 }) {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() =>
+    Array.isArray(initialItems) ? initialItems : null
+  );
   const [busyId, setBusyId] = useState(null);
   const [inspecting, setInspecting] = useState(null);
 
@@ -1195,13 +1198,16 @@ export function DatingLikedYou({
 export function DatingWhoViewed({
   userId,
   isPremium,
+  initialItems = null,
   refreshKey,
   showToast,
   onMatch,
   onOpenUpgrade,
   onViewsLoaded,
 }) {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() =>
+    Array.isArray(initialItems) ? initialItems : null
+  );
   const [busyId, setBusyId] = useState(null);
   const [inspecting, setInspecting] = useState(null);
 

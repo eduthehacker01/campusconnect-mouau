@@ -617,7 +617,9 @@ function MessagesContent() {
     }
   };
 
-  // Initial load + 12s background polling (stable; Realtime deferred until DB setup)
+  const refreshMessagesRef = useRef(null);
+
+  // Initial load + fast visible-tab polling & Realtime wakeup
   const loadMessages = async () => {
     if (!user?.id) return;
     try {
@@ -670,15 +672,66 @@ function MessagesContent() {
     };
 
     load();
+    refreshMessagesRef.current = load;
     fetchBlockedChatUsernames(user.id).then((list) => {
       if (mounted) {
         setBlockedUsernames(new Set((list || []).map((u) => normalizeUsername(u))));
       }
     });
-    const interval = setInterval(load, 12000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      load();
+    }, 1800);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        load();
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
+    const supabase = getSupabaseBrowserClient();
+    let dmChannel = null;
+    if (supabase) {
+      dmChannel = supabase
+        .channel(`dm-live:${user.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "direct_messages",
+            filter: `recipient_id=eq.${user.id}`,
+          },
+          () => {
+            load();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "direct_messages",
+            filter: `sender_id=eq.${user.id}`,
+          },
+          () => {
+            load();
+          }
+        )
+        .subscribe();
+    }
+
     return () => {
       mounted = false;
+      refreshMessagesRef.current = null;
       clearInterval(interval);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      if (dmChannel && supabase) supabase.removeChannel(dmChannel);
     };
   }, [user?.id]);
 
@@ -852,6 +905,36 @@ function MessagesContent() {
         cur[msgId] = nextMap;
         window.localStorage.setItem(key, JSON.stringify(cur));
       } catch {}
+    });
+
+    channel.on("broadcast", { event: "dm_new" }, ({ payload }) => {
+      const to = normalizeUsername(payload?.to || "");
+      const matchesRecipient =
+        (payload?.to_id && user?.id && payload.to_id === user.id) ||
+        (to && to === myUsername) ||
+        (payload?.from_id && user?.id && payload.from_id === user.id);
+      if (!matchesRecipient) return;
+
+      const from = normalizeUsername(payload?.from || "");
+      if (from) {
+        const existingTimer = typingTimersRef.current.get(from);
+        if (existingTimer) clearTimeout(existingTimer);
+        typingTimersRef.current.delete(from);
+        setTypingPeers((prev) => {
+          if (!prev.has(from)) return prev;
+          const next = new Set(prev);
+          next.delete(from);
+          return next;
+        });
+      }
+
+      if (payload?.message?.id) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.message.id)) return prev;
+          return [payload.message, ...prev];
+        });
+      }
+      refreshMessagesRef.current?.();
     });
 
     channel.subscribe();

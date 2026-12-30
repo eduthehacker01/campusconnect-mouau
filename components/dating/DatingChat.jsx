@@ -199,7 +199,20 @@ export function DatingChat({
     };
 
     load();
-    const timer = setInterval(load, 4000);
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      load();
+    }, 1800);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        load();
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
 
     const supabase = getSupabaseBrowserClient();
     let channel = null;
@@ -230,6 +243,8 @@ export function DatingChat({
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
       if (channel && supabase) supabase.removeChannel(channel);
     };
   }, [userId, peer?.user_id, onMessagesRead]);
@@ -862,6 +877,21 @@ export function DatingChat({
       } catch {}
     });
 
+    channel.on("broadcast", { event: "dating_dm" }, ({ payload }) => {
+      if (payload?.from !== peer.user_id || payload?.to !== userId) return;
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      setPeerTyping(false);
+      if (payload?.message?.id) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.message.id)) return prev;
+          return [...prev, payload.message];
+        });
+        markDatingMessagesRead(userId, peer.user_id).then(() => {
+          onMessagesRead?.();
+        });
+      }
+    });
+
     channel.subscribe();
     return () => {
       typingChannelRef.current = null;
@@ -1137,11 +1167,33 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
 
   useEffect(() => {
     let active = true;
-    fetchDatingChatsSummary(userId).then((rows) => {
-      if (active) setChats(rows);
-    });
+    const refreshChats = () => {
+      fetchDatingChatsSummary(userId).then((rows) => {
+        if (active) setChats(rows);
+      });
+    };
+    refreshChats();
+
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      refreshChats();
+    }, 2500);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        refreshChats();
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
     return () => {
       active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
     };
   }, [userId, refreshKey]);
 
@@ -1150,9 +1202,43 @@ export function DatingChatsInbox({ userId, refreshKey, onOpenChat }) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
+    const refreshChats = () => {
+      fetchDatingChatsSummary(userId).then((rows) => {
+        setChats(rows);
+      });
+    };
+
     const channel = supabase.channel("mouau:dating-typing", {
       config: { broadcast: { ack: false, self: false } },
     });
+
+    channel.on("broadcast", { event: "dating_dm" }, ({ payload }) => {
+      if (payload?.to !== userId && payload?.from !== userId) return;
+      const fromId = payload?.from;
+      if (fromId) {
+        const existingTimer = typingTimersRef.current.get(fromId);
+        if (existingTimer) clearTimeout(existingTimer);
+        typingTimersRef.current.delete(fromId);
+        setTypingPeers((prev) => {
+          if (!prev.has(fromId)) return prev;
+          const next = new Set(prev);
+          next.delete(fromId);
+          return next;
+        });
+      }
+      refreshChats();
+    });
+
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "dating_messages",
+        filter: `recipient_id=eq.${userId}`,
+      },
+      refreshChats
+    );
 
     channel.on("broadcast", { event: "typing" }, ({ payload }) => {
       const fromId = payload?.from;

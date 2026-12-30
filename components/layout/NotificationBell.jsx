@@ -139,7 +139,7 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
         return;
       }
       load();
-    }, 4000);
+    }, 2500);
 
     const handleWake = () => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   DATING_ACCESS_DAYS,
   DATING_FEE_KOBO,
@@ -472,7 +473,14 @@ export function DatingExperience() {
   const [likesSubTab, setLikesSubTab] = useState("liked-you"); // liked-you | you-liked | matches
   const [editing, setEditing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [liveActivityKey, setLiveActivityKey] = useState(0);
   const [previousTab, setPreviousTab] = useState("discover");
+  const tabRef = useRef(tab);
+  const syncInFlightRef = useRef(false);
+
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
 
   const selectTab = (nextTab) => {
     if (nextTab !== tab) setPreviousTab(tab);
@@ -530,40 +538,125 @@ export function DatingExperience() {
     else setState(null);
   }, [isAuthenticated, load]);
 
-  // Periodically refresh badge counts and on window focus so new likes/views surface automatically
+  // Realtime + fast visible-tab polling so profile views, likes, matches & chats surface immediately
   useEffect(() => {
     if (!isAuthenticated || !user?.id) return;
-    const syncBadges = () => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      fetchDatingState(user.id).then((fresh) => {
-        if (!fresh) return;
-        if (tab === "likes" && Array.isArray(fresh.whoLikedMeList)) {
+    let active = true;
+
+    const syncBadges = async ({ force = false, bumpActivity = false } = {}) => {
+      if (!active) return;
+      if (
+        !force &&
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      if (syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
+      try {
+        const fresh = await fetchDatingState(user.id);
+        if (!active || !fresh) return;
+        const currentTab = tabRef.current;
+        if (currentTab === "likes" && Array.isArray(fresh.whoLikedMeList)) {
           markDatingLikesSeen(user.id, fresh.whoLikedMeList);
         }
-        if (tab === "views" && Array.isArray(fresh.whoViewedMeList)) {
+        if (currentTab === "views" && Array.isArray(fresh.whoViewedMeList)) {
           markDatingViewsSeen(user.id, fresh.whoViewedMeList);
         }
-        setState((prev) =>
-          prev
-            ? {
-                ...prev,
-                incomingLikesCount: tab === "likes" ? 0 : fresh.incomingLikesCount || 0,
-                whoLikedMeList: fresh.whoLikedMeList || [],
-                viewsCount: tab === "views" ? 0 : fresh.viewsCount || 0,
-                whoViewedMeList: fresh.whoViewedMeList || [],
-                unreadChatCount: fresh.unreadChatCount || 0,
-              }
-            : fresh
-        );
-      });
+        let listsChanged = bumpActivity;
+        setState((prev) => {
+          if (!prev) return fresh;
+          if (
+            (fresh.whoViewedMeList?.length || 0) !== (prev.whoViewedMeList?.length || 0) ||
+            (fresh.whoLikedMeList?.length || 0) !== (prev.whoLikedMeList?.length || 0) ||
+            (fresh.unreadChatCount || 0) !== (prev.unreadChatCount || 0)
+          ) {
+            listsChanged = true;
+          }
+          return {
+            ...prev,
+            incomingLikesCount:
+              currentTab === "likes" ? 0 : fresh.incomingLikesCount || 0,
+            whoLikedMeList: fresh.whoLikedMeList || [],
+            viewsCount: currentTab === "views" ? 0 : fresh.viewsCount || 0,
+            whoViewedMeList: fresh.whoViewedMeList || [],
+            unreadChatCount: fresh.unreadChatCount || 0,
+          };
+        });
+        if (listsChanged && currentTab !== "discover") {
+          setLiveActivityKey((k) => k + 1);
+        }
+      } finally {
+        syncInFlightRef.current = false;
+      }
     };
-    const timer = setInterval(syncBadges, 45000);
-    window.addEventListener("focus", syncBadges);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncBadges({ force: true });
+      }
+    };
+
+    const timer = setInterval(() => syncBadges(), 2500);
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
+    const supabase = getSupabaseBrowserClient();
+    let liveChannel = null;
+    if (supabase) {
+      liveChannel = supabase
+        .channel(`dating-live:${user.id}`)
+        .on("broadcast", { event: "dating_update" }, () => {
+          syncBadges({ force: true, bumpActivity: true });
+        })
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "dating_views",
+            filter: `viewed_id=eq.${user.id}`,
+          },
+          () => {
+            syncBadges({ force: true, bumpActivity: true });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "dating_likes",
+            filter: `to_user=eq.${user.id}`,
+          },
+          () => {
+            syncBadges({ force: true, bumpActivity: true });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "dating_messages",
+            filter: `recipient_id=eq.${user.id}`,
+          },
+          () => {
+            syncBadges({ force: true, bumpActivity: true });
+          }
+        )
+        .subscribe();
+    }
+
     return () => {
+      active = false;
       clearInterval(timer);
-      window.removeEventListener("focus", syncBadges);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      if (liveChannel && supabase) supabase.removeChannel(liveChannel);
     };
-  }, [isAuthenticated, user?.id, tab]);
+  }, [isAuthenticated, user?.id]);
 
   const handlePay = async () => {
     setPayError("");
@@ -749,7 +842,8 @@ export function DatingExperience() {
               <DatingLikedYou
                 userId={user.id}
                 isPremium={isPremium}
-                refreshKey={refreshKey}
+                initialItems={state.whoLikedMeList}
+                refreshKey={refreshKey + liveActivityKey}
                 showToast={showToast}
                 onLikesLoaded={(loadedRows) => {
                   if (user?.id && Array.isArray(loadedRows)) {
@@ -814,7 +908,7 @@ export function DatingExperience() {
             {likesSubTab === "matches" && (
               <DatingMatches
                 userId={user.id}
-                refreshKey={refreshKey}
+                refreshKey={refreshKey + liveActivityKey}
                 onOpenChat={(peer) => setActiveChat(peer)}
                 showToast={showToast}
               />
@@ -826,7 +920,8 @@ export function DatingExperience() {
           <DatingWhoViewed
             userId={user.id}
             isPremium={isPremium}
-            refreshKey={refreshKey}
+            initialItems={state.whoViewedMeList}
+            refreshKey={refreshKey + liveActivityKey}
             showToast={showToast}
             onViewsLoaded={(loadedRows) => {
               if (user?.id && Array.isArray(loadedRows)) {
@@ -857,7 +952,7 @@ export function DatingExperience() {
         {tab === "chat" && (
           <DatingChatsInbox
             userId={user.id}
-            refreshKey={refreshKey}
+            refreshKey={refreshKey + liveActivityKey}
             onOpenChat={(peer) => setActiveChat(peer)}
           />
         )}
