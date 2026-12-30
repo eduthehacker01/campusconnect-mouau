@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   getCommunityMembershipState,
   toggleCommunityMembership,
@@ -47,6 +48,7 @@ function PostItem({
   isPinned = false,
   canModerate = false,
   pinBusy = false,
+  feedTick = 0,
   onToggleLike,
   onTogglePin,
   onDelete,
@@ -66,8 +68,8 @@ function PostItem({
   const commentImageInputRef = useRef(null);
   const commentInputRef = useRef(null);
 
-  const loadComments = async () => {
-    setLoadingComments(true);
+  const loadComments = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingComments(true);
     const rows = await fetchPostComments(post.id);
     setComments(rows);
     if (user?.id && rows.length > 0) {
@@ -79,8 +81,24 @@ function PostItem({
     } else {
       setLikedCommentIds(new Set());
     }
-    setLoadingComments(false);
-  };
+    if (!silent) setLoadingComments(false);
+  }, [post.id, user?.id]);
+
+  useEffect(() => {
+    if (!commentsOpen) return undefined;
+    loadComments({ silent: comments.length > 0 });
+  }, [commentsOpen, feedTick, loadComments]);
+
+  useEffect(() => {
+    if (!commentsOpen) return undefined;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      loadComments({ silent: true });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [commentsOpen, loadComments]);
 
   const handleToggleComments = async () => {
     const next = !commentsOpen;
@@ -585,6 +603,7 @@ export function CommunityInteractiveHub({ community }) {
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [postsError, setPostsError] = useState("");
   const [pinBusyPostId, setPinBusyPostId] = useState(null);
+  const [feedTick, setFeedTick] = useState(0);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -593,9 +612,11 @@ export function CommunityInteractiveHub({ community }) {
   const [postError, setPostError] = useState("");
   const postMediaInputRef = useRef(null);
 
-  const loadData = useCallback(async () => {
-    setLoadingPosts(true);
-    setPostsError("");
+  const loadData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoadingPosts(true);
+      setPostsError("");
+    }
     try {
       const [memState, postsResult] = await Promise.all([
         getCommunityMembershipState(user?.id || null, community.slug),
@@ -603,10 +624,14 @@ export function CommunityInteractiveHub({ community }) {
       ]);
       setIsMember(memState.isMember);
       setExtraMembers(memState.extraMembers);
-      setPosts(postsResult.posts);
-      setPostsError(postsResult.error || "");
-      setLikedIds(new Set());
-      setLoadingPosts(false);
+      if (!silent || !postsResult.error) {
+        setPosts(postsResult.posts);
+        setPostsError(postsResult.error || "");
+      }
+      if (!silent) {
+        setLikedIds(new Set());
+        setLoadingPosts(false);
+      }
 
       if (user?.id && postsResult.posts.length > 0) {
         try {
@@ -620,16 +645,94 @@ export function CommunityInteractiveHub({ community }) {
         }
       }
     } catch {
-      setPosts([]);
-      setPostsError("We couldn't load discussions right now. Please try again.");
-      setLikedIds(new Set());
-      setLoadingPosts(false);
+      if (!silent) {
+        setPosts([]);
+        setPostsError("We couldn't load discussions right now. Please try again.");
+        setLikedIds(new Set());
+        setLoadingPosts(false);
+      }
     }
   }, [user?.id, community.slug]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!community.slug) return undefined;
+
+    const triggerSync = () => {
+      loadData({ silent: true });
+      setFeedTick((t) => t + 1);
+    };
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      triggerSync();
+    }, 4000);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        triggerSync();
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
+    const supabase = getSupabaseBrowserClient();
+    let feedChannel = null;
+    try {
+      if (supabase) {
+        feedChannel = supabase
+          .channel(`community-feed:${community.slug}`)
+          .on("broadcast", { event: "feed_update" }, () => {
+            triggerSync();
+          })
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "community_posts",
+              filter: `community_slug=eq.${community.slug}`,
+            },
+            () => {
+              triggerSync();
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "community_post_likes" },
+            () => {
+              triggerSync();
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "community_post_comments" },
+            () => {
+              triggerSync();
+            }
+          )
+          .subscribe();
+      }
+    } catch {
+      feedChannel = null;
+    }
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      if (supabase && feedChannel) {
+        try {
+          supabase.removeChannel(feedChannel);
+        } catch {}
+      }
+    };
+  }, [community.slug, loadData]);
 
   const handleJoinToggle = async () => {
     if (!isAuthenticated) {
@@ -1255,6 +1358,7 @@ export function CommunityInteractiveHub({ community }) {
                   isPinned={isPinned}
                   canModerate={canEditCommunity}
                   pinBusy={pinBusyPostId === post.id}
+                  feedTick={feedTick}
                   onToggleLike={handleToggleLike}
                   onTogglePin={handleTogglePinPost}
                   onDelete={handleDeletePost}

@@ -19,9 +19,25 @@ import {
   UsersIcon,
 } from "@/components/ui/Icons";
 
+const SHARED_NOTIF_STORE = {
+  userId: null,
+  lastFetchAt: 0,
+  inFlight: null,
+  seededIds: new Set(),
+  initialized: false,
+  lastToastAt: 0,
+  listeners: new Set(),
+};
+
+function emitNotifState(state) {
+  for (const listener of SHARED_NOTIF_STORE.listeners) {
+    listener(state);
+  }
+}
+
 export function NotificationBell({ channelSuffix = "default" } = {}) {
   const pathname = usePathname();
-  const { user, isAuthenticated } = useAuthGate();
+  const { user, isAuthenticated, showToast } = useAuthGate();
   const {
     isInstalled,
     canPromptInstall,
@@ -36,13 +52,77 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const containerRef = useRef(null);
 
-  const load = useCallback(async () => {
-    if (!user?.id) return;
-    const res = await fetchNotifications(user.id, 15);
-    setItems(res.items);
-    setUnreadCount(res.unreadCount);
-    setUnreadMessages(res.unreadMessages || 0);
-  }, [user?.id]);
+  const load = useCallback(
+    async ({ force = false } = {}) => {
+      if (!user?.id) return;
+
+      if (SHARED_NOTIF_STORE.userId !== user.id) {
+        SHARED_NOTIF_STORE.userId = user.id;
+        SHARED_NOTIF_STORE.lastFetchAt = 0;
+        SHARED_NOTIF_STORE.inFlight = null;
+        SHARED_NOTIF_STORE.seededIds = new Set();
+        SHARED_NOTIF_STORE.initialized = false;
+      }
+
+      const now = Date.now();
+      if (!force && now - SHARED_NOTIF_STORE.lastFetchAt < 1200) {
+        return;
+      }
+      if (SHARED_NOTIF_STORE.inFlight) {
+        await SHARED_NOTIF_STORE.inFlight;
+        return;
+      }
+
+      SHARED_NOTIF_STORE.inFlight = (async () => {
+        try {
+          const res = await fetchNotifications(user.id, 15);
+          SHARED_NOTIF_STORE.lastFetchAt = Date.now();
+          const nextItems = Array.isArray(res?.items) ? res.items : [];
+
+          if (!SHARED_NOTIF_STORE.initialized) {
+            for (const n of nextItems) {
+              if (n?.id) SHARED_NOTIF_STORE.seededIds.add(n.id);
+            }
+            SHARED_NOTIF_STORE.initialized = true;
+          } else {
+            const newlyArrived = nextItems.find(
+              (n) => n?.id && !n.is_read && !SHARED_NOTIF_STORE.seededIds.has(n.id)
+            );
+            for (const n of nextItems) {
+              if (n?.id) SHARED_NOTIF_STORE.seededIds.add(n.id);
+            }
+            if (newlyArrived && Date.now() - SHARED_NOTIF_STORE.lastToastAt > 2500) {
+              SHARED_NOTIF_STORE.lastToastAt = Date.now();
+              showToast?.(newlyArrived.title || "You have a new notification.");
+            }
+          }
+
+          emitNotifState({
+            items: nextItems,
+            unreadCount: res?.unreadCount || 0,
+            unreadMessages: res?.unreadMessages || 0,
+          });
+        } finally {
+          SHARED_NOTIF_STORE.inFlight = null;
+        }
+      })();
+
+      await SHARED_NOTIF_STORE.inFlight;
+    },
+    [user?.id, showToast]
+  );
+
+  useEffect(() => {
+    const listener = (state) => {
+      setItems(state.items);
+      setUnreadCount(state.unreadCount);
+      setUnreadMessages(state.unreadMessages);
+    };
+    SHARED_NOTIF_STORE.listeners.add(listener);
+    return () => {
+      SHARED_NOTIF_STORE.listeners.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -51,13 +131,30 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
       setUnreadMessages(0);
       return;
     }
-    load();
-    const interval = setInterval(load, 45000);
+
+    load({ force: true });
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      load();
+    }, 4000);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        load({ force: true });
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
     const supabase = getSupabaseBrowserClient();
-    let channel = null;
+    let dbChannel = null;
+    let pingChannel = null;
     try {
       if (supabase) {
-        channel = supabase
+        dbChannel = supabase
           .channel(`notif:${user.id}:${channelSuffix}`)
           .on(
             "postgres_changes",
@@ -68,23 +165,53 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
               filter: `user_id=eq.${user.id}`,
             },
             () => {
-              load();
+              load({ force: true });
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "direct_messages",
+              filter: `recipient_id=eq.${user.id}`,
+            },
+            () => {
+              load({ force: true });
             }
           )
           .subscribe();
+
+        // Primary bell instance subscribes to canonical user broadcast ping channel
+        if (channelSuffix === "desktop" || channelSuffix === "default") {
+          pingChannel = supabase
+            .channel(`live-notifs:${user.id}`)
+            .on("broadcast", { event: "ping" }, () => {
+              load({ force: true });
+            })
+            .subscribe();
+        }
       }
     } catch {
-      channel = null;
+      dbChannel = null;
+      pingChannel = null;
     }
     return () => {
       clearInterval(interval);
-      if (supabase && channel) {
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      if (supabase && dbChannel) {
         try {
-          supabase.removeChannel(channel);
+          supabase.removeChannel(dbChannel);
+        } catch {}
+      }
+      if (supabase && pingChannel) {
+        try {
+          supabase.removeChannel(pingChannel);
         } catch {}
       }
     };
-  }, [isAuthenticated, user?.id, load]);
+  }, [isAuthenticated, user?.id, channelSuffix, load]);
 
   useEffect(() => {
     setOpen(false);

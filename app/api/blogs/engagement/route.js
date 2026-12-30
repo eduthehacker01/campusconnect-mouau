@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
+import { broadcastServerNotifications } from "@/lib/server/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ async function safeInsertNotification(supabase, { recipientId, type, title, body
       body: body || "Tap to view the article.",
       href: href || "/bloggers",
     });
+    await broadcastServerNotifications([recipientId], { type, title });
   } catch {
     // Non-blocking notification insert.
   }

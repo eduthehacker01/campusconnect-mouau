@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  broadcastBlogEngagementUpdate,
+  broadcastUserNotificationPing,
+} from "@/lib/data/socialRealtime";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { ReportListingButton } from "@/components/ui/ReportListingButton";
 import { HeartIcon, MessageSquareIcon } from "@/components/ui/Icons";
@@ -86,7 +90,7 @@ export function ArticleEngagementSection({
 
   const nextPath = `/bloggers/articles/${articleSlug}`;
 
-  const loadEngagement = async () => {
+  const loadEngagement = useCallback(async () => {
     if (!articleId) {
       setLoading(false);
       return;
@@ -111,11 +115,80 @@ export function ArticleEngagementSection({
     } finally {
       setLoading(false);
     }
-  };
+  }, [articleId, user?.id]);
 
   useEffect(() => {
     loadEngagement();
-  }, [articleId, user?.id]);
+  }, [loadEngagement]);
+
+  useEffect(() => {
+    if (!articleId) return undefined;
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      loadEngagement();
+    }, 4500);
+
+    const handleWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        loadEngagement();
+      }
+    };
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
+    const supabase = getSupabaseBrowserClient();
+    let blogChannel = null;
+    try {
+      if (supabase) {
+        blogChannel = supabase
+          .channel(`blog-engagement:${articleId}`)
+          .on("broadcast", { event: "engagement_update" }, () => {
+            loadEngagement();
+          })
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "blog_article_likes",
+              filter: `article_id=eq.${articleId}`,
+            },
+            () => {
+              loadEngagement();
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "blog_article_comments",
+              filter: `article_id=eq.${articleId}`,
+            },
+            () => {
+              loadEngagement();
+            }
+          )
+          .subscribe();
+      }
+    } catch {
+      blogChannel = null;
+    }
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      if (supabase && blogChannel) {
+        try {
+          supabase.removeChannel(blogChannel);
+        } catch {}
+      }
+    };
+  }, [articleId, loadEngagement]);
 
   const orderedComments = useMemo(() => {
     if (!comments.length) return [];
@@ -203,6 +276,10 @@ export function ArticleEngagementSection({
       if (typeof json.likesCount === "number") {
         setLikesCount(json.likesCount);
       }
+      broadcastBlogEngagementUpdate(articleId, { kind: "article_like" });
+      if (json.liked && articleAuthorId && articleAuthorId !== user.id) {
+        broadcastUserNotificationPing([articleAuthorId], { kind: "blog_like" });
+      }
     } catch {
       setArticleLiked(prevLiked);
       setLikesCount(prevCount);
@@ -263,6 +340,11 @@ export function ArticleEngagementSection({
       }
 
       setComments((prev) => [...prev, json.comment]);
+      broadcastBlogEngagementUpdate(articleId, { kind: "blog_comment" });
+      broadcastUserNotificationPing(
+        [articleAuthorId, replyingTo?.author_id].filter((id) => id && id !== user.id),
+        { kind: "blog_comment" }
+      );
       setCommentText("");
       setReplyingTo(null);
       showToast(replyingTo ? "Reply posted" : "Comment posted");
