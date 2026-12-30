@@ -37,7 +37,7 @@ export function CommunityJoinButton({ community, onMembershipChange }) {
     }
 
     setBusy(true);
-    const { isMember: nextState, error } = await toggleCommunityMembership(
+    const { isMember: nextState, memberCount, error } = await toggleCommunityMembership(
       user.id,
       community.slug,
       community.name
@@ -50,7 +50,7 @@ export function CommunityJoinButton({ community, onMembershipChange }) {
     }
 
     setIsMember(nextState);
-    onMembershipChange?.(community.slug, nextState);
+    onMembershipChange?.(community.slug, nextState, memberCount);
     showToast(
       nextState
         ? `Joined ${community.name}! Find it in My Communities.`

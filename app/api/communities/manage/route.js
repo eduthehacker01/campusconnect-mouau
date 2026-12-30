@@ -134,12 +134,37 @@ export async function GET(request) {
     return NextResponse.json({ error: "Community not found." }, { status: 404 });
   }
 
-  const { data: callerMembership } = await service
-    .from("community_memberships")
-    .select("role")
-    .eq("community_slug", slug)
-    .eq("user_id", caller.id)
-    .maybeSingle();
+  const [{ data: callerMembership }, memberCountRes] = await Promise.all([
+    service
+      .from("community_memberships")
+      .select("role")
+      .eq("community_slug", slug)
+      .eq("user_id", caller.id)
+      .maybeSingle(),
+    service
+      .from("community_memberships")
+      .select("*", { count: "exact", head: true })
+      .eq("community_slug", slug),
+  ]);
+
+  const liveMemberCount =
+    typeof memberCountRes?.count === "number"
+      ? memberCountRes.count
+      : Number(community.member_count || 0);
+
+  if (
+    typeof memberCountRes?.count === "number" &&
+    memberCountRes.count !== Number(community.member_count || 0)
+  ) {
+    service
+      .from("communities")
+      .update({ member_count: memberCountRes.count })
+      .eq("id", community.id)
+      .then(
+        () => {},
+        () => {}
+      );
+  }
 
   const ctx = getPermissionContext(
     community,
@@ -206,6 +231,7 @@ export async function GET(request) {
       roleLabel: ctx.roleLabel,
     },
     members,
+    memberCount: liveMemberCount,
     supportsExtendedFields: Object.prototype.hasOwnProperty.call(
       community,
       "authorized_admin_ids"

@@ -66,8 +66,8 @@ export function CommunitiesDiscoverGrid({ communities = [] }) {
         <CommunityCard
           key={community.id}
           community={community}
-          onMembershipChange={(isMember) =>
-            handleMembershipChange(community.slug, isMember)
+          onMembershipChange={(slug, nextIsMember) =>
+            handleMembershipChange(slug || community.slug, nextIsMember)
           }
         />
       ))}

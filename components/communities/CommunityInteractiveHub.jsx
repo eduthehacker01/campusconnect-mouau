@@ -570,6 +570,10 @@ export function CommunityInteractiveHub({ community }) {
         members: Array.isArray(state.members) ? state.members : [],
         supportsExtendedFields: state.supportsExtendedFields !== false,
       });
+      if (typeof state.memberCount === "number") {
+        setExtraMembers(0);
+        setCommunityData((prev) => ({ ...prev, member_count: state.memberCount }));
+      }
     });
     return () => {
       active = false;
@@ -639,7 +643,7 @@ export function CommunityInteractiveHub({ community }) {
     }
 
     setJoining(true);
-    const { isMember: next, error } = await toggleCommunityMembership(
+    const { isMember: next, memberCount, error } = await toggleCommunityMembership(
       user.id,
       community.slug,
       community.name
@@ -650,7 +654,12 @@ export function CommunityInteractiveHub({ community }) {
       return;
     }
     setIsMember(next);
-    setExtraMembers((n) => (next ? n + 1 : Math.max(0, n - 1)));
+    if (typeof memberCount === "number") {
+      setExtraMembers(0);
+      setCommunityData((prev) => ({ ...prev, member_count: memberCount }));
+    } else {
+      setExtraMembers((n) => (next ? n + 1 : Math.max(0, n - 1)));
+    }
     showToast(
       next ? `Joined ${communityData.name}!` : `Left ${communityData.name}.`
     );
@@ -886,7 +895,10 @@ export function CommunityInteractiveHub({ community }) {
     );
   };
 
-  const totalMembers = Number(communityData.member_count || 0) + extraMembers;
+  const totalMembers = Math.max(
+    0,
+    Number(communityData.member_count || 0) + extraMembers
+  );
   const canEditCommunity = Boolean(manageState.permissions?.canEdit);
 
   const orderedPosts = useMemo(() => {
@@ -949,7 +961,7 @@ export function CommunityInteractiveHub({ community }) {
               <Badge variant="brand">{communityData.category}</Badge>
               <Badge variant="subtle">
                 <UsersIcon className="h-3 w-3" />
-                {totalMembers.toLocaleString()} Members
+                {totalMembers.toLocaleString()} {totalMembers === 1 ? "Member" : "Members"}
               </Badge>
               <Badge variant="subtle">{communityData.campus_location}</Badge>
             </div>
