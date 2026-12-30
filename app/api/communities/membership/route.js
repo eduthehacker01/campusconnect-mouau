@@ -1,40 +1,41 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
 
 export const dynamic = "force-dynamic";
 
-async function syncExactMemberCount(service, slug) {
-  const { count, error } = await service
-    .from("community_memberships")
-    .select("*", { count: "exact", head: true })
-    .eq("community_slug", slug);
+function createUserTokenClient(token) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anon || !token) return null;
+  return createClient(url, anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
 
-  if (error || typeof count !== "number") return null;
-
-  await service
-    .from("communities")
-    .update({ member_count: count })
-    .eq("slug", slug);
-
-  return count;
+function isPermissionDeniedError(err) {
+  if (!err) return false;
+  return /permission denied|42501/i.test(`${err.message || ""} ${err.code || ""}`);
 }
 
 export async function POST(request) {
   const service = getServiceClient();
-  if (!service) {
-    return NextResponse.json(
-      { error: "Membership sync service unavailable." },
-      { status: 503 }
-    );
-  }
-
   const auth = await requireAuthenticatedUser(request);
   if (auth.error) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
   const caller = auth.user;
+  const userClient = createUserTokenClient(auth.token);
+
+  if (!service && !userClient) {
+    return NextResponse.json(
+      { error: "Membership sync service unavailable." },
+      { status: 503 }
+    );
+  }
 
   let body = {};
   try {
@@ -52,34 +53,37 @@ export async function POST(request) {
     );
   }
 
-  const { data: profile } = await service
-    .from("profiles")
-    .select("account_status, suspended_until")
-    .eq("id", caller.id)
-    .maybeSingle();
+  const dbForPublic = service || userClient;
+  if (service) {
+    const { data: profile } = await service
+      .from("profiles")
+      .select("account_status, suspended_until")
+      .eq("id", caller.id)
+      .maybeSingle();
 
-  const accStatus = String(profile?.account_status || "active").toLowerCase();
-  if (accStatus === "banned" || accStatus === "deleted") {
-    return NextResponse.json(
-      { error: "Your account cannot modify community memberships." },
-      { status: 403 }
-    );
-  }
-  if (accStatus === "suspended") {
-    const untilMs = profile?.suspended_until
-      ? new Date(profile.suspended_until).getTime()
-      : 0;
-    if (!Number.isFinite(untilMs) || untilMs > Date.now()) {
+    const accStatus = String(profile?.account_status || "active").toLowerCase();
+    if (accStatus === "banned" || accStatus === "deleted") {
       return NextResponse.json(
-        { error: "Suspended accounts cannot join or leave communities." },
+        { error: "Your account cannot modify community memberships." },
         { status: 403 }
       );
     }
+    if (accStatus === "suspended") {
+      const untilMs = profile?.suspended_until
+        ? new Date(profile.suspended_until).getTime()
+        : 0;
+      if (!Number.isFinite(untilMs) || untilMs > Date.now()) {
+        return NextResponse.json(
+          { error: "Suspended accounts cannot join or leave communities." },
+          { status: 403 }
+        );
+      }
+    }
   }
 
-  const { data: community, error: commErr } = await service
+  const { data: community, error: commErr } = await dbForPublic
     .from("communities")
-    .select("id, slug, name, admin_id, is_public")
+    .select("id, slug, name, admin_id, is_public, member_count")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -94,29 +98,65 @@ export async function POST(request) {
     );
   }
 
-  const { data: existing } = await service
+  // Check existing membership (fall back to caller's authenticated client if service_role lacks grant on community_memberships)
+  let membershipClient = service || userClient;
+  let existing = null;
+  let existingErr = null;
+
+  const firstLookup = await membershipClient
     .from("community_memberships")
     .select("id")
     .eq("user_id", caller.id)
     .eq("community_slug", slug)
     .maybeSingle();
 
+  existing = firstLookup.data;
+  existingErr = firstLookup.error;
+
+  if (existingErr && isPermissionDeniedError(existingErr) && userClient && membershipClient !== userClient) {
+    membershipClient = userClient;
+    const retryLookup = await membershipClient
+      .from("community_memberships")
+      .select("id")
+      .eq("user_id", caller.id)
+      .eq("community_slug", slug)
+      .maybeSingle();
+    existing = retryLookup.data;
+    existingErr = retryLookup.error;
+  }
+
+  if (existingErr) {
+    return NextResponse.json(
+      { error: existingErr.message || "Could not verify community membership." },
+      { status: 400 }
+    );
+  }
+
   const shouldJoin =
     mode === "join" ? true : mode === "leave" ? false : !Boolean(existing);
 
   let nextIsMember = Boolean(existing);
+  let delta = 0;
   const communityName = String(body.communityName || community.name || slug).trim();
 
   if (shouldJoin && !existing) {
     const isOwner = Boolean(community.admin_id === caller.id);
-    const { error: insErr } = await service
+    const insertPayload = {
+      user_id: caller.id,
+      community_slug: slug,
+      community_name: communityName,
+      role: isOwner ? "admin" : "member",
+    };
+    let { error: insErr } = await membershipClient
       .from("community_memberships")
-      .insert({
-        user_id: caller.id,
-        community_slug: slug,
-        community_name: communityName,
-        role: isOwner ? "admin" : "member",
-      });
+      .insert(insertPayload);
+    if (insErr && isPermissionDeniedError(insErr) && userClient && membershipClient !== userClient) {
+      membershipClient = userClient;
+      const retryIns = await membershipClient
+        .from("community_memberships")
+        .insert(insertPayload);
+      insErr = retryIns.error;
+    }
     if (insErr) {
       return NextResponse.json(
         { error: insErr.message || "Could not join community." },
@@ -124,19 +164,29 @@ export async function POST(request) {
       );
     }
     nextIsMember = true;
+    delta = 1;
     try {
-      await service.from("account_activities").insert({
+      await (service || userClient).from("account_activities").insert({
         user_id: caller.id,
         event_type: "joined_community",
         description: `Joined community ${communityName}`,
       });
     } catch {}
   } else if (!shouldJoin && existing) {
-    const { error: delErr } = await service
+    let { error: delErr } = await membershipClient
       .from("community_memberships")
       .delete()
       .eq("id", existing.id)
       .eq("user_id", caller.id);
+    if (delErr && isPermissionDeniedError(delErr) && userClient && membershipClient !== userClient) {
+      membershipClient = userClient;
+      const retryDel = await membershipClient
+        .from("community_memberships")
+        .delete()
+        .eq("id", existing.id)
+        .eq("user_id", caller.id);
+      delErr = retryDel.error;
+    }
     if (delErr) {
       return NextResponse.json(
         { error: delErr.message || "Could not leave community." },
@@ -144,8 +194,9 @@ export async function POST(request) {
       );
     }
     nextIsMember = false;
+    delta = -1;
     try {
-      await service.from("account_activities").insert({
+      await (service || userClient).from("account_activities").insert({
         user_id: caller.id,
         event_type: "left_community",
         description: `Left community ${communityName}`,
@@ -153,7 +204,26 @@ export async function POST(request) {
     } catch {}
   }
 
-  const exactCount = await syncExactMemberCount(service, slug);
+  let nextMemberCount = null;
+  if (service) {
+    const { count, error: countErr } = await service
+      .from("community_memberships")
+      .select("*", { count: "exact", head: true })
+      .eq("community_slug", slug);
+
+    if (!countErr && typeof count === "number") {
+      nextMemberCount = count;
+    } else if (delta !== 0) {
+      nextMemberCount = Math.max(0, Number(community.member_count || 0) + delta);
+    } else {
+      nextMemberCount = Math.max(0, Number(community.member_count || 0));
+    }
+
+    await service
+      .from("communities")
+      .update({ member_count: nextMemberCount })
+      .eq("slug", slug);
+  }
 
   try {
     revalidatePath("/communities");
@@ -164,6 +234,6 @@ export async function POST(request) {
   return NextResponse.json({
     ok: true,
     isMember: nextIsMember,
-    memberCount: exactCount,
+    memberCount: nextMemberCount,
   });
 }

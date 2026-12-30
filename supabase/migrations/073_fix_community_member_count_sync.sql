@@ -1,10 +1,17 @@
 -- ============================================================================
--- MOUAU Connect — Migration 073: Fix Community Member Count Trigger Conflict
--- Fixes `enforce_community_update_permissions()` (from migration 068) so
--- internal `sync_community_member_count()` trigger updates when ordinary users
--- join or leave a community are permitted instead of raising 42501, and
--- recomputes exact member_count from `public.community_memberships`.
+-- MOUAU Connect — Migration 073: Fix Community Member Count & Service Grants
+-- 1. Grants `service_role` full access on `community_memberships` and
+--    `account_activities` (fixing "permission denied for table community_memberships").
+-- 2. Ensures `authenticated` has select/insert/delete on `community_memberships`.
+-- 3. Fixes `enforce_community_update_permissions()` (from migration 068) so
+--    internal `sync_community_member_count()` trigger updates when ordinary users
+--    join or leave a community are permitted instead of raising 42501, and
+--    recomputes exact member_count from `public.community_memberships`.
 -- ============================================================================
+
+grant all on table public.community_memberships to service_role;
+grant select, insert, delete on table public.community_memberships to authenticated;
+grant all on table public.account_activities to service_role;
 
 create or replace function public.enforce_community_update_permissions()
 returns trigger

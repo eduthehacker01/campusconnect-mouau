@@ -1,7 +1,18 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
+
+function createUserTokenClient(token) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anon || !token) return null;
+  return createClient(url, anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
 import {
   encodeFallbackLatestPostPreview,
   extractCommunityMeta,
@@ -134,7 +145,7 @@ export async function GET(request) {
     return NextResponse.json({ error: "Community not found." }, { status: 404 });
   }
 
-  const [{ data: callerMembership }, memberCountRes] = await Promise.all([
+  const [callerMemRes, memberCountRes] = await Promise.all([
     service
       .from("community_memberships")
       .select("role")
@@ -147,12 +158,27 @@ export async function GET(request) {
       .eq("community_slug", slug),
   ]);
 
+  let callerMembership = callerMemRes?.data || null;
+  if (callerMemRes?.error && /permission denied|42501/i.test(callerMemRes.error.message || "")) {
+    const userClient = createUserTokenClient(auth.token);
+    if (userClient) {
+      const retryCaller = await userClient
+        .from("community_memberships")
+        .select("role")
+        .eq("community_slug", slug)
+        .eq("user_id", caller.id)
+        .maybeSingle();
+      callerMembership = retryCaller?.data || null;
+    }
+  }
+
   const liveMemberCount =
-    typeof memberCountRes?.count === "number"
+    !memberCountRes?.error && typeof memberCountRes?.count === "number"
       ? memberCountRes.count
       : Number(community.member_count || 0);
 
   if (
+    !memberCountRes?.error &&
     typeof memberCountRes?.count === "number" &&
     memberCountRes.count !== Number(community.member_count || 0)
   ) {
