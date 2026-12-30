@@ -3,6 +3,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
+import {
+  encodeFallbackLatestPostPreview,
+  extractCommunityMeta,
+  reconcileCommunityMemberIds,
+} from "@/lib/utils/communityMeta";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +88,7 @@ export async function POST(request) {
 
   const { data: community, error: commErr } = await dbForPublic
     .from("communities")
-    .select("id, slug, name, admin_id, is_public, member_count")
+    .select("id, slug, name, admin_id, authorized_admin_ids, is_public, member_count, latest_post_preview")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -206,22 +211,36 @@ export async function POST(request) {
 
   let nextMemberCount = null;
   if (service) {
-    const { count, error: countErr } = await service
+    const { data: memRows, error: rowsErr } = await service
       .from("community_memberships")
-      .select("*", { count: "exact", head: true })
-      .eq("community_slug", slug);
+      .select("user_id")
+      .eq("community_slug", slug)
+      .limit(5000);
 
-    if (!countErr && typeof count === "number") {
-      nextMemberCount = count;
-    } else if (delta !== 0) {
-      nextMemberCount = Math.max(0, Number(community.member_count || 0) + delta);
-    } else {
-      nextMemberCount = Math.max(0, Number(community.member_count || 0));
-    }
+    const serverRows = !rowsErr && Array.isArray(memRows) ? memRows : null;
+    const reconciled = reconcileCommunityMemberIds(community, {
+      membershipRows: serverRows,
+      callerId: caller.id,
+      callerIsMember: nextIsMember,
+    });
+    nextMemberCount = reconciled.memberCount;
+
+    const { isMeta, meta } = extractCommunityMeta(community.latest_post_preview);
+    const nextPreview = encodeFallbackLatestPostPreview(
+      community.latest_post_preview,
+      {
+        avatarUrl: isMeta ? meta?.avatar_url || null : null,
+        rules: isMeta ? meta?.rules || null : null,
+        memberIds: reconciled.memberIds,
+      }
+    );
 
     await service
       .from("communities")
-      .update({ member_count: nextMemberCount })
+      .update({
+        member_count: nextMemberCount,
+        latest_post_preview: nextPreview,
+      })
       .eq("slug", slug);
   }
 

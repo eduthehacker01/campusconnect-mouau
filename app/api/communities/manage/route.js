@@ -17,6 +17,7 @@ import {
   encodeFallbackLatestPostPreview,
   extractCommunityMeta,
   hydrateCommunityRow,
+  reconcileCommunityMemberIds,
 } from "@/lib/utils/communityMeta";
 
 export const dynamic = "force-dynamic";
@@ -145,7 +146,7 @@ export async function GET(request) {
     return NextResponse.json({ error: "Community not found." }, { status: 404 });
   }
 
-  const [callerMemRes, memberCountRes] = await Promise.all([
+  const [callerMemRes, allMemberRowsRes] = await Promise.all([
     service
       .from("community_memberships")
       .select("role")
@@ -154,8 +155,10 @@ export async function GET(request) {
       .maybeSingle(),
     service
       .from("community_memberships")
-      .select("*", { count: "exact", head: true })
-      .eq("community_slug", slug),
+      .select("user_id, role, created_at")
+      .eq("community_slug", slug)
+      .order("created_at", { ascending: true })
+      .limit(5000),
   ]);
 
   let callerMembership = callerMemRes?.data || null;
@@ -172,19 +175,34 @@ export async function GET(request) {
     }
   }
 
-  const liveMemberCount =
-    !memberCountRes?.error && typeof memberCountRes?.count === "number"
-      ? memberCountRes.count
-      : Number(community.member_count || 0);
+  const serverMemberRows =
+    !allMemberRowsRes?.error && Array.isArray(allMemberRowsRes?.data)
+      ? allMemberRowsRes.data
+      : null;
 
-  if (
-    !memberCountRes?.error &&
-    typeof memberCountRes?.count === "number" &&
-    memberCountRes.count !== Number(community.member_count || 0)
-  ) {
+  const reconciled = reconcileCommunityMemberIds(community, {
+    membershipRows: serverMemberRows,
+    callerId: caller.id,
+    callerIsMember: Boolean(callerMembership),
+  });
+  const liveMemberCount = reconciled.memberCount;
+
+  if (reconciled.changed || liveMemberCount !== Number(community.member_count || 0)) {
+    const { isMeta, meta } = extractCommunityMeta(community.latest_post_preview);
+    const nextPreview = encodeFallbackLatestPostPreview(
+      community.latest_post_preview,
+      {
+        avatarUrl: isMeta ? meta?.avatar_url || null : null,
+        rules: isMeta ? meta?.rules || null : null,
+        memberIds: reconciled.memberIds,
+      }
+    );
     service
       .from("communities")
-      .update({ member_count: memberCountRes.count })
+      .update({
+        member_count: liveMemberCount,
+        latest_post_preview: nextPreview,
+      })
       .eq("id", community.id)
       .then(
         () => {},
@@ -200,16 +218,11 @@ export async function GET(request) {
 
   let members = [];
   if (ctx.isOwner) {
-    const { data: memRows } = await service
-      .from("community_memberships")
-      .select("user_id, role, created_at")
-      .eq("community_slug", slug)
-      .order("created_at", { ascending: true })
-      .limit(100);
+    const memRows = serverMemberRows || [];
 
     const memberIds = Array.from(
       new Set([
-        ...(Array.isArray(memRows) ? memRows.map((m) => m.user_id) : []),
+        ...reconciled.memberIds,
         ...ctx.authIds,
       ].filter(Boolean))
     );
@@ -408,15 +421,15 @@ export async function POST(request) {
       rules: cleanRules,
       image_url: nextCoverUrl,
       avatar_url: nextAvatarUrl,
-      // Restore plain pinned topic text when native columns exist (preserving any fallback pinned post IDs)
-      latest_post_preview:
-        hydratedExisting.pinned_post_ids?.length > 0
-          ? encodeFallbackLatestPostPreview(existing.latest_post_preview, {
-              avatarUrl: null,
-              rules: null,
-              pinnedPostIds: hydratedExisting.pinned_post_ids,
-            })
-          : hydratedExisting.latest_post_preview || null,
+      // Restore plain pinned topic text when native columns exist (preserving any fallback pinned post IDs or member IDs)
+      latest_post_preview: encodeFallbackLatestPostPreview(
+        existing.latest_post_preview,
+        {
+          avatarUrl: null,
+          rules: null,
+          pinnedPostIds: hydratedExisting.pinned_post_ids,
+        }
+      ),
     };
 
     let { data: updated, error: updateErr } = await service

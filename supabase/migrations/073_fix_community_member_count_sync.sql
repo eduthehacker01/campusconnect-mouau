@@ -101,8 +101,16 @@ begin
 
   select count(*)::integer
     into v_count
-    from public.community_memberships
-   where community_slug = v_slug;
+    from (
+      select cm.user_id
+        from public.community_memberships cm
+       where cm.community_slug = v_slug
+      union
+      select c.admin_id as user_id
+        from public.communities c
+       where c.slug = v_slug
+         and c.admin_id is not null
+    ) all_members;
 
   perform set_config('app.syncing_member_count', '1', true);
 
@@ -119,19 +127,16 @@ create trigger trg_sync_community_member_count
   after insert or delete on public.community_memberships
   for each row execute function public.sync_community_member_count();
 
--- Backfill accurate member_count across all communities
+-- Backfill accurate member_count across all communities (including community admin/creator)
 update public.communities c
-   set member_count = coalesce(members.cnt, 0)
-  from (
-    select cm.community_slug, count(*)::integer as cnt
-      from public.community_memberships cm
-     group by cm.community_slug
-  ) members
- where c.slug = members.community_slug;
-
-update public.communities c
-   set member_count = 0
- where c.member_count <> 0
-   and not exists (
-     select 1 from public.community_memberships cm where cm.community_slug = c.slug
+   set member_count = (
+     select count(*)::integer
+       from (
+         select cm.user_id
+           from public.community_memberships cm
+          where cm.community_slug = c.slug
+         union
+         select c.admin_id as user_id
+          where c.admin_id is not null
+       ) all_members
    );
