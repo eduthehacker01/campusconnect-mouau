@@ -312,8 +312,10 @@ function PostItem({
       )}
       {Array.isArray(post.media_urls) && post.media_urls.length > 0 && (
         <div
-          className={`mt-3 grid gap-2 ${
-            post.media_urls.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"
+          className={`mt-3 ${
+            post.media_urls.length > 1
+              ? "grid gap-2 sm:grid-cols-2"
+              : "w-full sm:max-w-lg"
           }`}
         >
           {post.media_urls.map((url, idx) =>
@@ -323,14 +325,22 @@ function PostItem({
                 src={url}
                 controls
                 playsInline
-                className="max-h-80 w-full rounded-xl border border-white/10 bg-black object-contain"
+                className={
+                  post.media_urls.length === 1
+                    ? "block max-h-[460px] w-full rounded-xl border border-white/10 bg-black object-contain sm:max-h-[520px]"
+                    : "h-64 w-full rounded-xl border border-white/10 bg-black object-contain sm:h-80"
+                }
               />
             ) : (
               <img
                 key={`${url}-${idx}`}
                 src={url}
                 alt={`Post media ${idx + 1}`}
-                className="max-h-80 w-full rounded-xl border border-white/10 bg-forest-950 object-cover"
+                className={
+                  post.media_urls.length === 1
+                    ? "block h-auto max-h-[460px] w-full rounded-xl border border-white/10 object-contain sm:w-auto sm:max-h-[520px] sm:max-w-full"
+                    : "h-64 w-full rounded-xl border border-white/10 bg-forest-950/40 object-contain sm:h-80"
+                }
               />
             )
           )}
