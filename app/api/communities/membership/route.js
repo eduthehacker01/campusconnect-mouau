@@ -88,11 +88,17 @@ export async function POST(request) {
 
   const { data: community, error: commErr } = await dbForPublic
     .from("communities")
-    .select("id, slug, name, admin_id, authorized_admin_ids, is_public, member_count, latest_post_preview")
+    .select("*")
     .eq("slug", slug)
     .maybeSingle();
 
-  if (commErr || !community) {
+  if (commErr) {
+    return NextResponse.json(
+      { error: commErr.message || "Could not load community." },
+      { status: 500 }
+    );
+  }
+  if (!community) {
     return NextResponse.json({ error: "Community not found." }, { status: 404 });
   }
 
@@ -235,13 +241,20 @@ export async function POST(request) {
       }
     );
 
-    await service
+    const { error: updateCommErr } = await service
       .from("communities")
       .update({
         member_count: nextMemberCount,
         latest_post_preview: nextPreview,
       })
       .eq("slug", slug);
+
+    if (updateCommErr) {
+      await service
+        .from("communities")
+        .update({ member_count: nextMemberCount })
+        .eq("slug", slug);
+    }
   }
 
   try {

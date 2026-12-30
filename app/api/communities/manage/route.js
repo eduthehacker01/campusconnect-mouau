@@ -197,17 +197,13 @@ export async function GET(request) {
         memberIds: reconciled.memberIds,
       }
     );
-    service
+    await service
       .from("communities")
       .update({
         member_count: liveMemberCount,
         latest_post_preview: nextPreview,
       })
-      .eq("id", community.id)
-      .then(
-        () => {},
-        () => {}
-      );
+      .eq("id", community.id);
   }
 
   const ctx = getPermissionContext(
