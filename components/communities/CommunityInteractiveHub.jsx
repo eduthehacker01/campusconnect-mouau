@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useAuthGate } from "@/components/auth/AuthGateProvider";
 import {
@@ -10,6 +10,8 @@ import {
   fetchCommunityPosts,
   createCommunityPost,
   deleteCommunityPost,
+  deleteCommunityPostViaApi,
+  toggleCommunityPostPin,
   fetchUserLikedPostIds,
   togglePostLike,
   fetchPostComments,
@@ -33,6 +35,7 @@ import {
   HeartIcon,
   MessageSquareIcon,
   PenLineIcon,
+  PinIcon,
   PlusIcon,
   UsersIcon,
 } from "@/components/ui/Icons";
@@ -41,7 +44,11 @@ function PostItem({
   post,
   isLiked,
   isAuthor,
+  isPinned = false,
+  canModerate = false,
+  pinBusy = false,
   onToggleLike,
+  onTogglePin,
   onDelete,
   onCommentAdded,
 }) {
@@ -201,7 +208,17 @@ function PostItem({
   };
 
   return (
-    <article className="surface-panel p-5">
+    <article
+      className={`surface-panel p-5 ${
+        isPinned ? "border-brand-500/40 bg-brand-600/[0.04]" : ""
+      }`}
+    >
+      {isPinned && (
+        <div className="mb-3 flex items-center gap-1.5 text-[11px] font-semibold text-brand-400">
+          <PinIcon className="h-3.5 w-3.5 shrink-0" />
+          <span>Pinned Post</span>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           {post.author_avatar_url ? (
@@ -238,15 +255,33 @@ function PostItem({
           </div>
         </div>
 
-        {isAuthor && (
-          <button
-            type="button"
-            onClick={() => onDelete(post.id)}
-            className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
-          >
-            Delete
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {canModerate && (
+            <button
+              type="button"
+              disabled={pinBusy}
+              onClick={() => onTogglePin(post.id, isPinned)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition disabled:opacity-50 ${
+                isPinned
+                  ? "border-brand-500/40 bg-brand-600/15 text-brand-300 hover:bg-brand-600/25"
+                  : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-brand-500/35 hover:text-brand-300"
+              }`}
+              title={isPinned ? "Unpin post" : "Pin post to top"}
+            >
+              <PinIcon className="h-3 w-3 shrink-0" />
+              <span>{pinBusy ? "…" : isPinned ? "Unpin" : "Pin"}</span>
+            </button>
+          )}
+          {(isAuthor || canModerate) && (
+            <button
+              type="button"
+              onClick={() => onDelete(post)}
+              className="text-[11px] font-medium text-slate-500 transition hover:text-rose-400"
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
 
       {post.title && (
@@ -545,6 +580,7 @@ export function CommunityInteractiveHub({ community }) {
   const [likedIds, setLikedIds] = useState(new Set());
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [postsError, setPostsError] = useState("");
+  const [pinBusyPostId, setPinBusyPostId] = useState(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -753,14 +789,90 @@ export function CommunityInteractiveHub({ community }) {
     );
   };
 
-  const handleDeletePost = async (postId) => {
-    if (!user?.id) return;
-    const { error } = await deleteCommunityPost(postId, user.id);
-    if (error) {
-      showToast(error);
+  const handleTogglePinPost = async (postId, currentlyPinned) => {
+    if (!user?.id || !canEditCommunity || pinBusyPostId) return;
+    setPinBusyPostId(postId);
+    const res = await toggleCommunityPostPin({
+      slug: communityData.slug,
+      postId,
+      pin: !currentlyPinned,
+    });
+    setPinBusyPostId(null);
+
+    if (!res.ok) {
+      showToast(res.error || "Could not update pin status.");
+      return;
+    }
+
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              is_pinned: res.isPinned,
+              pinned_at: res.pinnedAt,
+            }
+          : p
+      )
+    );
+    if (res.community) {
+      setCommunityData(res.community);
+    } else if (Array.isArray(res.pinnedPostIds)) {
+      setCommunityData((prev) => ({
+        ...prev,
+        pinned_post_ids: res.pinnedPostIds,
+      }));
+    }
+    showToast(
+      res.isPinned
+        ? "Post pinned to the top of this community."
+        : "Post unpinned."
+    );
+  };
+
+  const handleDeletePost = async (post) => {
+    const postId = typeof post === "string" ? post : post?.id;
+    const isPostAuthor = Boolean(user?.id && post?.author_id === user.id);
+    if (!user?.id || !postId) return;
+    if (!isPostAuthor && !canEditCommunity) return;
+
+    if (!isPostAuthor && typeof window !== "undefined") {
+      const ok = window.confirm(
+        "Remove this member's post from the community? This cannot be undone."
+      );
+      if (!ok) return;
+    }
+
+    let deleteErr = null;
+    if (canEditCommunity || !isPostAuthor) {
+      const apiRes = await deleteCommunityPostViaApi({
+        slug: communityData.slug,
+        postId,
+      });
+      if (apiRes.ok) {
+        if (apiRes.community) setCommunityData(apiRes.community);
+      } else if (isPostAuthor && apiRes.status === 503) {
+        const directRes = await deleteCommunityPost(postId, user.id);
+        deleteErr = directRes.error;
+      } else {
+        deleteErr = apiRes.error;
+      }
+    } else {
+      const directRes = await deleteCommunityPost(postId, user.id);
+      deleteErr = directRes.error;
+    }
+
+    if (deleteErr) {
+      showToast(deleteErr);
       return;
     }
     setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setCommunityData((prev) => ({
+      ...prev,
+      pinned_post_ids: Array.isArray(prev.pinned_post_ids)
+        ? prev.pinned_post_ids.filter((id) => id !== postId)
+        : [],
+    }));
     showToast("Post deleted.");
   };
 
@@ -776,6 +888,34 @@ export function CommunityInteractiveHub({ community }) {
 
   const totalMembers = Number(communityData.member_count || 0) + extraMembers;
   const canEditCommunity = Boolean(manageState.permissions?.canEdit);
+
+  const orderedPosts = useMemo(() => {
+    const fallbackPins = Array.isArray(communityData.pinned_post_ids)
+      ? communityData.pinned_post_ids
+      : [];
+    const fallbackPinIndex = new Map(
+      fallbackPins.map((id, idx) => [id, idx])
+    );
+
+    return [...posts].sort((a, b) => {
+      const aPinned = Boolean(a.is_pinned) || fallbackPinIndex.has(a.id);
+      const bPinned = Boolean(b.is_pinned) || fallbackPinIndex.has(b.id);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+
+      if (aPinned && bPinned) {
+        const aPinTime = a.pinned_at ? new Date(a.pinned_at).getTime() : 0;
+        const bPinTime = b.pinned_at ? new Date(b.pinned_at).getTime() : 0;
+        if (bPinTime !== aPinTime) return bPinTime - aPinTime;
+        const aIdx = fallbackPinIndex.has(a.id) ? fallbackPinIndex.get(a.id) : 999;
+        const bIdx = fallbackPinIndex.has(b.id) ? fallbackPinIndex.get(b.id) : 999;
+        if (aIdx !== bIdx) return aIdx - bIdx;
+      }
+
+      const aCreated = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const bCreated = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return bCreated - aCreated;
+    });
+  }, [posts, communityData.pinned_post_ids]);
 
   return (
     <div className="space-y-6">
@@ -1088,17 +1228,28 @@ export function CommunityInteractiveHub({ community }) {
           </div>
         ) : (
           <div className="space-y-4">
-            {posts.map((post) => (
-              <PostItem
-                key={post.id}
-                post={post}
-                isLiked={likedIds.has(post.id)}
-                isAuthor={Boolean(user?.id && post.author_id === user.id)}
-                onToggleLike={handleToggleLike}
-                onDelete={handleDeletePost}
-                onCommentAdded={handleCommentAdded}
-              />
-            ))}
+            {orderedPosts.map((post) => {
+              const fallbackPins = Array.isArray(communityData.pinned_post_ids)
+                ? communityData.pinned_post_ids
+                : [];
+              const isPinned =
+                Boolean(post.is_pinned) || fallbackPins.includes(post.id);
+              return (
+                <PostItem
+                  key={post.id}
+                  post={post}
+                  isLiked={likedIds.has(post.id)}
+                  isAuthor={Boolean(user?.id && post.author_id === user.id)}
+                  isPinned={isPinned}
+                  canModerate={canEditCommunity}
+                  pinBusy={pinBusyPostId === post.id}
+                  onToggleLike={handleToggleLike}
+                  onTogglePin={handleTogglePinPost}
+                  onDelete={handleDeletePost}
+                  onCommentAdded={handleCommentAdded}
+                />
+              );
+            })}
           </div>
         )}
       </section>

@@ -4,6 +4,7 @@ import { requireAuthenticatedUser } from "@/lib/server/adminAuth";
 import { getServiceClient } from "@/lib/server/datingPayments";
 import {
   encodeFallbackLatestPostPreview,
+  extractCommunityMeta,
   hydrateCommunityRow,
 } from "@/lib/utils/communityMeta";
 
@@ -355,8 +356,15 @@ export async function POST(request) {
       rules: cleanRules,
       image_url: nextCoverUrl,
       avatar_url: nextAvatarUrl,
-      // Restore plain pinned topic text when native columns exist
-      latest_post_preview: hydratedExisting.latest_post_preview || null,
+      // Restore plain pinned topic text when native columns exist (preserving any fallback pinned post IDs)
+      latest_post_preview:
+        hydratedExisting.pinned_post_ids?.length > 0
+          ? encodeFallbackLatestPostPreview(existing.latest_post_preview, {
+              avatarUrl: null,
+              rules: null,
+              pinnedPostIds: hydratedExisting.pinned_post_ids,
+            })
+          : hydratedExisting.latest_post_preview || null,
     };
 
     let { data: updated, error: updateErr } = await service
@@ -544,6 +552,222 @@ export async function POST(request) {
     return NextResponse.json({
       ok: true,
       authorizedAdminIds: nextAuthIds,
+    });
+  }
+
+  if (action === "toggle_pin_post") {
+    if (!ctx.canEdit) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the community owner or an owner-authorised community admin can pin or unpin posts.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const postId = String(body.postId || "").trim();
+    if (!postId) {
+      return NextResponse.json(
+        { error: "Post ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const { data: targetPost, error: postErr } = await service
+      .from("community_posts")
+      .select("*")
+      .eq("id", postId)
+      .eq("community_slug", existing.slug)
+      .maybeSingle();
+
+    if (postErr || !targetPost) {
+      return NextResponse.json(
+        { error: "Discussion post not found in this community." },
+        { status: 404 }
+      );
+    }
+
+    const hydratedExisting = hydrateCommunityRow(existing);
+    const currentFallbackPins = Array.isArray(hydratedExisting.pinned_post_ids)
+      ? hydratedExisting.pinned_post_ids
+      : [];
+    const currentlyPinned =
+      Boolean(targetPost.is_pinned) || currentFallbackPins.includes(postId);
+    const nextPinned =
+      typeof body.pin === "boolean" ? body.pin : !currentlyPinned;
+    const pinnedAt = nextPinned ? new Date().toISOString() : null;
+
+    let savedNative = false;
+    const { error: nativePinErr } = await service
+      .from("community_posts")
+      .update({
+        is_pinned: nextPinned,
+        pinned_at: pinnedAt,
+        pinned_by: nextPinned ? caller.id : null,
+      })
+      .eq("id", postId)
+      .eq("community_slug", existing.slug);
+
+    if (!nativePinErr) {
+      savedNative = true;
+    } else if (
+      !/is_pinned|pinned_at|pinned_by|schema cache|42703/i.test(
+        `${nativePinErr.message || ""} ${nativePinErr.code || ""}`
+      )
+    ) {
+      return NextResponse.json(
+        { error: nativePinErr.message || "Could not update pin status." },
+        { status: 500 }
+      );
+    }
+
+    const nextFallbackPins = nextPinned
+      ? [postId, ...currentFallbackPins.filter((id) => id !== postId)].slice(0, 5)
+      : currentFallbackPins.filter((id) => id !== postId);
+
+    const { isMeta, meta } = extractCommunityMeta(existing.latest_post_preview);
+    const nextPreview = encodeFallbackLatestPostPreview(
+      existing.latest_post_preview,
+      {
+        avatarUrl: isMeta ? meta?.avatar_url || null : null,
+        rules: isMeta ? meta?.rules || null : null,
+        pinnedPostIds: nextFallbackPins,
+      }
+    );
+
+    const { data: updatedCommunity } = await service
+      .from("communities")
+      .update({ latest_post_preview: nextPreview })
+      .eq("id", existing.id)
+      .select("*")
+      .maybeSingle();
+
+    try {
+      await service.from("account_activities").insert({
+        user_id: caller.id,
+        event_type: nextPinned
+          ? "community_post_pinned"
+          : "community_post_unpinned",
+        description: `${nextPinned ? "Pinned" : "Unpinned"} a post in ${existing.name}`,
+        metadata: {
+          community_id: existing.id,
+          community_slug: existing.slug,
+          post_id: postId,
+          by_role: ctx.isOwner ? "owner" : "authorized_admin",
+        },
+      });
+    } catch {}
+
+    revalidatePath(`/communities/${existing.slug}`);
+
+    return NextResponse.json({
+      ok: true,
+      postId,
+      isPinned: nextPinned,
+      pinnedAt,
+      savedNative,
+      pinnedPostIds: nextFallbackPins,
+      community: updatedCommunity ? hydrateCommunityRow(updatedCommunity) : undefined,
+    });
+  }
+
+  if (action === "delete_post") {
+    const postId = String(body.postId || "").trim();
+    if (!postId) {
+      return NextResponse.json(
+        { error: "Post ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const { data: targetPost, error: postErr } = await service
+      .from("community_posts")
+      .select("id, author_id, community_slug, title")
+      .eq("id", postId)
+      .eq("community_slug", existing.slug)
+      .maybeSingle();
+
+    if (postErr || !targetPost) {
+      return NextResponse.json(
+        { error: "Discussion post not found in this community." },
+        { status: 404 }
+      );
+    }
+
+    const isPostAuthor = Boolean(targetPost.author_id === caller.id);
+    if (!isPostAuthor && !ctx.canEdit) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the post author, community owner, or an owner-authorised admin can delete this post.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const { error: delErr } = await service
+      .from("community_posts")
+      .delete()
+      .eq("id", postId)
+      .eq("community_slug", existing.slug);
+
+    if (delErr) {
+      return NextResponse.json(
+        { error: delErr.message || "Could not delete post." },
+        { status: 500 }
+      );
+    }
+
+    const hydratedExisting = hydrateCommunityRow(existing);
+    const currentFallbackPins = Array.isArray(hydratedExisting.pinned_post_ids)
+      ? hydratedExisting.pinned_post_ids
+      : [];
+    let updatedCommunity = null;
+
+    if (currentFallbackPins.includes(postId)) {
+      const nextFallbackPins = currentFallbackPins.filter((id) => id !== postId);
+      const { isMeta, meta } = extractCommunityMeta(existing.latest_post_preview);
+      const nextPreview = encodeFallbackLatestPostPreview(
+        existing.latest_post_preview,
+        {
+          avatarUrl: isMeta ? meta?.avatar_url || null : null,
+          rules: isMeta ? meta?.rules || null : null,
+          pinnedPostIds: nextFallbackPins,
+        }
+      );
+      const { data: patchedComm } = await service
+        .from("communities")
+        .update({ latest_post_preview: nextPreview })
+        .eq("id", existing.id)
+        .select("*")
+        .maybeSingle();
+      if (patchedComm) updatedCommunity = hydrateCommunityRow(patchedComm);
+    }
+
+    if (!isPostAuthor) {
+      try {
+        await service.from("account_activities").insert({
+          user_id: caller.id,
+          event_type: "community_post_deleted",
+          description: `Removed a member post from ${existing.name}`,
+          metadata: {
+            community_id: existing.id,
+            community_slug: existing.slug,
+            post_id: postId,
+            post_author_id: targetPost.author_id,
+            by_role: ctx.isOwner ? "owner" : "authorized_admin",
+          },
+        });
+      } catch {}
+    }
+
+    revalidatePath(`/communities/${existing.slug}`);
+
+    return NextResponse.json({
+      ok: true,
+      postId,
+      community: updatedCommunity || undefined,
     });
   }
 
