@@ -84,7 +84,10 @@ function DatingTopBar({
   onBack,
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-rose-500/15 bg-[#11080c]/95 backdrop-blur-xl">
+    <header
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
+      className="sticky top-0 z-40 border-b border-rose-500/15 bg-[#11080c]/95 backdrop-blur-xl"
+    >
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
         <button
           type="button"

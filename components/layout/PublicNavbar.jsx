@@ -47,7 +47,10 @@ export function PublicNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-forest-950/85 backdrop-blur-xl">
+      <header
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+        className="sticky top-0 z-50 border-b border-white/[0.08] bg-forest-950/85 backdrop-blur-xl"
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-3 sm:px-4 lg:gap-3 lg:px-6 xl:gap-4">
           <div className="shrink-0">
             <Logo />
