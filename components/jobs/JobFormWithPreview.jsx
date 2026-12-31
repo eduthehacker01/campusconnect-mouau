@@ -210,17 +210,28 @@ export function JobFormWithPreview({
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
               Jobs Feed Card Preview
             </p>
-            <article className="surface-card p-5">
+            <article className="surface-card overflow-hidden">
               {form.imageUrls?.[0] && (
-                <div className="mb-3 overflow-hidden rounded-lg border border-white/[0.08] bg-forest-950/70">
+                <div
+                  data-keep-dark="true"
+                  className="relative h-48 w-full overflow-hidden border-b border-white/[0.08] bg-[#0a160c]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.imageUrls[0]}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-45 blur-2xl"
+                  />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={form.imageUrls[0]}
                     alt="Job flyer preview"
-                    className="max-h-48 w-full object-contain"
+                    className="relative z-10 h-full w-full object-contain p-2"
                   />
                 </div>
               )}
+              <div className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="brand">{resolvedJobType || JOB_TYPES[0]}</Badge>
@@ -267,6 +278,7 @@ export function JobFormWithPreview({
                 <p className="font-semibold text-brand-300">
                   {resolvedSalaryText || "Negotiable"}
                 </p>
+              </div>
               </div>
             </article>
           </div>

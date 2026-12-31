@@ -141,25 +141,34 @@ export function JobCard({ job }) {
 
   return (
     <article
-      className={`surface-card flex flex-col justify-between p-5 active:scale-[0.995] ${
+      className={`surface-card flex flex-col justify-between overflow-hidden active:scale-[0.995] ${
         job.is_featured && !job.is_expired ? "border-brand-500/35 bg-[#0d190e]" : ""
       }`}
     >
-      <div>
-        {primaryImageUrl && (
-          <Link
-            href={`/jobs/${job.slug}`}
-            className="mb-3 block overflow-hidden rounded-lg border border-white/[0.08] bg-forest-950/75"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={primaryImageUrl}
-              alt={job.title}
-              className="h-40 w-full object-contain transition duration-300 hover:scale-[1.02]"
-            />
-          </Link>
-        )}
+      {primaryImageUrl && (
+        <Link
+          href={`/jobs/${job.slug}`}
+          data-keep-dark="true"
+          className="group relative block h-48 w-full overflow-hidden border-b border-white/[0.08] bg-[#0a160c] sm:h-52"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={primaryImageUrl}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-45 blur-2xl"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={primaryImageUrl}
+            alt={job.title}
+            className="relative z-10 h-full w-full object-contain p-2 transition duration-300 group-hover:scale-[1.03]"
+          />
+        </Link>
+      )}
 
+      <div className="flex flex-1 flex-col justify-between p-5">
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="brand">{job.job_type}</Badge>
@@ -245,6 +254,7 @@ export function JobCard({ job }) {
           </ProtectedActionButton>
         )}
         <SaveJobButton item={job} variant="icon" />
+      </div>
       </div>
     </article>
   );
