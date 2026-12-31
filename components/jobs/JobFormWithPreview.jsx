@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/Icons";
 
 const LOCATION_OPTIONS = [...USER_LOCATIONS, "Other"];
+const JOB_TYPE_OPTIONS = [...JOB_TYPES, "Other"];
 
 function formatFutureDate(daysAhead) {
   const d = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
@@ -41,6 +42,9 @@ export function JobFormWithPreview({
   const initialLoc = initialValues.campusLocation || USER_LOCATIONS[0];
   const hasPresetLoc = USER_LOCATIONS.includes(initialLoc);
 
+  const initialJobType = initialValues.jobType || JOB_TYPES[0];
+  const hasPresetJobType = JOB_TYPES.includes(initialJobType);
+
   const initialUnpaid = /^unpaid\s*\/\s*volunteer$/i.test(
     String(initialValues.salaryText || "").trim()
   );
@@ -48,10 +52,11 @@ export function JobFormWithPreview({
   const [form, setForm] = useState({
     title: initialValues.title || "",
     employerName: initialValues.employerName || "",
-    jobType: initialValues.jobType || JOB_TYPES[0],
+    jobType: hasPresetJobType ? initialJobType : "Other",
+    customJobType: hasPresetJobType ? "" : initialJobType,
     campusLocation: hasPresetLoc ? initialLoc : "Other",
     customLocation: hasPresetLoc ? "" : initialLoc,
-    workHours: initialValues.workHours || "Flexible student shifts",
+    workHours: initialValues.workHours || "",
     salaryText: initialUnpaid ? "" : initialValues.salaryText || "",
     isUnpaid: initialUnpaid,
     deadline: initialValues.deadline || "",
@@ -69,11 +74,14 @@ export function JobFormWithPreview({
 
   const resolvedSalaryText = form.isUnpaid
     ? "Unpaid / Volunteer"
-    : form.salaryText.trim() || (normalizedExternalUrl ? "See external link" : "");
+    : form.salaryText.trim() || (normalizedExternalUrl ? "See external link" : "Negotiable");
 
   const [previewMode, setPreviewMode] = useState(false);
   const [localError, setLocalError] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+
+  const resolvedJobType =
+    form.jobType === "Other" ? form.customJobType.trim() : form.jobType;
 
   const resolvedLocation =
     form.campusLocation === "Other"
@@ -95,18 +103,16 @@ export function JobFormWithPreview({
       setLocalError("Please enter the employer or business name.");
       return false;
     }
+    if (form.jobType === "Other" && form.customJobType.trim().length < 2) {
+      setLocalError("Please enter the job type.");
+      return false;
+    }
     if (form.campusLocation === "Other" && form.customLocation.trim().length < 2) {
       setLocalError("Please enter the job location.");
       return false;
     }
     if (form.externalApplyUrl.trim() && !normalizedExternalUrl) {
       setLocalError("Enter a valid application website link (e.g. https://mouaucareer.com/).");
-      return false;
-    }
-    if (!form.isUnpaid && !normalizedExternalUrl && form.salaryText.trim().length < 2) {
-      setLocalError(
-        "Please enter a pay/stipend range in Naira (e.g. ₦30,000 - ₦50,000/month), check Unpaid / Volunteer, or add an external link."
-      );
       return false;
     }
     if (form.description.trim().length < 15) {
@@ -164,6 +170,7 @@ export function JobFormWithPreview({
 
     await onSubmit({
       ...form,
+      jobType: resolvedJobType || JOB_TYPES[0],
       externalApplyUrl: normalizedExternalUrl || "",
       salaryText: resolvedSalaryText,
       campusLocation: resolvedLocation || USER_LOCATIONS[0],
@@ -216,7 +223,7 @@ export function JobFormWithPreview({
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="brand">{form.jobType}</Badge>
+                  <Badge variant="brand">{resolvedJobType || JOB_TYPES[0]}</Badge>
                   {normalizedExternalUrl && (
                     <Badge variant="subtle">External Link</Badge>
                   )}
@@ -250,10 +257,12 @@ export function JobFormWithPreview({
                     <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
                     {resolvedLocation || USER_LOCATIONS[0]}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <ClockIcon className="h-3.5 w-3.5 text-slate-500" />
-                    {form.workHours.trim() || "Flexible"}
-                  </span>
+                  {form.workHours.trim() && (
+                    <span className="inline-flex items-center gap-1">
+                      <ClockIcon className="h-3.5 w-3.5 text-slate-500" />
+                      {form.workHours.trim()}
+                    </span>
+                  )}
                 </div>
                 <p className="font-semibold text-brand-300">
                   {resolvedSalaryText || "Negotiable"}
@@ -387,12 +396,22 @@ export function JobFormWithPreview({
                 }
                 className={INPUT_CLASS}
               >
-                {JOB_TYPES.map((t) => (
+                {JOB_TYPE_OPTIONS.map((t) => (
                   <option key={t} value={t}>
                     {t}
                   </option>
                 ))}
               </select>
+              {form.jobType === "Other" && (
+                <input
+                  value={form.customJobType}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, customJobType: e.target.value }))
+                  }
+                  placeholder="Type job type (e.g. Contract, NYSC, Graduate Trainee)"
+                  className={`${INPUT_CLASS} mt-2`}
+                />
+              )}
             </div>
 
             <div>
@@ -434,11 +453,7 @@ export function JobFormWithPreview({
                   className="whitespace-nowrap text-xs font-medium text-slate-300"
                 >
                   Pay / Stipend (₦){" "}
-                  {normalizedExternalUrl ? (
-                    <span className="text-slate-400">(Optional)</span>
-                  ) : (
-                    <span className="text-rose-400">*</span>
-                  )}
+                  <span className="text-slate-400">(Optional)</span>
                 </label>
                 <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-slate-300">
                   <input
@@ -471,9 +486,10 @@ export function JobFormWithPreview({
             <div>
               <label
                 htmlFor="job-hours"
-                className="mb-1.5 flex min-h-[20px] items-center text-xs font-medium text-slate-300"
+                className="mb-1.5 flex min-h-[20px] items-center gap-1 text-xs font-medium text-slate-300"
               >
-                Work Hours
+                <span>Work Hours</span>
+                <span className="text-slate-400">(Optional)</span>
               </label>
               <input
                 id="job-hours"
@@ -481,7 +497,7 @@ export function JobFormWithPreview({
                 onChange={(e) =>
                   setForm((p) => ({ ...p, workHours: e.target.value }))
                 }
-                placeholder="e.g. 15 hrs/week (Flexible)"
+                placeholder="e.g. 15 hrs/week or Flexible (optional)"
                 className={INPUT_CLASS}
               />
             </div>

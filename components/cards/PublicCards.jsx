@@ -203,10 +203,12 @@ export function JobCard({ job }) {
               <MapPinIcon className="h-3.5 w-3.5 text-slate-500" />
               {job.campus_location}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <ClockIcon className="h-3.5 w-3.5 text-slate-500" />
-              {job.work_hours}
-            </span>
+            {job.work_hours && (
+              <span className="inline-flex items-center gap-1">
+                <ClockIcon className="h-3.5 w-3.5 text-slate-500" />
+                {job.work_hours}
+              </span>
+            )}
           </div>
           <p className="font-semibold tabular-nums text-brand-300">
             {formatNairaText(job.salary_text, "Negotiable")}

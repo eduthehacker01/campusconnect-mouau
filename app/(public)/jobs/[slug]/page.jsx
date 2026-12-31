@@ -159,7 +159,9 @@ export default async function JobDetailPage({ params }) {
             </div>
             <div>
               <p className="text-brand-300/70">Work Hours</p>
-              <p className="mt-1 font-bold text-white">{job.work_hours}</p>
+              <p className="mt-1 font-bold text-white">
+                {job.work_hours || "Not specified"}
+              </p>
             </div>
             <div>
               <p className="text-brand-300/70">Location</p>
