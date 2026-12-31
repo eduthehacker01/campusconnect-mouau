@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { getSiteHost } from "@/lib/constants/site";
 
 export const runtime = "edge";
 export const alt =
@@ -100,7 +101,7 @@ export default function OpenGraphImage() {
         >
           <span>Explore freely — Register to participate</span>
           <span style={{ color: "#47bd4e", fontWeight: 600 }}>
-            mouauconnect.com
+            {getSiteHost()}
           </span>
         </div>
       </div>

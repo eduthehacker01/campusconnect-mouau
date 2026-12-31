@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
+import { SUPPORT_EMAIL } from "@/lib/constants/site";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +103,7 @@ export async function POST(request) {
   }
 
   webpush.setVapidDetails(
-    "mailto:support@campusconnect-mouau.vercel.app",
+    `mailto:${SUPPORT_EMAIL}`,
     vapidPublic,
     vapidPrivate
   );

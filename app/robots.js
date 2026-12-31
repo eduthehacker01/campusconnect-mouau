@@ -1,4 +1,7 @@
+import { getSiteUrl } from "@/lib/constants/site";
+
 export default function robots() {
+  const siteUrl = getSiteUrl();
   return {
     rules: [
       {
@@ -15,8 +18,7 @@ export default function robots() {
         ],
       },
     ],
-    sitemap: `${
-      (process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com").replace(/\/$/, "")
-    }/sitemap.xml`,
+    sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

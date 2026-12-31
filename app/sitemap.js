@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { getSiteUrl } from "@/lib/constants/site";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com";
+const BASE_URL = getSiteUrl();
 
 const STATIC_ROUTES = [
   { path: "", changeFrequency: "daily", priority: 1.0 },

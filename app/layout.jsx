@@ -10,6 +10,17 @@ import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { LaunchAdOverlay } from "@/components/ads/LaunchAdOverlay";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SITE_NAME, getSiteUrl } from "@/lib/constants/site";
+
+const SITE_URL = getSiteUrl();
+
+const SITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  alternateName: ["MOUAUConnect", "CampusConnect MOUAU"],
+  url: `${SITE_URL}/`,
+};
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -30,9 +41,7 @@ export const viewport = {
 };
 
 export const metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default:
       "MOUAU Connect — Connecting People. Creating Opportunities. Building Communities.",
@@ -40,12 +49,12 @@ export const metadata = {
   },
   description:
     "Explore the community-driven digital platform connecting students, graduates, young people, local businesses, and residents around MOUAU and Umudike.",
-  applicationName: "MOUAU Connect",
+  applicationName: SITE_NAME,
   openGraph: {
     type: "website",
     locale: "en_NG",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com",
-    siteName: "MOUAU Connect",
+    url: SITE_URL,
+    siteName: SITE_NAME,
     title: "MOUAU Connect — MOUAU & Umudike Community Platform",
     description:
       "Discover marketplace products, jobs, campus events, lodges, student services, scholarships, bloggers, and communities around MOUAU and Umudike.",
@@ -95,6 +104,10 @@ export default function RootLayout({ children }) {
       <head>
         <meta name="google" content="notranslate" />
         <meta httpEquiv="Content-Language" content="en" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('mouau_theme');if(t!=='light'&&t!=='dark'){t='light';}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('light',t==='light');r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;}catch(e){}try{window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__mouauDeferredPrompt=e;window.__mouauAppInstalled=false;window.dispatchEvent(new Event('mouau-pwa-state'));});window.addEventListener('appinstalled',function(){window.__mouauDeferredPrompt=null;window.__mouauAppInstalled=true;window.dispatchEvent(new Event('mouau-pwa-state'));});}catch(e){}})();`,

@@ -3,6 +3,12 @@ import { PublicShell } from "@/components/layout/PublicShell";
 
 export const revalidate = 15;
 
+export const metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
+
 import { AdminBlockWatermark } from "@/components/home/AdminBlockWatermark";
 import { CampusSlideVideoPlayer } from "@/components/home/CampusSlideVideoPlayer";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getSiteUrl } from "@/lib/constants/site";
 
 export const runtime = "nodejs";
 
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com"
-).replace(/\/$/, "");
+const SITE_URL = getSiteUrl();
 
 function esc(value) {
   return String(value ?? "")

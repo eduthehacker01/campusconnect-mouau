@@ -1,3 +1,5 @@
+const CANONICAL_SITE_URL = "https://www.mouauconnect.com";
+
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -14,21 +16,27 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
-  async redirects() {
-    return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "campusconnect-mouau.vercel.app" }],
-        destination: "https://www.mouauconnect.com/:path*",
-        permanent: true,
-      },
-    ];
-  },
   async headers() {
     return [
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/|auth/).*)",
+        has: [{ type: "host", value: "campusconnect-mouau.vercel.app" }],
+        destination: `${CANONICAL_SITE_URL}/:path`,
+        permanent: true,
+      },
+      {
+        source: "/:path((?!api/|auth/).*)",
+        has: [{ type: "host", value: "mouauconnect.com" }],
+        destination: `${CANONICAL_SITE_URL}/:path`,
+        permanent: true,
       },
     ];
   },
