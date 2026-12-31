@@ -7,10 +7,32 @@ import { SafetyBanner } from "@/components/ui/SafetyBanner";
 import { JobCard } from "@/components/cards/PublicCards";
 import { JobDetailActions } from "@/components/jobs/JobDetailActions";
 import { getJobBySlug } from "@/lib/data/publicQueries";
-import { AlertIcon, ArrowLeftIcon, CheckCircleIcon } from "@/components/ui/Icons";
-import { formatNairaText } from "@/lib/utils/format";
+import { AlertIcon, ArrowLeftIcon, CheckCircleIcon, ExternalLinkIcon } from "@/components/ui/Icons";
+import { extractJobExtras, formatNairaText } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
+
+function renderTextWithLinks(text) {
+  const value = String(text || "");
+  if (!value) return null;
+  const parts = value.split(/(https?:\/\/[^\s]+)/gi);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      return (
+        <a
+          key={`link-${idx}`}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-brand-400 underline underline-offset-2 hover:text-brand-300 break-all"
+        >
+          {part}
+        </a>
+      );
+    }
+    return <span key={`txt-${idx}`}>{part}</span>;
+  });
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -28,6 +50,7 @@ export default async function JobDetailPage({ params }) {
 
   if (!job) notFound();
 
+  const extras = extractJobExtras(job);
   const isClosed = Boolean(job.is_closed || job.status === "closed");
   const isExpired = Boolean(job.is_expired);
   const closedReason = isClosed
@@ -73,10 +96,44 @@ export default async function JobDetailPage({ params }) {
         <article className="space-y-6 surface-panel p-5 sm:p-8 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">{job.job_type}</Badge>
+            {extras.isExternal && <Badge variant="subtle">External Link</Badge>}
             {(isClosed || isExpired) && <Badge variant="danger">Closed</Badge>}
             <Badge variant="goldSubtle">Deadline: {job.deadline}</Badge>
             <Badge variant="subtle">{job.campus_location}</Badge>
           </div>
+
+          {extras.images.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-forest-950/80">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={extras.images[0]}
+                  alt={job.title}
+                  className="max-h-[460px] w-full object-contain"
+                />
+              </div>
+              {extras.images.length > 1 && (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {extras.images.slice(1).map((imgUrl, idx) => (
+                    <a
+                      key={`${imgUrl}-${idx}`}
+                      href={imgUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="overflow-hidden rounded-xl border border-white/[0.08] bg-forest-950/80"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imgUrl}
+                        alt={`${job.title} image ${idx + 2}`}
+                        className="h-36 w-full object-contain"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -114,8 +171,8 @@ export default async function JobDetailPage({ params }) {
             <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">
               Role Description
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              {job.description}
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+              {renderTextWithLinks(extras.cleanDescription)}
             </p>
           </div>
 
@@ -137,9 +194,21 @@ export default async function JobDetailPage({ params }) {
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">
                 Application Instructions
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-                {job.application_instructions}
+              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+                {renderTextWithLinks(job.application_instructions)}
               </p>
+            </div>
+          )}
+
+          {extras.isExternal && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.1] bg-forest-950/75 p-4 text-xs leading-relaxed text-slate-300">
+              <ExternalLinkIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+              <div>
+                <p className="font-semibold text-white">External Vacancy Notice</p>
+                <p className="mt-0.5">
+                  This opportunity is hosted externally{extras.externalHost ? ` on ${extras.externalHost}` : ""}. MOUAU Connect and the member sharing this link do not hire candidates or collect applications on behalf of the external employer.
+                </p>
+              </div>
             </div>
           )}
 
@@ -164,6 +233,8 @@ export default async function JobDetailPage({ params }) {
             <Suspense fallback={<div className="mt-5 h-24 animate-pulse rounded-xl bg-white/[0.04]" />}>
               <JobDetailActions
                 job={job}
+                externalApplyUrl={extras.externalApplyUrl}
+                externalHost={extras.externalHost}
                 isClosedOrExpired={isExpired}
                 closedReason={closedReason}
               />

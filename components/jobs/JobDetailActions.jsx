@@ -20,12 +20,15 @@ import {
   BriefcaseIcon,
   CheckCircleIcon,
   CloseIcon,
+  ExternalLinkIcon,
   FlagIcon,
   UploadIcon,
 } from "@/components/ui/Icons";
 
 export function JobDetailActions({
   job,
+  externalApplyUrl = "",
+  externalHost = "",
   isClosedOrExpired = false,
   closedReason = "",
 }) {
@@ -229,16 +232,6 @@ export function JobDetailActions({
             View in My Applications
           </Link>
         </div>
-      ) : isOwnListing ? (
-        <div className="space-y-2.5 rounded-xl border border-brand-500/25 bg-brand-600/10 p-4">
-          <p className="text-xs font-semibold text-white">You posted this job</p>
-          <p className="text-[11px] text-slate-300">
-            Manage edits, close/reopen status, and review applicants from My Job Posts.
-          </p>
-          <Link href="/dashboard/jobs" className="btn-primary w-full py-2.5">
-            Manage in My Job Posts
-          </Link>
-        </div>
       ) : isClosedOrExpired ? (
         <div className="space-y-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
@@ -253,6 +246,38 @@ export function JobDetailActions({
             Browse Open Jobs
           </Link>
         </div>
+      ) : externalApplyUrl ? (
+        <div className="space-y-2.5">
+          <a
+            href={externalApplyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary inline-flex w-full items-center justify-center gap-2 py-2.5 text-sm"
+          >
+            <span>Apply via External Link</span>
+            <ExternalLinkIcon className="h-4 w-4" />
+          </a>
+          <p className="text-[11px] leading-relaxed text-slate-400">
+            {externalHost
+              ? `Opens ${externalHost} in a new tab. Hiring is managed externally, not by MOUAU Connect.`
+              : "Opens the external application site in a new tab."}
+          </p>
+          {isOwnListing && (
+            <Link href="/dashboard/jobs" className="btn-secondary w-full py-2">
+              Manage in My Job Posts
+            </Link>
+          )}
+        </div>
+      ) : isOwnListing ? (
+        <div className="space-y-2.5 rounded-xl border border-brand-500/25 bg-brand-600/10 p-4">
+          <p className="text-xs font-semibold text-white">You posted this job</p>
+          <p className="text-[11px] text-slate-300">
+            Manage edits, close/reopen status, and review applicants from My Job Posts.
+          </p>
+          <Link href="/dashboard/jobs" className="btn-primary w-full py-2.5">
+            Manage in My Job Posts
+          </Link>
+        </div>
       ) : (
         <button
           type="button"
@@ -264,7 +289,7 @@ export function JobDetailActions({
         </button>
       )}
 
-      {applyOpen && !existingApp && !isClosedOrExpired && !isOwnListing && (
+      {applyOpen && !externalApplyUrl && !existingApp && !isClosedOrExpired && !isOwnListing && (
         <form
           onSubmit={handleSubmit}
           className="pop-in space-y-3 rounded-xl border border-white/[0.1] bg-forest-950/90 p-4"

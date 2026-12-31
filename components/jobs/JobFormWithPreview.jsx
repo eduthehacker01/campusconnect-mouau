@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { JOB_TYPES } from "@/lib/data/workflowsClient";
+import { JOB_TYPES, uploadJobImage } from "@/lib/data/workflowsClient";
 import { USER_LOCATIONS } from "@/lib/constants/accountCategories";
-import { INPUT_CLASS } from "@/lib/utils/format";
+import { INPUT_CLASS, normalizeExternalHttpUrl } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import {
   AlertIcon,
   BuildingIcon,
   CheckCircleIcon,
   ClockIcon,
+  CloseIcon,
+  ExternalLinkIcon,
   EyeIcon,
+  ImageIcon,
   MapPinIcon,
 } from "@/components/ui/Icons";
 
@@ -27,6 +30,7 @@ function formatFutureDate(daysAhead) {
 
 export function JobFormWithPreview({
   mode = "create", // "create" | "edit"
+  userId = "",
   initialValues = {},
   employerVerified = false,
   submitting = false,
@@ -54,14 +58,22 @@ export function JobFormWithPreview({
     description: initialValues.description || "",
     requirementsText: initialValues.requirementsText || "",
     applicationInstructions: initialValues.applicationInstructions || "",
+    externalApplyUrl: initialValues.externalApplyUrl || "",
+    imageUrls: Array.isArray(initialValues.imageUrls) ? initialValues.imageUrls : [],
   });
+
+  const resolvedExternalUrl = form.externalApplyUrl.trim();
+  const normalizedExternalUrl = resolvedExternalUrl
+    ? normalizeExternalHttpUrl(resolvedExternalUrl)
+    : "";
 
   const resolvedSalaryText = form.isUnpaid
     ? "Unpaid / Volunteer"
-    : form.salaryText.trim();
+    : form.salaryText.trim() || (normalizedExternalUrl ? "See external link" : "");
 
   const [previewMode, setPreviewMode] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const resolvedLocation =
     form.campusLocation === "Other"
@@ -87,9 +99,13 @@ export function JobFormWithPreview({
       setLocalError("Please enter the job location.");
       return false;
     }
-    if (!form.isUnpaid && form.salaryText.trim().length < 2) {
+    if (form.externalApplyUrl.trim() && !normalizedExternalUrl) {
+      setLocalError("Enter a valid application website link (e.g. https://mouaucareer.com/).");
+      return false;
+    }
+    if (!form.isUnpaid && !normalizedExternalUrl && form.salaryText.trim().length < 2) {
       setLocalError(
-        "Please enter a pay/stipend range in Naira (e.g. ₦30,000 - ₦50,000/month) or check Unpaid / Volunteer."
+        "Please enter a pay/stipend range in Naira (e.g. ₦30,000 - ₦50,000/month), check Unpaid / Volunteer, or add an external link."
       );
       return false;
     }
@@ -100,6 +116,42 @@ export function JobFormWithPreview({
     return true;
   };
 
+  const handleImagePick = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length || !userId) return;
+    const remaining = Math.max(0, 3 - (form.imageUrls?.length || 0));
+    if (remaining === 0) {
+      setLocalError("You can attach up to 3 job flyers or images.");
+      return;
+    }
+    setLocalError("");
+    setUploadingImage(true);
+    const uploaded = [];
+    for (const file of files.slice(0, remaining)) {
+      const { url, error } = await uploadJobImage(userId, file);
+      if (error) {
+        setLocalError(error);
+        break;
+      }
+      if (url) uploaded.push(url);
+    }
+    if (uploaded.length > 0) {
+      setForm((p) => ({
+        ...p,
+        imageUrls: [...(p.imageUrls || []), ...uploaded].slice(0, 3),
+      }));
+    }
+    setUploadingImage(false);
+  };
+
+  const handleRemoveImage = (index) => {
+    setForm((p) => ({
+      ...p,
+      imageUrls: (p.imageUrls || []).filter((_, i) => i !== index),
+    }));
+  };
+
   const handleTogglePreview = () => {
     if (!previewMode && !validateBeforePreviewOrSubmit()) return;
     setPreviewMode((prev) => !prev);
@@ -107,10 +159,12 @@ export function JobFormWithPreview({
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
+    if (uploadingImage) return;
     if (!validateBeforePreviewOrSubmit()) return;
 
     await onSubmit({
       ...form,
+      externalApplyUrl: normalizedExternalUrl || "",
       salaryText: resolvedSalaryText,
       campusLocation: resolvedLocation || USER_LOCATIONS[0],
     });
@@ -150,8 +204,23 @@ export function JobFormWithPreview({
               Jobs Feed Card Preview
             </p>
             <article className="surface-card p-5">
+              {form.imageUrls?.[0] && (
+                <div className="mb-3 overflow-hidden rounded-lg border border-white/[0.08] bg-forest-950/70">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.imageUrls[0]}
+                    alt="Job flyer preview"
+                    className="max-h-48 w-full object-contain"
+                  />
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant="brand">{form.jobType}</Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="brand">{form.jobType}</Badge>
+                  {normalizedExternalUrl && (
+                    <Badge variant="subtle">External Link</Badge>
+                  )}
+                </div>
                 <span className="text-[11px] font-medium text-slate-400">
                   Deadline:{" "}
                   <span className="text-slate-200">
@@ -187,7 +256,7 @@ export function JobFormWithPreview({
                   </span>
                 </div>
                 <p className="font-semibold text-brand-300">
-                  {form.salaryText.trim() || "Negotiable"}
+                  {resolvedSalaryText || "Negotiable"}
                 </p>
               </div>
             </article>
@@ -223,6 +292,18 @@ export function JobFormWithPreview({
               <div className="rounded-xl border border-brand-700/50 bg-brand-950/60 p-3 text-xs text-slate-300">
                 <p className="font-semibold text-brand-300">Application Instructions</p>
                 <p className="mt-1">{form.applicationInstructions.trim()}</p>
+              </div>
+            )}
+            {normalizedExternalUrl && (
+              <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs text-emerald-100">
+                <p className="font-semibold text-white">External Application Link</p>
+                <p className="text-slate-300">
+                  Candidates click to apply directly on the external website ({normalizedExternalUrl}). Hiring is managed by the external employer, not MOUAU Connect.
+                </p>
+                <span className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs">
+                  <span>Apply via External Link</span>
+                  <ExternalLinkIcon className="h-3.5 w-3.5" />
+                </span>
               </div>
             )}
           </div>
@@ -347,7 +428,12 @@ export function JobFormWithPreview({
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label htmlFor="job-salary" className="block text-xs font-medium text-slate-300">
-                  Pay / Stipend (₦) <span className="text-rose-400">*</span>
+                  Pay / Stipend (₦){" "}
+                  {normalizedExternalUrl ? (
+                    <span className="text-slate-400">(Optional)</span>
+                  ) : (
+                    <span className="text-rose-400">*</span>
+                  )}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-300">
                   <input
@@ -467,6 +553,84 @@ export function JobFormWithPreview({
           </div>
 
           <div>
+            <label htmlFor="job-apply-url" className="mb-1.5 block text-xs font-medium text-slate-300">
+              External Application Link (Optional)
+            </label>
+            <input
+              id="job-apply-url"
+              type="url"
+              value={form.externalApplyUrl}
+              onChange={(e) =>
+                setForm((p) => ({
+                  ...p,
+                  externalApplyUrl: e.target.value,
+                }))
+              }
+              placeholder="e.g. https://mouaucareer.com/"
+              className={INPUT_CLASS}
+            />
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              Paste a website link here if applicants should apply on another portal instead of inside MOUAU Connect. You are not responsible for hiring on external links.
+            </p>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="block text-xs font-medium text-slate-300">
+                Job Flyer / Image (Optional, up to 3)
+              </label>
+              <span className="text-[11px] text-slate-500">
+                {form.imageUrls.length}/3 uploaded
+              </span>
+            </div>
+
+            {form.imageUrls.length > 0 && (
+              <div className="mb-2.5 grid grid-cols-3 gap-2">
+                {form.imageUrls.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="relative overflow-hidden rounded-lg border border-white/[0.1] bg-forest-950"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`Job flyer ${idx + 1}`}
+                      className="h-24 w-full object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(idx)}
+                      aria-label={`Remove image ${idx + 1}`}
+                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-rose-600"
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {form.imageUrls.length < 3 && (
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.16] bg-forest-950/60 px-4 py-3 text-xs font-medium text-slate-300 transition hover:border-brand-500/50 hover:text-white">
+                <ImageIcon className="h-4 w-4 text-brand-400" />
+                <span>
+                  {uploadingImage
+                    ? "Uploading image…"
+                    : "Upload job flyer or poster (JPG, PNG, WebP · max 5MB)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploadingImage}
+                  onChange={handleImagePick}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          <div>
             <label htmlFor="job-inst" className="mb-1.5 block text-xs font-medium text-slate-300">
               Application Instructions (Optional)
             </label>
@@ -479,7 +643,7 @@ export function JobFormWithPreview({
                   applicationInstructions: e.target.value,
                 }))
               }
-              placeholder="e.g. Apply via MOUAU Connect with your CV or portfolio link"
+              placeholder="e.g. Apply using the link above before the deadline."
               className={INPUT_CLASS}
             />
           </div>
@@ -501,13 +665,16 @@ export function JobFormWithPreview({
             <button
               type="button"
               onClick={handleTogglePreview}
+              disabled={uploadingImage}
               className="btn-secondary"
             >
               <EyeIcon className="h-3.5 w-3.5 text-brand-400" />
               <span>Preview Listing</span>
             </button>
-            <button type="submit" disabled={submitting} className="btn-primary px-6">
-              {submitting
+            <button type="submit" disabled={submitting || uploadingImage} className="btn-primary px-6">
+              {uploadingImage
+                ? "Uploading image…"
+                : submitting
                 ? mode === "edit"
                   ? "Saving…"
                   : "Publishing…"

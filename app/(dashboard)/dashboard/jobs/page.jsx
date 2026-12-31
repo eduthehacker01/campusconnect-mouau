@@ -20,7 +20,7 @@ import {
 } from "@/lib/data/workflowsClient";
 import { isDeadlineExpired } from "@/lib/utils/contentStatus";
 import { getRoleApplicationStatus } from "@/lib/constants/accountCategories";
-import { formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
+import { extractJobExtras, formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { JobFormWithPreview } from "@/components/jobs/JobFormWithPreview";
 import { ApplicationTimeline } from "@/components/jobs/ApplicationTimeline";
@@ -480,27 +480,33 @@ function MyJobPostsContent() {
         <JobFormWithPreview
           key={editingJob?.id || "new-job"}
           mode={formMode}
+          userId={user?.id}
           employerVerified={
             profile?.kyc_status === "approved" ||
             getRoleApplicationStatus(profile, "employer_recruiter") === "approved"
           }
           initialValues={
             formMode === "edit" && editingJob
-              ? {
-                  title: editingJob.title,
-                  employerName: editingJob.employer_name,
-                  jobType: editingJob.job_type,
-                  campusLocation: editingJob.campus_location,
-                  workHours: editingJob.work_hours || "",
-                  salaryText: editingJob.salary_text || "",
-                  deadline: editingJob.deadline || "",
-                  description: editingJob.description || "",
-                  requirementsText: Array.isArray(editingJob.requirements)
-                    ? editingJob.requirements.join("\n")
-                    : "",
-                  applicationInstructions:
-                    editingJob.application_instructions || "",
-                }
+              ? (() => {
+                  const extras = extractJobExtras(editingJob);
+                  return {
+                    title: editingJob.title,
+                    employerName: editingJob.employer_name,
+                    jobType: editingJob.job_type,
+                    campusLocation: editingJob.campus_location,
+                    workHours: editingJob.work_hours || "",
+                    salaryText: editingJob.salary_text || "",
+                    deadline: editingJob.deadline || "",
+                    description: extras.cleanDescription || "",
+                    requirementsText: Array.isArray(editingJob.requirements)
+                      ? editingJob.requirements.join("\n")
+                      : "",
+                    applicationInstructions:
+                      editingJob.application_instructions || "",
+                    externalApplyUrl: extras.externalApplyUrl || "",
+                    imageUrls: extras.images || [],
+                  };
+                })()
               : {
                   employerName:
                     profile?.full_name ||
@@ -551,6 +557,7 @@ function MyJobPostsContent() {
             const isClosed = job.status === "closed";
             const deadlineExpired = isDeadlineExpired(job.deadline);
             const isExpanded = expandedJobSlug === job.slug;
+            const jobExtras = extractJobExtras(job);
 
             return (
               <article key={job.id} className="surface-panel p-5 space-y-4">
@@ -558,6 +565,9 @@ function MyJobPostsContent() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="brand">{job.job_type}</Badge>
+                      {jobExtras.isExternal && (
+                        <Badge variant="subtle">External Link</Badge>
+                      )}
                       {isClosed ? (
                         <Badge variant="danger">Closed</Badge>
                       ) : deadlineExpired ? (

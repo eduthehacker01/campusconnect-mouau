@@ -382,3 +382,23 @@ export function PinIcon({ className }) {
     </Svg>
   );
 }
+
+export function ExternalLinkIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </Svg>
+  );
+}
+
+export function ImageIcon({ className }) {
+  return (
+    <Svg className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L6 19" />
+    </Svg>
+  );
+}

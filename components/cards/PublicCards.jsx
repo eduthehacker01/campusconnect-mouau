@@ -11,7 +11,7 @@ import { EventOwnerControls } from "@/components/events/EventOwnerControls";
 import { CommunityJoinButton } from "@/components/communities/CommunityJoinButton";
 import { PersonFollowButton } from "@/components/people/PersonFollowButton";
 import { MediaSlideshow } from "@/components/media/MediaSlideshow";
-import { extractAccommodationMedia, extractBlogMedia, extractBusinessMedia, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
+import { extractAccommodationMedia, extractBlogMedia, extractBusinessMedia, extractJobExtras, extractOpportunityMedia, formatNaira, formatNairaText, formatDateShort, initials } from "@/lib/utils/format";
 import { extractProductMedia } from "@/lib/constants/marketplace";
 import {
   BellIcon,
@@ -19,6 +19,7 @@ import {
   BuildingIcon,
   CalendarIcon,
   ClockIcon,
+  ExternalLinkIcon,
   MapPinIcon,
   PlusIcon,
   ShoppingBagIcon,
@@ -135,6 +136,9 @@ export function ProductCard({ item }) {
 }
 
 export function JobCard({ job }) {
+  const { cleanDescription, externalApplyUrl, primaryImageUrl, isExternal } =
+    extractJobExtras(job);
+
   return (
     <article
       className={`surface-card flex flex-col justify-between p-5 active:scale-[0.995] ${
@@ -142,9 +146,24 @@ export function JobCard({ job }) {
       }`}
     >
       <div>
+        {primaryImageUrl && (
+          <Link
+            href={`/jobs/${job.slug}`}
+            className="mb-3 block overflow-hidden rounded-lg border border-white/[0.08] bg-forest-950/75"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={primaryImageUrl}
+              alt={job.title}
+              className="h-40 w-full object-contain transition duration-300 hover:scale-[1.02]"
+            />
+          </Link>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="brand">{job.job_type}</Badge>
+            {isExternal && <Badge variant="subtle">External Link</Badge>}
             {job.is_closed || job.is_expired ? (
               <Badge variant="danger">Closed</Badge>
             ) : (
@@ -175,7 +194,7 @@ export function JobCard({ job }) {
         </p>
 
         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
-          {job.description}
+          {cleanDescription}
         </p>
 
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
@@ -203,6 +222,16 @@ export function JobCard({ job }) {
           <span className="inline-flex items-center rounded-lg border border-rose-500/20 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-300">
             Closed
           </span>
+        ) : externalApplyUrl ? (
+          <a
+            href={externalApplyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary inline-flex items-center gap-1.5 px-3.5"
+          >
+            <span>Apply</span>
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+          </a>
         ) : (
           <ProtectedActionButton
             href={`/jobs/${job.slug}?apply=1`}
