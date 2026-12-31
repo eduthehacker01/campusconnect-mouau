@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 
 const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://campusconnect-mouau.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com"
 ).replace(/\/$/, "");
 
 function esc(value) {

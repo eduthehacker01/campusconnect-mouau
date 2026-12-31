@@ -30,7 +30,9 @@ export const viewport = {
 };
 
 export const metadata = {
-  metadataBase: new URL("https://campusconnect-mouau.vercel.app"),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com"
+  ),
   title: {
     default:
       "MOUAU Connect — Connecting People. Creating Opportunities. Building Communities.",
@@ -42,7 +44,7 @@ export const metadata = {
   openGraph: {
     type: "website",
     locale: "en_NG",
-    url: "https://campusconnect-mouau.vercel.app",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com",
     siteName: "MOUAU Connect",
     title: "MOUAU Connect — MOUAU & Umudike Community Platform",
     description:

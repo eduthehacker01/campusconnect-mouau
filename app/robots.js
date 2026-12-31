@@ -15,6 +15,8 @@ export default function robots() {
         ],
       },
     ],
-    sitemap: "https://campusconnect-mouau.vercel.app/sitemap.xml",
+    sitemap: `${
+      (process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com").replace(/\/$/, "")
+    }/sitemap.xml`,
   };
 }

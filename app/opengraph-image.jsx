@@ -100,7 +100,7 @@ export default function OpenGraphImage() {
         >
           <span>Explore freely — Register to participate</span>
           <span style={{ color: "#47bd4e", fontWeight: 600 }}>
-            campusconnect-mouau.vercel.app
+            mouauconnect.com
           </span>
         </div>
       </div>

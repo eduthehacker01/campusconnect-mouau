@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://campusconnect-mouau.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mouauconnect.com";
 
 const STATIC_ROUTES = [
   { path: "", changeFrequency: "daily", priority: 1.0 },
