@@ -6,15 +6,91 @@ import { broadcastServerNotifications } from "@/lib/server/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
-async function findMarketplaceListingBySlug(service, slug) {
+const SAVEABLE_TYPE_CONFIG = {
+  product: {
+    table: "marketplace_listings",
+    ownerCol: "seller_id",
+    titleCol: "title",
+    noun: "listing",
+    hrefPrefix: "/marketplace",
+  },
+  job: {
+    table: "jobs",
+    ownerCol: "employer_id",
+    titleCol: "title",
+    noun: "job post",
+    hrefPrefix: "/jobs",
+  },
+  service: {
+    table: "services",
+    ownerCol: "provider_id",
+    titleCol: "title",
+    noun: "service",
+    hrefPrefix: "/services",
+  },
+  accommodation: {
+    table: "accommodations",
+    ownerCol: "lister_id",
+    titleCol: "title",
+    noun: "accommodation listing",
+    hrefPrefix: "/accommodation",
+  },
+  business: {
+    table: "businesses",
+    ownerCol: "owner_id",
+    titleCol: "name",
+    noun: "business listing",
+    hrefPrefix: "/food-and-businesses",
+  },
+  opportunity: {
+    table: "opportunities",
+    ownerCol: "poster_id",
+    titleCol: "title",
+    noun: "opportunity",
+    hrefPrefix: "/opportunities",
+  },
+  "lost-and-found": {
+    table: "lost_and_found_items",
+    ownerCol: "reporter_id",
+    titleCol: "title",
+    noun: "Lost & Found post",
+    hrefPrefix: "/lost-and-found",
+  },
+  event: {
+    table: "events",
+    ownerCol: "organiser_id",
+    titleCol: "title",
+    noun: "event",
+    hrefPrefix: "/events",
+  },
+  article: {
+    table: "blog_articles",
+    ownerCol: "author_id",
+    titleCol: "title",
+    noun: "article",
+    hrefPrefix: "/bloggers/articles",
+  },
+};
+
+function normalizeItemType(rawType) {
+  const clean = String(rawType || "product")
+    .trim()
+    .toLowerCase();
+  if (clean === "lost_and_found") return "lost-and-found";
+  if (clean === "blog") return "article";
+  return clean;
+}
+
+async function findSaveableItemBySlug(service, config, slug) {
   const cleanSlug = String(slug || "").trim();
-  if (!cleanSlug) return null;
+  if (!config || !cleanSlug) return null;
+  const selectCols = `id, slug, ${config.titleCol}, ${config.ownerCol}`;
   const clients = [service, getSupabaseServerClient()].filter(Boolean);
   for (const client of clients) {
     try {
       const { data, error } = await client
-        .from("marketplace_listings")
-        .select("id, slug, title, seller_id")
+        .from(config.table)
+        .select(selectCols)
         .eq("slug", cleanSlug)
         .maybeSingle();
       if (!error && data) return data;
@@ -29,29 +105,38 @@ export async function GET(request) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  const { searchParams } = new URL(request.url);
+  const itemType = normalizeItemType(searchParams.get("type") || "product");
+  const config = SAVEABLE_TYPE_CONFIG[itemType] || SAVEABLE_TYPE_CONFIG.product;
+
   const service = getServiceClient();
   if (!service) {
     return NextResponse.json({ ok: true, bySlug: {} });
   }
 
   try {
-    const { data: myListings } = await service
-      .from("marketplace_listings")
+    const { data: myRows } = await service
+      .from(config.table)
       .select("slug")
-      .eq("seller_id", auth.user.id)
+      .eq(config.ownerCol, auth.user.id)
       .limit(200);
 
     const slugs = Array.from(
-      new Set((myListings || []).map((l) => l?.slug).filter(Boolean))
+      new Set((myRows || []).map((row) => row?.slug).filter(Boolean))
     );
     if (slugs.length === 0) {
       return NextResponse.json({ ok: true, bySlug: {} });
     }
 
+    const typeVariants =
+      itemType === "lost-and-found"
+        ? ["lost-and-found", "lost_and_found"]
+        : [itemType];
+
     const { data: saves, error: savesErr } = await service
       .from("saved_items")
       .select("user_id, item_slug, created_at")
-      .eq("item_type", "product")
+      .in("item_type", typeVariants)
       .in("item_slug", slugs)
       .neq("user_id", auth.user.id)
       .order("created_at", { ascending: false })
@@ -117,15 +202,22 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
+  const itemType = normalizeItemType(body?.itemType || "product");
+  const config = SAVEABLE_TYPE_CONFIG[itemType];
   const itemSlug = String(body?.itemSlug || "").trim();
   const fallbackTitle = String(body?.itemTitle || "").trim();
-  if (!itemSlug) {
-    return NextResponse.json({ error: "Missing listing slug." }, { status: 400 });
+  const rawHref = String(body?.itemHref || "").trim();
+
+  if (!itemSlug || !config) {
+    return NextResponse.json({ ok: true, recipientIds: [] });
   }
 
-  const listing = await findMarketplaceListingBySlug(service, itemSlug);
-  const sellerId = listing?.seller_id ? String(listing.seller_id).trim() : "";
-  if (!sellerId || sellerId === auth.user.id) {
+  const record = await findSaveableItemBySlug(service, config, itemSlug);
+  const ownerId = record?.[config.ownerCol]
+    ? String(record[config.ownerCol]).trim()
+    : "";
+
+  if (!ownerId || ownerId === auth.user.id) {
     return NextResponse.json({ ok: true, recipientIds: [] });
   }
 
@@ -141,13 +233,16 @@ export async function POST(request) {
     auth.user.user_metadata?.full_name?.trim() ||
     "Someone";
 
-  const productTitle = String(listing?.title || fallbackTitle || "your product")
+  const cleanTitle = String(
+    record?.[config.titleCol] || fallbackTitle || `your ${config.noun}`
+  )
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 90);
-  const href = `/marketplace/${listing?.slug || itemSlug}`;
-  const title = `${actorName} saved your listing`;
-  const notifBody = `"${productTitle}" was added to their saved items.`;
+
+  const href = rawHref || `${config.hrefPrefix}/${record?.slug || itemSlug}`;
+  const title = `${actorName} saved your ${config.noun}`;
+  const notifBody = `"${cleanTitle}" was added to their saved items.`;
 
   // Avoid duplicate notification spam if the same user toggles Save repeatedly within 10 minutes
   try {
@@ -155,7 +250,7 @@ export async function POST(request) {
     const { data: recent } = await service
       .from("notifications")
       .select("id")
-      .eq("user_id", sellerId)
+      .eq("user_id", ownerId)
       .eq("type", "saved_listing")
       .eq("href", href)
       .eq("title", title)
@@ -166,24 +261,25 @@ export async function POST(request) {
       return NextResponse.json({
         ok: true,
         deduplicated: true,
-        recipientIds: [sellerId],
+        recipientIds: [ownerId],
       });
     }
   } catch {}
 
   await service.from("notifications").insert({
-    user_id: sellerId,
+    user_id: ownerId,
     type: "saved_listing",
     title,
     body: notifBody,
     href,
   });
 
-  await broadcastServerNotifications([sellerId], {
+  await broadcastServerNotifications([ownerId], {
     type: "saved_listing",
+    itemType,
     title,
     href,
   });
 
-  return NextResponse.json({ ok: true, recipientIds: [sellerId] });
+  return NextResponse.json({ ok: true, recipientIds: [ownerId] });
 }

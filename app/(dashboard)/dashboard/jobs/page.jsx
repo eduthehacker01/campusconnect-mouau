@@ -18,6 +18,7 @@ import {
   updateJobApplicationStatus,
   updatePostedJob,
 } from "@/lib/data/workflowsClient";
+import { fetchSavedItemSaversByType } from "@/lib/data/marketplaceClient";
 import { isDeadlineExpired } from "@/lib/utils/contentStatus";
 import { getRoleApplicationStatus } from "@/lib/constants/accountCategories";
 import { extractJobExtras, formatNairaText, INPUT_CLASS } from "@/lib/utils/format";
@@ -27,6 +28,7 @@ import { ApplicationTimeline } from "@/components/jobs/ApplicationTimeline";
 import { SecureCvButton } from "@/components/jobs/SecureCvButton";
 import {
   ArrowLeftIcon,
+  BookmarkIcon,
   BriefcaseIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -70,6 +72,7 @@ function MyJobPostsContent() {
   const { user, profile, showToast } = useAuthGate();
 
   const [postedJobs, setPostedJobs] = useState([]);
+  const [savedBySlug, setSavedBySlug] = useState({});
   const [applicants, setApplicants] = useState([]);
   const [historyByApp, setHistoryByApp] = useState({});
   const [applicantProfiles, setApplicantProfiles] = useState({});
@@ -99,8 +102,12 @@ function MyJobPostsContent() {
 
   const loadEmployerWorkspace = useCallback(async () => {
     if (!user?.id) return;
-    const jobs = await fetchOwnPostedJobs(user.id);
+    const [jobs, savers] = await Promise.all([
+      fetchOwnPostedJobs(user.id),
+      fetchSavedItemSaversByType("job"),
+    ]);
     setPostedJobs(jobs);
+    setSavedBySlug(savers || {});
     if (jobs.length > 0) {
       const apps = await fetchEmployerJobApplicants(
         user.id,
@@ -594,6 +601,36 @@ function MyJobPostsContent() {
                       {job.employer_name} · {job.campus_location} ·{" "}
                       <span className="text-slate-300">{formatNairaText(job.salary_text, "Negotiable")}</span>
                     </p>
+                    {Array.isArray(savedBySlug[job.slug]) &&
+                      savedBySlug[job.slug].length > 0 && (() => {
+                        const savers = savedBySlug[job.slug];
+                        return (
+                          <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-600/10 px-2.5 py-1 text-[11px] text-brand-200">
+                            <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                            <span>Saved by</span>
+                            {savers.slice(0, 3).map((s, idx) => (
+                              <span key={`${s.user_id}-${idx}`} className="inline-flex items-center">
+                                {s.username ? (
+                                  <Link
+                                    href={`/people/${s.username}`}
+                                    className="font-semibold text-white underline-offset-2 hover:underline"
+                                  >
+                                    {s.name}
+                                  </Link>
+                                ) : (
+                                  <span className="font-semibold text-white">{s.name}</span>
+                                )}
+                                {idx < Math.min(savers.length, 3) - 1 && <span>,</span>}
+                              </span>
+                            ))}
+                            {savers.length > 3 && (
+                              <span className="text-slate-300">
+                                +{savers.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
