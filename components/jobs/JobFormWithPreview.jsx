@@ -374,7 +374,7 @@ export function JobFormWithPreview({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="job-type" className="mb-1.5 block text-xs font-medium text-slate-300">
                 Job Type
@@ -424,10 +424,15 @@ export function JobFormWithPreview({
                 />
               )}
             </div>
+          </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label htmlFor="job-salary" className="block text-xs font-medium text-slate-300">
+              <div className="mb-1.5 flex min-h-[20px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <label
+                  htmlFor="job-salary"
+                  className="whitespace-nowrap text-xs font-medium text-slate-300"
+                >
                   Pay / Stipend (₦){" "}
                   {normalizedExternalUrl ? (
                     <span className="text-slate-400">(Optional)</span>
@@ -435,7 +440,7 @@ export function JobFormWithPreview({
                     <span className="text-rose-400">*</span>
                   )}
                 </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-300">
+                <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-slate-300">
                   <input
                     type="checkbox"
                     checked={Boolean(form.isUnpaid)}
@@ -446,7 +451,7 @@ export function JobFormWithPreview({
                         salaryText: e.target.checked ? "" : p.salaryText,
                       }))
                     }
-                    className="h-3.5 w-3.5 rounded border-white/20 bg-forest-950 text-brand-600 focus:ring-brand-500"
+                    className="h-3.5 w-3.5 shrink-0 rounded border-white/20 bg-forest-950 text-brand-600 focus:ring-brand-500"
                   />
                   <span>Unpaid / Volunteer</span>
                 </label>
@@ -462,11 +467,12 @@ export function JobFormWithPreview({
                 className={`${INPUT_CLASS} disabled:opacity-60`}
               />
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="job-hours" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label
+                htmlFor="job-hours"
+                className="mb-1.5 flex min-h-[20px] items-center text-xs font-medium text-slate-300"
+              >
                 Work Hours
               </label>
               <input
@@ -479,20 +485,21 @@ export function JobFormWithPreview({
                 className={INPUT_CLASS}
               />
             </div>
+          </div>
 
-            <div>
-              <label htmlFor="job-deadline" className="mb-1.5 block text-xs font-medium text-slate-300">
-                Application Deadline
-              </label>
-              <input
-                id="job-deadline"
-                value={form.deadline}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, deadline: e.target.value }))
-                }
-                placeholder="e.g. 30 Jan 2027 or Open until filled"
-                className={INPUT_CLASS}
-              />
+          <div>
+            <label htmlFor="job-deadline" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Application Deadline
+            </label>
+            <input
+              id="job-deadline"
+              value={form.deadline}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, deadline: e.target.value }))
+              }
+              placeholder="e.g. 30 Jan 2027 or Open until filled"
+              className={INPUT_CLASS}
+            />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {[
                   { label: "Open until filled", val: "Open until filled" },
@@ -511,7 +518,6 @@ export function JobFormWithPreview({
                   </button>
                 ))}
               </div>
-            </div>
           </div>
 
           <div>
