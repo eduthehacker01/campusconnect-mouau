@@ -145,64 +145,71 @@ export default function DashboardProfilePage() {
     if (!file || !user?.id) return;
     setError("");
     const isAvatar = type === "avatar";
+    const previousUrl = isAvatar ? avatarUrl : coverUrl;
+    const localPreview =
+      typeof URL !== "undefined" ? URL.createObjectURL(file) : "";
+
+    if (localPreview) {
+      if (isAvatar) setAvatarUrl(localPreview);
+      else setCoverUrl(localPreview);
+    }
     if (isAvatar) setUploadingAvatar(true);
     else setUploadingCover(true);
 
-    const { url, error: upErr } = await uploadProfileImage(
-      user.id,
-      file,
-      isAvatar ? "avatars" : "covers"
-    );
+    try {
+      const { url, error: upErr } = await uploadProfileImage(
+        user.id,
+        file,
+        isAvatar ? "avatars" : "covers"
+      );
 
-    if (upErr || !url) {
+      if (upErr || !url) {
+        if (isAvatar) setAvatarUrl(previousUrl);
+        else setCoverUrl(previousUrl);
+        setError(upErr || "Could not upload image.");
+        return;
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
+        if (isAvatar) setAvatarUrl(previousUrl);
+        else setCoverUrl(previousUrl);
+        setError("Storage database connection unavailable.");
+        return;
+      }
+
+      const field = isAvatar ? "avatar_url" : "cover_url";
+      const { error: dbErr } = await supabase
+        .from("profiles")
+        .update({ [field]: url, updated_at: new Date().toISOString() })
+        .eq("id", user.id);
+
+      if (dbErr) {
+        if (isAvatar) setAvatarUrl(previousUrl);
+        else setCoverUrl(previousUrl);
+        setError(dbErr.message);
+        return;
+      }
+
+      if (isAvatar) setAvatarUrl(url);
+      else setCoverUrl(url);
+      showToast(isAvatar ? "Profile picture updated." : "Cover image updated.");
+
+      void logAccountActivity(
+        user.id,
+        isAvatar ? "avatar_updated" : "cover_updated",
+        isAvatar ? "Updated profile picture" : "Updated profile cover image"
+      );
+      void refreshProfile();
+    } catch (err) {
+      if (isAvatar) setAvatarUrl(previousUrl);
+      else setCoverUrl(previousUrl);
+      setError(err?.message || "Could not upload image.");
+    } finally {
       if (isAvatar) setUploadingAvatar(false);
       else setUploadingCover(false);
-      setError(upErr || "Could not upload image.");
-      return;
+      if (localPreview) URL.revokeObjectURL(localPreview);
     }
-
-    if (
-      form.professional_role === "Other" &&
-      form.custom_professional_role.trim().length < 2
-    ) {
-      return setError(
-        "Please enter your professional / business role (at least 2 characters)."
-      );
-    }
-
-    const cleanErr = validateCleanFields({
-      "Display name": cleanName,
-      Username: usernameCheck.value,
-      Bio: form.bio,
-    });
-    if (cleanErr) {
-      return setError(cleanErr);
-    }
-
-    const supabase = getSupabaseBrowserClient();
-    const field = isAvatar ? "avatar_url" : "cover_url";
-    const { error: dbErr } = await supabase
-      .from("profiles")
-      .upsert({ id: user.id, [field]: url }, { onConflict: "id" });
-
-    if (isAvatar) setUploadingAvatar(false);
-    else setUploadingCover(false);
-
-    if (dbErr) {
-      setError(dbErr.message);
-      return;
-    }
-
-    if (isAvatar) setAvatarUrl(url);
-    else setCoverUrl(url);
-
-    await logAccountActivity(
-      user.id,
-      isAvatar ? "avatar_updated" : "cover_updated",
-      isAvatar ? "Updated profile picture" : "Updated profile cover image"
-    );
-    await refreshProfile();
-    showToast(isAvatar ? "Profile picture updated." : "Cover image updated.");
   };
 
   const addInterest = () => {
@@ -402,9 +409,13 @@ export default function DashboardProfilePage() {
             <span>{uploadingCover ? "Uploading…" : "Change Cover"}</span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               disabled={uploadingCover}
-              onChange={(e) => handleImageUpload(e.target.files?.[0], "cover")}
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                handleImageUpload(picked, "cover");
+              }}
               className="sr-only"
             />
           </label>
@@ -441,9 +452,13 @@ export default function DashboardProfilePage() {
             <span>{uploadingAvatar ? "Uploading…" : "Upload Photo"}</span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               disabled={uploadingAvatar}
-              onChange={(e) => handleImageUpload(e.target.files?.[0], "avatar")}
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                handleImageUpload(picked, "avatar");
+              }}
               className="sr-only"
             />
           </label>
