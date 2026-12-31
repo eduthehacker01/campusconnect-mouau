@@ -12,10 +12,10 @@
 -- ----------------------------------------------------------------------------
 
 -- 1a. Test jobs ("good", "worker")
-SELECT id, title, company_name, created_at
+SELECT id, title, employer_name, created_at
 FROM public.jobs
 WHERE lower(trim(title)) IN ('good', 'worker')
-   OR company_name ILIKE '%(Demo Organization)%';
+   OR employer_name ILIKE '%(Demo Organization)%';
 
 -- 1b. Test communities ("Test", "Test 2")
 SELECT id, name, slug, created_at
@@ -23,12 +23,12 @@ FROM public.communities
 WHERE lower(trim(name)) IN ('test', 'test 2');
 
 -- 1c. Placeholder "MOUAU connect" ad with mailto: CTA
-SELECT id, title, cta_url, status, created_at
-FROM public.ads
-WHERE (title ILIKE '%MOUAU connect%' AND cta_url ILIKE 'mailto:%');
+SELECT id, title, destination_url, status, created_at
+FROM public.advertisements
+WHERE (title ILIKE '%MOUAU connect%' AND destination_url ILIKE 'mailto:%');
 
 -- 1d. Profane / joke dating profiles
-SELECT id, user_id, display_name, bio, is_bot, created_at
+SELECT user_id, display_name, bio, is_bot, created_at
 FROM public.dating_profiles
 WHERE display_name ~* '\m(fuck|fuk|fck|shit|bitch|asshole|bastard|whore|slut|nigger|nigga|faggot|ashawo|olosho)\M'
    OR bio ~* '\m(fuck|fuk|fck|shit|bitch|asshole|bastard|whore|slut|nigger|nigga|faggot|ashawo|olosho)\M';
@@ -48,19 +48,19 @@ WHERE full_name ~* '\m(fuck|fuk|fck|shit|bitch|asshole|bastard|whore|slut|nigger
 DELETE FROM public.jobs
 WHERE lower(trim(title)) IN ('good', 'worker');
 
--- Strip "(Demo Organization)" tag from any remaining job/company names
+-- Strip "(Demo Organization)" tag from any remaining job/employer names
 UPDATE public.jobs
-SET company_name = trim(regexp_replace(company_name, '\s*\(Demo Organization\)', '', 'gi'))
-WHERE company_name ILIKE '%(Demo Organization)%';
+SET employer_name = trim(regexp_replace(employer_name, '\s*\(Demo Organization\)', '', 'gi'))
+WHERE employer_name ILIKE '%(Demo Organization)%';
 
 -- Remove test communities
 DELETE FROM public.communities
 WHERE lower(trim(name)) IN ('test', 'test 2');
 
 -- Remove placeholder mailto: ad
-DELETE FROM public.ads
+DELETE FROM public.advertisements
 WHERE title ILIKE '%MOUAU connect%'
-  AND cta_url ILIKE 'mailto:%';
+  AND destination_url ILIKE 'mailto:%';
 
 -- Hide or remove profane dating profiles
 DELETE FROM public.dating_profiles
