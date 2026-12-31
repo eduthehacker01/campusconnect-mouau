@@ -116,6 +116,9 @@ export function CommunityVerificationPanel({
 
   const latestRequest = verifRequests[0] || null;
   const isVerified = profile?.kyc_status === "approved";
+  const categoryApprovedReq =
+    !isVerified &&
+    verifRequests.find((r) => r.status === "approved");
   const isPending =
     !isVerified &&
     verifRequests.some((r) => ["pending", "under_review"].includes(r.status));
@@ -266,6 +269,8 @@ export function CommunityVerificationPanel({
 
           {isVerified ? (
             <VerifiedBadge label="Verified" size="md" />
+          ) : categoryApprovedReq ? (
+            <Badge variant="verified">{categoryApprovedReq.category} Verified</Badge>
           ) : isPending ? (
             <Badge variant="gold">Pending Review</Badge>
           ) : isRetryRequired ? (
@@ -274,6 +279,12 @@ export function CommunityVerificationPanel({
             <Badge variant="subtle">Not Verified</Badge>
           )}
         </div>
+
+        {categoryApprovedReq && (
+          <div className="rounded-xl border border-brand-500/25 bg-brand-600/10 px-4 py-3 text-xs text-brand-200">
+            Your <strong>{categoryApprovedReq.category}</strong> verification is approved. Profile Verification Badges are granted separately by administrators.
+          </div>
+        )}
 
         {/* Privacy & Consent Notice */}
         <div className="rounded-xl border border-[#EDA11F]/30 bg-[#EDA11F]/[0.08] p-3.5 text-xs leading-relaxed text-slate-300">

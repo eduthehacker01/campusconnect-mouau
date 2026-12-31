@@ -434,7 +434,11 @@ function ProductsManagerContent() {
         sellerName:
           profile?.full_name || user?.user_metadata?.full_name || "MOUAU Seller",
         sellerUsername: profile?.username || user?.user_metadata?.username || null,
-        sellerVerified: profile?.kyc_status === "approved",
+        sellerVerified:
+          profile?.kyc_status === "approved" ||
+          profile?.role_statuses?.marketplace_seller === "approved" ||
+          (Array.isArray(profile?.approved_roles) &&
+            profile.approved_roles.includes("marketplace_seller")),
         title: form.title,
         category: resolvedCategory,
         condition: resolvedCondition,

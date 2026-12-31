@@ -24,7 +24,7 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
 
   const phoneVerified = Boolean(profile?.phone_verified);
   const hasSavedPhone = Boolean(profile?.phone_number?.trim());
-  const sellerApproved = profile?.kyc_status === "approved";
+  const hasProfileBadge = profile?.kyc_status === "approved";
 
   // Phone OTP / phone-save state
   const [phoneInput, setPhoneInput] = useState(profile?.phone_number || "");
@@ -45,6 +45,18 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
   const [submittingSeller, setSubmittingSeller] = useState(false);
   const [sellerError, setSellerError] = useState("");
   const [showSellerForm, setShowSellerForm] = useState(false);
+
+  const marketplaceApproved =
+    hasProfileBadge ||
+    profile?.role_statuses?.marketplace_seller === "approved" ||
+    (Array.isArray(profile?.approved_roles) &&
+      profile.approved_roles.includes("marketplace_seller")) ||
+    requests.some(
+      (r) =>
+        String(r?.category || "").toLowerCase().includes("marketplace") &&
+        r.status === "approved"
+    );
+  const sellerApproved = marketplaceApproved;
 
   useEffect(() => {
     if (profile?.phone_number && !phoneInput) {
@@ -380,17 +392,17 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
         )}
       </section>
 
-      {/* 2. Verified Seller Badge (Admin Approved — Distinct from Phone OTP) */}
+      {/* 2. Marketplace Seller Verification (Admin Approved — Distinct from Phone OTP) */}
       <section className="surface-panel space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckCircleIcon className="h-4 w-4 text-brand-400" />
             <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-white">
-              2. Verified Seller Badge
+              2. Marketplace Seller Verification
             </h2>
           </div>
           {sellerApproved ? (
-            <Badge variant="verified">Verified Seller</Badge>
+            <Badge variant="verified">Verified Marketplace Seller</Badge>
           ) : latestRequest?.status === "pending" || latestRequest?.status === "under_review" ? (
             <Badge variant="gold">
               {latestRequest.status === "under_review" ? "Under Review" : "Pending Review"}
@@ -398,7 +410,7 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
           ) : latestRequest?.status === "rejected" ? (
             <Badge variant="danger">Rejected</Badge>
           ) : (
-            <Badge variant="subtle">Optional Trust Badge</Badge>
+            <Badge variant="subtle">Seller Trust</Badge>
           )}
         </div>
 
@@ -406,15 +418,16 @@ export function SellerVerificationPanel({ onPhoneVerifiedChange }) {
           <div className="flex items-center gap-2 rounded-xl border border-brand-500/25 bg-brand-600/10 px-3 py-2.5 text-xs text-brand-300">
             <CheckCircleIcon className="h-4 w-4 shrink-0" />
             <span>
-              Your seller account is approved by MOUAU Connect admins. The{" "}
-              <strong>Verified Seller</strong> badge is displayed on your listings.
+              {hasProfileBadge
+                ? "Your seller account is approved for Marketplace and has an active Verification Badge."
+                : "Your seller account is verified for Marketplace listings. Platform Verification Badges are reviewed separately by admins."}
             </span>
           </div>
         ) : (
           <>
             <p className="text-xs leading-relaxed text-slate-300">
-              Apply for an admin-reviewed <strong>Verified Seller</strong> badge to
-              build buyer trust. Never share BVN, ATM PINs, or passwords.
+              Apply for admin-reviewed <strong>Marketplace Seller</strong> verification to
+              build buyer trust. Note: Marketplace approval does not automatically include a profile Verification Badge. Never share BVN, ATM PINs, or passwords.
             </p>
 
             {latestRequest && (

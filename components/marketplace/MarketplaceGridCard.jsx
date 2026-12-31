@@ -125,10 +125,10 @@ export function MarketplaceGridCard({ item, referenceNowMs = 0 }) {
                   <span>{sellerStars}</span>
                 </span>
               )}
-              {item.seller_verified && (
+              {item.has_verification_badge && (
                 <VerifiedBadgeIcon
                   className="h-4 w-4"
-                  title="Verified Seller"
+                  title="Verified Member"
                 />
               )}
             </span>

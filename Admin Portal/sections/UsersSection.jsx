@@ -490,15 +490,26 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                 {canModerate && (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
                     <div>
+                      {Array.isArray(detailData.user.approved_roles) &&
+                        detailData.user.approved_roles.length > 0 && (
+                          <p className="mb-1.5 text-[11px] text-emerald-900">
+                            <span className="font-bold uppercase tracking-wider">Verified For: </span>
+                            <span className="font-medium">
+                              {detailData.user.approved_roles
+                                .map((r) => String(r).replace(/_/g, " "))
+                                .join(", ")}
+                            </span>
+                          </p>
+                        )}
                       <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
                         Verification Badge
                       </p>
                       <p className="mt-0.5 text-xs text-emerald-800">
-                        Current status:{" "}
+                        Current badge status:{" "}
                         <span className="font-semibold">
                           {detailData.user.kyc_status === "approved"
-                            ? "Verified"
-                            : detailData.user.kyc_status || "Unverified"}
+                            ? "Granted"
+                            : detailData.user.kyc_status || "Not Granted"}
                         </span>
                       </p>
                     </div>
@@ -515,17 +526,17 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                               body: {
                                 userId: selectedUserId,
                                 action: "verify_user",
-                                reason: "Verified from Admin Portal",
+                                reason: "Verification Badge granted from Admin Portal",
                               },
                             });
                             setSubmitting(false);
                             if (!res.ok) return setFeedback({ type: "error", text: res.error });
-                            setFeedback({ type: "ok", text: res.data?.message || "User verified." });
+                            setFeedback({ type: "ok", text: res.data?.message || "Verification badge granted." });
                             await Promise.all([reload(), openInspector(selectedUserId, true)]);
                           }}
                           className="rounded-xl bg-[#1D9D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177e1a] disabled:opacity-60"
                         >
-                          {submitting ? "Updating…" : "Verify User"}
+                          {submitting ? "Updating…" : "Grant Verification Badge"}
                         </button>
                       ) : (
                         <button
@@ -539,17 +550,17 @@ export function UsersSection({ defaultStatusFilter = "all" }) {
                               body: {
                                 userId: selectedUserId,
                                 action: "unverify_user",
-                                reason: "Verification removed from Admin Portal",
+                                reason: "Verification Badge removed from Admin Portal",
                               },
                             });
                             setSubmitting(false);
                             if (!res.ok) return setFeedback({ type: "error", text: res.error });
-                            setFeedback({ type: "ok", text: res.data?.message || "Verification removed." });
+                            setFeedback({ type: "ok", text: res.data?.message || "Verification badge removed." });
                             await Promise.all([reload(), openInspector(selectedUserId, true)]);
                           }}
                           className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                         >
-                          {submitting ? "Updating…" : "Unverify User"}
+                          {submitting ? "Updating…" : "Remove Verification Badge"}
                         </button>
                       )}
                     </div>

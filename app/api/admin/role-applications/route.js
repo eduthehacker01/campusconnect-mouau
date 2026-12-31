@@ -94,7 +94,7 @@ async function fetchApplicantProfiles(service, userIds) {
   let res = await service
     .from("profiles")
     .select(
-      "id, full_name, username, email, avatar_url, student_status, professional_role, approved_roles, role_statuses, campus_location, account_status, created_at, is_verified_blogger"
+      "id, full_name, username, email, avatar_url, kyc_status, student_status, professional_role, approved_roles, role_statuses, campus_location, account_status, created_at, is_verified_blogger"
     )
     .in("id", userIds);
 
@@ -102,7 +102,7 @@ async function fetchApplicantProfiles(service, userIds) {
     res = await service
       .from("profiles")
       .select(
-        "id, full_name, username, email, avatar_url, account_category, role, campus_location, account_status, created_at, is_verified_blogger"
+        "id, full_name, username, email, avatar_url, kyc_status, account_category, role, campus_location, account_status, created_at, is_verified_blogger"
       )
       .in("id", userIds);
   }
@@ -285,6 +285,7 @@ export async function PATCH(request) {
   }
 
   const action = String(body?.action || "").toLowerCase();
+  const grantVerificationBadge = Boolean(body?.grantVerificationBadge);
   const requestId = body?.requestId ? String(body.requestId) : null;
   const notes = String(body?.notes || "").trim();
 
@@ -398,6 +399,9 @@ export async function PATCH(request) {
     if (roleMeta.key === "blogger_creator") {
       profileExtra.is_verified_blogger = true;
     }
+    if (grantVerificationBadge) {
+      profileExtra.kyc_status = "approved";
+    }
     if (action === "restore") {
       reqExtra = {
         suspended_at: null,
@@ -408,11 +412,13 @@ export async function PATCH(request) {
     notifyTitle =
       action === "restore"
         ? `${roleMeta.label} Role Restored`
-        : `${roleMeta.label} Role Approved`;
+        : `${roleMeta.label} Verification Approved`;
     notifyBody =
       action === "restore"
         ? `Your ${roleMeta.label} privileges have been restored by an administrator.`
-        : `Congratulations! Your ${roleMeta.label} verification has been approved.`;
+        : grantVerificationBadge
+        ? `Congratulations! Your ${roleMeta.label} role was approved and your Verification Badge is active.`
+        : `Congratulations! You are now verified for ${roleMeta.label}.`;
   } else if (action === "reject") {
     nextApproved = nextApproved.filter((r) => r !== roleMeta.key);
     nextStatusKey = "rejected";

@@ -20,6 +20,7 @@ export function RoleVerificationSection() {
   const [statusFilter, setStatusFilter] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
   const [noteById, setNoteById] = useState({});
+  const [grantBadgeById, setGrantBadgeById] = useState({});
   const [busyId, setBusyId] = useState("");
   const [feedback, setFeedback] = useState("");
   const [actionError, setActionError] = useState("");
@@ -47,6 +48,7 @@ export function RoleVerificationSection() {
       return;
     }
 
+    const grantVerificationBadge = Boolean(grantBadgeById[app.id]);
     setBusyId(`${app.id}:${action}`);
     const res = await mutate("/api/admin/role-applications", {
       method: "PATCH",
@@ -56,6 +58,7 @@ export function RoleVerificationSection() {
         targetRole: app.target_role,
         action,
         notes,
+        grantVerificationBadge,
       },
     });
     setBusyId("");
@@ -67,6 +70,7 @@ export function RoleVerificationSection() {
 
     setFeedback(`Updated ${app.role_label} application status (${action.replace(/_/g, " ")}).`);
     setNoteById((prev) => ({ ...prev, [app.id]: "" }));
+    setGrantBadgeById((prev) => ({ ...prev, [app.id]: false }));
     await reload();
   };
 
@@ -212,7 +216,18 @@ export function RoleVerificationSection() {
                         @{applicant.username || "unknown"}
                       </span>
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                        {app.role_label}
+                        Verify for: {app.role_label}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                          applicant.kyc_status === "approved"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-slate-200 bg-slate-50 text-slate-500"
+                        }`}
+                      >
+                        {applicant.kyc_status === "approved"
+                          ? "Verification Badge: Granted"
+                          : "Verification Badge: Not Granted"}
                       </span>
                       <AdminStatusBadge status={currentRoleState} />
                     </div>
@@ -315,6 +330,26 @@ export function RoleVerificationSection() {
                 {/* Administrative Actions */}
                 {canManage && (
                   <div className="space-y-2.5 border-t border-slate-100 pt-3">
+                    {!isRoleCurrentlyApproved &&
+                      currentRoleState !== "suspended" &&
+                      applicant.kyc_status !== "approved" && (
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(grantBadgeById[app.id])}
+                            onChange={(e) =>
+                              setGrantBadgeById((prev) => ({
+                                ...prev,
+                                [app.id]: e.target.checked,
+                              }))
+                            }
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-[#1D9D21] focus:ring-[#1D9D21]"
+                          />
+                          <span>
+                            Also grant <strong>Verification Badge</strong> (optional — leave unchecked to verify for {app.role_label} only)
+                          </span>
+                        </label>
+                      )}
                     <input
                       type="text"
                       value={noteById[app.id] || ""}
@@ -335,7 +370,11 @@ export function RoleVerificationSection() {
                           onClick={() => handleAction(app, "approve")}
                           className="rounded-xl bg-[#1D9D21] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#177e1a] disabled:opacity-50"
                         >
-                          {busyId === `${app.id}:approve` ? "Approving…" : "Approve Role"}
+                          {busyId === `${app.id}:approve`
+                            ? "Approving…"
+                            : grantBadgeById[app.id]
+                            ? `Verify for ${app.role_label} + Badge`
+                            : `Verify for ${app.role_label} Only`}
                         </button>
                       )}
 

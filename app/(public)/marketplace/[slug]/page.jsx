@@ -137,16 +137,16 @@ export default async function ProductDetailPage({ params }) {
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 font-semibold text-white">
                   <span className="truncate">{item.seller_name}</span>
-                  {item.seller_verified && (
+                  {item.has_verification_badge && (
                     <VerifiedBadgeIcon
                       className="h-4 w-4 shrink-0"
-                      title="Verified Seller"
+                      title="Verified Member"
                     />
                   )}
                 </p>
                 {item.seller_verified && (
                   <p className="mt-0.5 text-[11px] font-medium text-brand-400">
-                    Verified Seller
+                    Verified Marketplace Seller
                   </p>
                 )}
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">

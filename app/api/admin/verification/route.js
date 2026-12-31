@@ -40,11 +40,21 @@ export async function GET(request) {
   const uids = Array.from(new Set(nonRoleRequests.map((r) => r.user_id).filter(Boolean)));
   const profileMap = new Map();
   if (uids.length > 0) {
-    const { data: profs } = await service
+    let profRes = await service
       .from("profiles")
-      .select("id, full_name, username, email, avatar_url, kyc_status, account_category, department, matric_number, is_verified_blogger")
+      .select(
+        "id, full_name, username, email, avatar_url, kyc_status, account_category, department, matric_number, is_verified_blogger, approved_roles, role_statuses"
+      )
       .in("id", uids);
-    for (const p of profs || []) profileMap.set(p.id, p);
+    if (profRes.error) {
+      profRes = await service
+        .from("profiles")
+        .select(
+          "id, full_name, username, email, avatar_url, kyc_status, account_category, department, matric_number, is_verified_blogger"
+        )
+        .in("id", uids);
+    }
+    for (const p of profRes.data || []) profileMap.set(p.id, p);
   }
 
   const signPath = async (p) => {
@@ -97,10 +107,29 @@ export async function PATCH(request) {
   const { user: adminUser, role: adminRole, service } = auth;
   const body = await request.json().catch(() => null);
   const requestId = String(body?.requestId || "").trim();
-  const action = String(body?.action || "").trim();
+  const rawAction = String(body?.action || "").trim();
+  const grantBadgeFlag = Boolean(body?.grantBadge);
   const notes = String(body?.notes || "").trim().slice(0, 800);
 
-  if (!requestId || !["approve", "reject", "request_info", "under_review", "revoke"].includes(action)) {
+  const action =
+    rawAction === "approve"
+      ? grantBadgeFlag
+        ? "approve_with_badge"
+        : "approve_category"
+      : rawAction;
+
+  const VALID_ACTIONS = new Set([
+    "approve_category",
+    "approve_with_badge",
+    "grant_badge",
+    "revoke_badge",
+    "reject",
+    "request_info",
+    "under_review",
+    "revoke",
+  ]);
+
+  if (!requestId || !VALID_ACTIONS.has(action)) {
     return NextResponse.json({ error: "Invalid verification action." }, { status: 400 });
   }
 
@@ -115,8 +144,15 @@ export async function PATCH(request) {
   }
 
   const nowIso = new Date().toISOString();
+  const isGrantAction =
+    action === "approve_category" ||
+    action === "approve_with_badge" ||
+    action === "grant_badge";
   const statusMap = {
-    approve: "approved",
+    approve_category: "approved",
+    approve_with_badge: "approved",
+    grant_badge: existing.status || "approved",
+    revoke_badge: existing.status === "approved" ? "approved" : existing.status || "approved",
     reject: "rejected",
     request_info: "info_requested",
     under_review: "under_review",
@@ -124,7 +160,7 @@ export async function PATCH(request) {
   };
   const nextStatus = statusMap[action];
 
-  if (action === "approve" && existing.user_id === adminUser.id) {
+  if (isGrantAction && existing.user_id === adminUser.id) {
     return NextResponse.json(
       { error: "Administrators cannot approve their own verification request." },
       { status: 403 }
@@ -143,11 +179,30 @@ export async function PATCH(request) {
     );
   }
 
+  const existingLiveness =
+    existing.liveness_checks && typeof existing.liveness_checks === "object"
+      ? existing.liveness_checks
+      : {};
+  const nextLiveness = { ...existingLiveness };
+  if (action === "approve_category") {
+    nextLiveness.verification_scope = "category_only";
+    nextLiveness.badge_granted = false;
+  } else if (action === "approve_with_badge" || action === "grant_badge") {
+    nextLiveness.verification_scope = "category_and_badge";
+    nextLiveness.badge_granted = true;
+  } else if (action === "revoke_badge") {
+    nextLiveness.verification_scope = "category_only";
+    nextLiveness.badge_granted = false;
+  } else if (action === "revoke" || action === "reject") {
+    nextLiveness.badge_granted = false;
+  }
+
   const reqPatch = {
     status: nextStatus,
     reviewer_notes: notes || existing.reviewer_notes || null,
     reviewer_id: adminUser.id,
     reviewed_at: nowIso,
+    liveness_checks: nextLiveness,
     updated_at: nowIso,
   };
   if (action === "revoke") {
@@ -165,7 +220,12 @@ export async function PATCH(request) {
 
   // Safe fallback if migration 053 hasn't added reviewer_id/revocation_reason yet
   if (updRes.error) {
-    const legacyStatus = action === "request_info" ? "under_review" : action === "revoke" ? "rejected" : nextStatus;
+    const legacyStatus =
+      action === "request_info"
+        ? "under_review"
+        : action === "revoke"
+        ? "rejected"
+        : nextStatus;
     updRes = await service
       .from("verification_requests")
       .update({
@@ -182,32 +242,114 @@ export async function PATCH(request) {
     return NextResponse.json({ error: updRes.error.message || "Could not update verification request." }, { status: 400 });
   }
 
-  // Update applicant's authoritative profile badge status on approve / reject / revoke
-  // and sync marketplace_listings.seller_verified so badges update immediately
-  if (action === "approve") {
-    const profUpdate = { kyc_status: "approved", updated_at: nowIso };
-    if (String(existing.category || "").toLowerCase().includes("blogger")) {
-      profUpdate.is_verified_blogger = true;
+  const catLower = String(existing.category || "").toLowerCase();
+  const isMarketplaceCategory = catLower.includes("marketplace");
+  const isBloggerCategory = catLower.includes("blogger");
+  const mappedRoleKey = isMarketplaceCategory
+    ? "marketplace_seller"
+    : isBloggerCategory
+    ? "blogger_creator"
+    : catLower.includes("business")
+    ? "business_owner"
+    : catLower.includes("service")
+    ? "service_provider"
+    : null;
+
+  const updateCategoryRoleOnProfile = async (roleKey, roleStatusValue, extra = {}) => {
+    let profRow = null;
+    const pRes = await service
+      .from("profiles")
+      .select("id, approved_roles, role_statuses")
+      .eq("id", existing.user_id)
+      .maybeSingle();
+    if (!pRes.error) profRow = pRes.data;
+
+    const patch = { ...extra, updated_at: nowIso };
+    if (profRow && roleKey) {
+      const nextApproved = Array.isArray(profRow.approved_roles)
+        ? [...profRow.approved_roles]
+        : [];
+      const nextStatuses =
+        profRow.role_statuses && typeof profRow.role_statuses === "object"
+          ? { ...profRow.role_statuses }
+          : {};
+      if (roleStatusValue === "approved") {
+        if (!nextApproved.includes(roleKey)) nextApproved.push(roleKey);
+      } else {
+        const idx = nextApproved.indexOf(roleKey);
+        if (idx >= 0) nextApproved.splice(idx, 1);
+      }
+      nextStatuses[roleKey] = roleStatusValue;
+      patch.approved_roles = nextApproved;
+      patch.role_statuses = nextStatuses;
     }
+
+    if (Object.keys(patch).length > 1 || "kyc_status" in patch) {
+      const r = await service
+        .from("profiles")
+        .update(patch)
+        .eq("id", existing.user_id);
+      if (r.error && ("approved_roles" in patch || "role_statuses" in patch)) {
+        const fallbackPatch = { ...extra, updated_at: nowIso };
+        if (Object.keys(fallbackPatch).length > 1 || "kyc_status" in fallbackPatch) {
+          await service
+            .from("profiles")
+            .update(fallbackPatch)
+            .eq("id", existing.user_id);
+        }
+      }
+    }
+  };
+
+  if (action === "approve_category") {
+    const extra = isBloggerCategory ? { is_verified_blogger: true } : {};
     await Promise.all([
-      service.from("profiles").update(profUpdate).eq("id", existing.user_id),
+      updateCategoryRoleOnProfile(mappedRoleKey, "approved", extra),
+      isMarketplaceCategory
+        ? service
+            .from("marketplace_listings")
+            .update({ seller_verified: true })
+            .eq("seller_id", existing.user_id)
+        : Promise.resolve(),
+    ]);
+  } else if (action === "approve_with_badge") {
+    const extra = {
+      kyc_status: "approved",
+      ...(isBloggerCategory ? { is_verified_blogger: true } : {}),
+    };
+    await Promise.all([
+      updateCategoryRoleOnProfile(mappedRoleKey, "approved", extra),
       service
         .from("marketplace_listings")
         .update({ seller_verified: true })
         .eq("seller_id", existing.user_id),
     ]);
-  } else if (action === "reject" || action === "revoke") {
+  } else if (action === "grant_badge") {
     await Promise.all([
       service
         .from("profiles")
-        .update({
-          kyc_status: action === "reject" ? "rejected" : "unverified",
-          ...(String(existing.category || "").toLowerCase().includes("blogger")
-            ? { is_verified_blogger: false }
-            : {}),
-          updated_at: nowIso,
-        })
+        .update({ kyc_status: "approved", updated_at: nowIso })
         .eq("id", existing.user_id),
+      isMarketplaceCategory
+        ? service
+            .from("marketplace_listings")
+            .update({ seller_verified: true })
+            .eq("seller_id", existing.user_id)
+        : Promise.resolve(),
+    ]);
+  } else if (action === "revoke_badge") {
+    await service
+      .from("profiles")
+      .update({ kyc_status: "unverified", updated_at: nowIso })
+      .eq("id", existing.user_id);
+  } else if (action === "reject" || action === "revoke") {
+    const nextRoleStat = action === "reject" ? "rejected" : "unverified";
+    const extra = {
+      kyc_status: nextRoleStat,
+      ...(isBloggerCategory ? { is_verified_blogger: false } : {}),
+    };
+    await Promise.all([
+      updateCategoryRoleOnProfile(mappedRoleKey, nextRoleStat, extra),
       service
         .from("marketplace_listings")
         .update({ seller_verified: false })
@@ -216,11 +358,26 @@ export async function PATCH(request) {
   }
 
   const notifCopy = {
-    approve: { title: "Verification Approved", body: `Your ${existing.category} verification request was approved.` },
+    approve_category: {
+      title: `${existing.category} Verification Approved`,
+      body: `Your ${existing.category} request has been approved.`,
+    },
+    approve_with_badge: {
+      title: "Verification & Badge Approved",
+      body: `Your ${existing.category} verification request was approved and your Verification Badge is now active.`,
+    },
+    grant_badge: {
+      title: "Verification Badge Granted",
+      body: "An administrator has granted your MOUAU Connect Verification Badge.",
+    },
+    revoke_badge: {
+      title: "Verification Badge Removed",
+      body: notes || `Your profile Verification Badge was removed while your ${existing.category} verification remains active.`,
+    },
     reject: { title: "Verification Not Approved", body: notes || "Your verification request was declined." },
     request_info: { title: "More Information Needed for Verification", body: notes || "Please update your verification details." },
     under_review: { title: "Verification Under Review", body: "An administrator is reviewing your verification submission." },
-    revoke: { title: "Verification Badge Revoked", body: `Reason: ${notes}` },
+    revoke: { title: "Verification Revoked", body: `Reason: ${notes}` },
   }[action];
 
   await Promise.all([

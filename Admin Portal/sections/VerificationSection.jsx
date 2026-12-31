@@ -79,6 +79,8 @@ export function VerificationSection() {
     await reload();
   };
 
+  const selectedHasBadge = selected?.applicant?.kyc_status === "approved";
+
   return (
     <div className="space-y-6">
       <AdminSectionHeader
@@ -165,7 +167,18 @@ export function VerificationSection() {
                   </p>
                   <AdminStatusBadge status={r.status} />
                   <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                    {r.category}
+                    Applied for: {r.category}
+                  </span>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                      r.applicant?.kyc_status === "approved"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-slate-200 bg-slate-50 text-slate-500"
+                    }`}
+                  >
+                    {r.applicant?.kyc_status === "approved"
+                      ? "Verification Badge: Granted"
+                      : "Verification Badge: Not Granted"}
                   </span>
                   {r.applicant_type && (
                     <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
@@ -267,7 +280,14 @@ export function VerificationSection() {
                 type="button"
                 onClick={() => {
                   setSelected(r);
-                  setAction(r.status === "approved" ? "revoke" : "approve");
+                  const hasBadge = r.applicant?.kyc_status === "approved";
+                  setAction(
+                    r.status === "approved"
+                      ? hasBadge
+                        ? "revoke_badge"
+                        : "grant_badge"
+                      : "approve_category"
+                  );
                   setNotes(r.reviewer_notes || "");
                   setFeedback("");
                 }}
@@ -295,6 +315,19 @@ export function VerificationSection() {
               Review Verification — {selected.applicant?.full_name || selected.category}
             </h2>
             <form onSubmit={handleDecision} className="mt-4 space-y-3 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
+                <p>
+                  <strong>Verify for:</strong> {selected.category}
+                </p>
+                <p className="mt-0.5">
+                  <strong>Verification Badge:</strong>{" "}
+                  {selectedHasBadge ? (
+                    <span className="font-semibold text-[#177e1a]">Granted</span>
+                  ) : (
+                    <span className="text-slate-500">Not Granted</span>
+                  )}
+                </p>
+              </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">Decision</label>
                 <select
@@ -302,12 +335,31 @@ export function VerificationSection() {
                   onChange={(e) => setAction(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
                 >
-                  <option value="approve">Approve Verification Badge</option>
+                  <option value="approve_category">
+                    Verify for {selected.category} (No Verification Badge)
+                  </option>
+                  <option value="approve_with_badge">
+                    Verify for {selected.category} + Grant Verification Badge
+                  </option>
+                  {selected.status === "approved" && !selectedHasBadge && (
+                    <option value="grant_badge">
+                      Grant Verification Badge Only
+                    </option>
+                  )}
+                  {selectedHasBadge && (
+                    <option value="revoke_badge">
+                      Remove Verification Badge Only (Keep {selected.category})
+                    </option>
+                  )}
                   <option value="under_review">Mark Under Review</option>
                   <option value="request_info">Request More Information</option>
                   <option value="reject">Reject Verification</option>
-                  <option value="revoke">Revoke Approved Verification</option>
+                  <option value="revoke">Revoke All Verification</option>
                 </select>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  Verifying for {selected.category} approves them without granting the sitewide Verification Badge unless you explicitly pick{" "}
+                  <strong>+ Grant Verification Badge</strong>.
+                </p>
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
