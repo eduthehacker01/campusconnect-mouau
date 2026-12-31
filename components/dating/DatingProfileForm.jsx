@@ -17,6 +17,7 @@ import {
 } from "@/lib/data/datingClient";
 import { INPUT_CLASS } from "@/lib/utils/format";
 import { validateCleanFields } from "@/lib/utils/profanity";
+import { COLLEGES_MAP } from "@/lib/constants/colleges";
 import { AlertIcon, CloseIcon } from "@/components/ui/Icons";
 
 const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
@@ -497,16 +498,43 @@ export function DatingProfileForm({ userId, initial, onSaved, onCancel }) {
             Department, Level, or Work{" "}
             <span className="font-normal text-slate-400">(Optional)</span>
           </label>
+          <select
+            aria-label="Pick your MOUAU department"
+            value=""
+            onChange={(e) => {
+              if (e.target.value) set("department_or_job", e.target.value);
+            }}
+            className={`${INPUT_CLASS} mb-2`}
+          >
+            <option value="">Select MOUAU Department (or type below)…</option>
+            {Object.entries(COLLEGES_MAP).map(([college, depts]) => (
+              <optgroup key={college} label={college}>
+                {depts.map((dept) => (
+                  <option key={`${college}-${dept}`} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
           <input
             id="dt-dept"
+            list="mouau-dating-depts"
             value={values.department_or_job}
             onChange={(e) => set("department_or_job", e.target.value)}
             maxLength={80}
             className={INPUT_CLASS}
             placeholder="e.g. Computer Science 300L / Designer (optional)"
           />
+          <datalist id="mouau-dating-depts">
+            {Object.values(COLLEGES_MAP)
+              .flat()
+              .map((dept) => (
+                <option key={dept} value={dept} />
+              ))}
+          </datalist>
           <p className="mt-1 text-[11px] text-slate-400">
-            Leave blank if you prefer not to share this publicly.
+            Pick your department above (you can add your level like 300L), or leave blank.
           </p>
         </div>
       </div>
