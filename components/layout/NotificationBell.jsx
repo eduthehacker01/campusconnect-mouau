@@ -14,6 +14,7 @@ import {
 } from "@/lib/data/publishingClient";
 import {
   BellIcon,
+  BookmarkIcon,
   CloseIcon,
   MessageSquareIcon,
   UsersIcon,
@@ -409,6 +410,8 @@ export function NotificationBell({ channelSuffix = "default" } = {}) {
                     <span className="mt-0.5 shrink-0 text-brand-400">
                       {item.type === "follow" ? (
                         <UsersIcon className="h-3.5 w-3.5" />
+                      ) : item.type === "saved_listing" ? (
+                        <BookmarkIcon className="h-3.5 w-3.5" />
                       ) : (
                         <MessageSquareIcon className="h-3.5 w-3.5" />
                       )}

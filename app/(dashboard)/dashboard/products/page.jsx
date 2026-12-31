@@ -10,6 +10,7 @@ import {
   publishProductListing,
   updateProductListing,
   fetchOwnProducts,
+  fetchMySavedProductSavers,
   updateProductStatus,
   deleteProductListing,
 } from "@/lib/data/marketplaceClient";
@@ -23,7 +24,7 @@ import {
 } from "@/lib/constants/marketplace";
 import { formatNaira, INPUT_CLASS } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
-import { AlertIcon, CloseIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
+import { AlertIcon, BookmarkIcon, CloseIcon, PlusIcon, UploadIcon } from "@/components/ui/Icons";
 
 const CATEGORIES = MARKETPLACE_PRODUCT_CATEGORIES;
 
@@ -60,6 +61,7 @@ function ProductsManagerContent() {
   const autoOpenedEditRef = useRef("");
 
   const [listings, setListings] = useState([]);
+  const [savedBySlug, setSavedBySlug] = useState({});
   const [loading, setLoading] = useState(true);
   const submittingRef = useRef(false);
   const [showForm, setShowForm] = useState(
@@ -182,18 +184,25 @@ function ProductsManagerContent() {
 
   const refreshListings = async (uid) => {
     if (!uid) return;
-    const rows = await fetchOwnProducts(uid);
+    const [rows, savers] = await Promise.all([
+      fetchOwnProducts(uid),
+      fetchMySavedProductSavers(),
+    ]);
     setListings(rows);
+    setSavedBySlug(savers || {});
   };
 
   useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
-    fetchOwnProducts(user.id).then((rows) => {
-      if (!mounted) return;
-      setListings(rows);
-      setLoading(false);
-    });
+    Promise.all([fetchOwnProducts(user.id), fetchMySavedProductSavers()]).then(
+      ([rows, savers]) => {
+        if (!mounted) return;
+        setListings(rows);
+        setSavedBySlug(savers || {});
+        setLoading(false);
+      }
+    );
     return () => {
       mounted = false;
     };
@@ -1141,6 +1150,36 @@ function ProductsManagerContent() {
                   <p className="mt-1 text-xs text-slate-400">
                     {item.condition} · {item.campus_location}
                   </p>
+                  {Array.isArray(savedBySlug[item.slug]) &&
+                    savedBySlug[item.slug].length > 0 && (() => {
+                      const savers = savedBySlug[item.slug];
+                      return (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-600/10 px-2.5 py-1.5 text-[11px] text-brand-200">
+                          <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                          <span>Saved by</span>
+                          {savers.slice(0, 3).map((s, idx) => (
+                            <span key={`${s.user_id}-${idx}`} className="inline-flex items-center">
+                              {s.username ? (
+                                <Link
+                                  href={`/people/${s.username}`}
+                                  className="font-semibold text-white underline-offset-2 hover:underline"
+                                >
+                                  {s.name}
+                                </Link>
+                              ) : (
+                                <span className="font-semibold text-white">{s.name}</span>
+                              )}
+                              {idx < Math.min(savers.length, 3) - 1 && <span>,</span>}
+                            </span>
+                          ))}
+                          {savers.length > 3 && (
+                            <span className="text-slate-300">
+                              +{savers.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </div>
               </div>
 
