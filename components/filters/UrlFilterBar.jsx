@@ -26,6 +26,7 @@ export function UrlFilterBar({
   showPriceRange = false,
   showRatingFilter = false,
   collapsibleFilters = false,
+  submitLabel = "",
   searchPlaceholder = "Search listings…",
 }) {
   const router = useRouter();
@@ -499,38 +500,85 @@ export function UrlFilterBar({
           </>
         ) : (
           <>
-            <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-12">
-              <div className={`min-w-0 ${showLocation ? "md:col-span-5" : "md:col-span-9"}`}>
-                <label htmlFor="filter-q" className="sr-only">
-                  Search
-                </label>
-                <input
-                  id="filter-q"
-                  type="search"
-                  value={q}
-                  onChange={handleSearchChange}
-                  placeholder={searchPlaceholder}
-                  className={INPUT_CLASS}
-                />
-              </div>
+            {(() => {
+              const isSimpleSearchOnly =
+                !showLocation &&
+                !showPriceRange &&
+                conditionOptions.length === 0 &&
+                sortOptions.length === 0;
+              const resolvedSubmitLabel =
+                submitLabel || (isSimpleSearchOnly ? "Search" : "Apply Filters");
 
-              {showLocation && <div className="min-w-0 md:col-span-4">{locationField}</div>}
+              if (isSimpleSearchOnly) {
+                return (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="filter-q" className="sr-only">
+                        Search
+                      </label>
+                      <input
+                        id="filter-q"
+                        type="search"
+                        value={q}
+                        onChange={handleSearchChange}
+                        placeholder={searchPlaceholder}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn-primary shrink-0 px-4 py-2.5"
+                    >
+                      {resolvedSubmitLabel}
+                    </button>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="btn-secondary shrink-0 px-3 py-2.5"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                );
+              }
 
-              <div className="flex min-w-0 gap-2 md:col-span-3">
-                <button type="submit" className="btn-primary flex-1">
-                  Apply Filters
-                </button>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="btn-secondary px-3"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-            </div>
+              return (
+                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-12">
+                  <div className={`min-w-0 ${showLocation ? "md:col-span-5" : "md:col-span-9"}`}>
+                    <label htmlFor="filter-q" className="sr-only">
+                      Search
+                    </label>
+                    <input
+                      id="filter-q"
+                      type="search"
+                      value={q}
+                      onChange={handleSearchChange}
+                      placeholder={searchPlaceholder}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  {showLocation && <div className="min-w-0 md:col-span-4">{locationField}</div>}
+
+                  <div className="flex min-w-0 gap-2 md:col-span-3">
+                    <button type="submit" className="btn-primary flex-1">
+                      {resolvedSubmitLabel}
+                    </button>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="btn-secondary px-3"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {(showPriceRange || sortOptions.length > 0) && (
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

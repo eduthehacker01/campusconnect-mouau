@@ -30,9 +30,8 @@ export default async function ServicesPage({ searchParams }) {
   const sp = (await searchParams) || {};
   const q = typeof sp.q === "string" ? sp.q : "";
   const category = typeof sp.category === "string" ? sp.category : "All";
-  const location = typeof sp.location === "string" ? sp.location : "All Locations";
 
-  const services = await getServices({ q, category, location });
+  const services = await getServices({ q, category });
 
   return (
     <div className="space-y-6">
@@ -52,17 +51,18 @@ export default async function ServicesPage({ searchParams }) {
 
       <UrlFilterBar
         initialQ={q}
-        initialLocation={location}
         initialCategory={category}
         categories={SERVICE_CATEGORIES}
-        searchPlaceholder="Search web design, laundry, tutoring, repairs, hair…"
+        showLocation={false}
+        submitLabel="Search"
+        searchPlaceholder="Search services…"
       />
 
       {services.length === 0 ? (
         <EmptyState
           icon="🛠️"
-          title="No services match your filters"
-          description="Try clearing your category or location filter to browse all available services."
+          title="No services match your search"
+          description="Try clearing your category or search query to browse all available services."
           resetHref="/services"
         />
       ) : (
