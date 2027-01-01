@@ -88,6 +88,9 @@ export function PublicFooter() {
         <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-white/[0.06] pt-6 text-[11px] text-gray-300 sm:flex-row">
           <p>© {new Date().getFullYear()} MOUAU Connect. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            <Link href="/about" className="transition hover:text-white">
+              About Us
+            </Link>
             <Link href="/safety" className="transition hover:text-white">
               Safety
             </Link>

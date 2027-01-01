@@ -18,6 +18,7 @@ const STATIC_ROUTES = [
   { path: "/food-and-businesses", changeFrequency: "weekly", priority: 0.75 },
   { path: "/people", changeFrequency: "weekly", priority: 0.7 },
   { path: "/advertise", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/about", changeFrequency: "monthly", priority: 0.7 },
   { path: "/search", changeFrequency: "weekly", priority: 0.65 },
   { path: "/safety", changeFrequency: "monthly", priority: 0.6 },
   { path: "/help", changeFrequency: "monthly", priority: 0.6 },
