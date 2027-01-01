@@ -930,7 +930,7 @@ function ProductsManagerContent() {
                       <span>Replace Video</span>
                       <input
                         type="file"
-                        accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+                        accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/*"
                         onChange={handleVideoPick}
                         className="sr-only"
                       />
@@ -942,7 +942,17 @@ function ProductsManagerContent() {
                     >
                       Remove Video
                     </button>
+                    {videoItem?.file?.size > 0 && (
+                      <span className="text-[11px] text-slate-400">
+                        {(videoItem.file.size / (1024 * 1024)).toFixed(1)} MB
+                      </span>
+                    )}
                   </div>
+                  {videoItem?.file?.size > 12 * 1024 * 1024 && (
+                    <p className="text-[11px] text-amber-300">
+                      Tip: Videos over 12MB may time out on mobile data. If publishing fails, try a shorter clip or remove the video.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-4 py-2.5 text-xs font-medium text-slate-300 transition hover:border-brand-500/60 hover:bg-brand-600/10 hover:text-white">
@@ -950,7 +960,7 @@ function ProductsManagerContent() {
                   <span>Upload Product Video (Show buyers the item clearly)</span>
                   <input
                     type="file"
-                    accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+                    accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/*"
                     onChange={handleVideoPick}
                     className="sr-only"
                   />
